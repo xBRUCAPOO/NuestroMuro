@@ -26,6 +26,7 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env, data, waitUntil }) {
   let c = {};
   try { c = await request.json(); } catch (e) { return json({ error: 'Datos no válidos.' }, 400); }
+  if (!c || typeof c !== 'object') return json({ error: 'Datos no válidos.' }, 400);   // [v3.2.1] un cuerpo "null", un número o un texto suelto daba error 500 (ahora responde 400)
   const tipo = c.tipo;
   if (!TIPOS.includes(tipo)) return json({ error: 'Tipo de publicación no válido.' }, 400);
 

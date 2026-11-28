@@ -10,6 +10,7 @@ import { LIM_PERFIL, validarEntrada, validarImagenes, leerEntradas } from '../..
 export async function onRequestPut({ request, env, params }) {
   let c = {};
   try { c = await request.json(); } catch (e) { return json({ error: 'Datos no válidos.' }, 400); }
+  if (!c || typeof c !== 'object') return json({ error: 'Datos no válidos.' }, 400);   // [v3.2.1] un cuerpo "null", un número o un texto suelto daba error 500 (ahora responde 400)
   const db = await bd(env);
   const previa = await db.prepare('SELECT id FROM perfil_entradas WHERE id = ?').bind(params.id).first();
   if (!previa) return json({ error: 'La entrada ya no existe.' }, 404);

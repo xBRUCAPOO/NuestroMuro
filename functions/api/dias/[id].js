@@ -20,6 +20,7 @@ export async function onRequestPut({ request, env, data, params, waitUntil }) {
   if (fila.grupo) return json({ error: LIGADO }, 409);
   let c = {};
   try { c = await request.json(); } catch (e) { return json({ error: 'Datos no válidos.' }, 400); }
+  if (!c || typeof c !== 'object') return json({ error: 'Datos no válidos.' }, 400);   // [v3.2.1] un cuerpo "null", un número o un texto suelto daba error 500 (ahora responde 400)
   const v = validarDia(c);
   if (v.error) return json({ error: v.error }, 400);
   const f = v.campos;

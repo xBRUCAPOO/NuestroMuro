@@ -10,6 +10,7 @@ import { perfilValido, LIM_PERFIL } from '../../_lib/perfiles.js';
 export async function onRequestPut({ request, env }) {
   let c = {};
   try { c = await request.json(); } catch (e) { return json({ error: 'Datos no válidos.' }, 400); }
+  if (!c || typeof c !== 'object') return json({ error: 'Datos no válidos.' }, 400);   // [v3.2.1] un cuerpo "null", un número o un texto suelto daba error 500 (ahora responde 400)
   if (!perfilValido(c.perfil)) return json({ error: 'Perfil no válido.' }, 400);
   const ids = [...new Set(Array.isArray(c.ids) ? c.ids.filter((x) => typeof x === 'string') : [])].slice(0, LIM_PERFIL.entradas + 20);
   if (!ids.length) return json({ error: 'No hay entradas para ordenar.' }, 400);

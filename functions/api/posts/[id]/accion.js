@@ -37,6 +37,7 @@ function quitarComentario(lista, id) {
 export async function onRequestPost({ request, env, data, params, waitUntil }) {
   let c = {};
   try { c = await request.json(); } catch (e) { return json({ error: 'Datos no válidos.' }, 400); }
+  if (!c || typeof c !== 'object') return json({ error: 'Datos no válidos.' }, 400);   // [v3.2.1] un cuerpo "null", un número o un texto suelto daba error 500 (ahora responde 400)
   const db = await bd(env);
   const fila = await db.prepare(`SELECT ${COLUMNAS} FROM posts WHERE id = ?`).bind(params.id).first();
   if (!fila) return json({ error: 'La publicación ya no existe.' }, 404);

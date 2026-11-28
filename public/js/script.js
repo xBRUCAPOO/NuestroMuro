@@ -225,11 +225,28 @@ document.addEventListener('DOMContentLoaded', () => {
     marcarLimpio(el.id);                                              // v3.0: lo que hay en el formulario al abrirlo es el punto de partida para detectar cambios sin guardar
     /* v3.0: cada ventana (menos la de acceso y la de confirmar) añade un paso al historial del navegador: así el botón "atrás" del celular o del
        navegador cierra la ventana (preguntando si hay cambios sin guardar) en vez de salirse de la página */
-    if (!el._enHistoria && el.id !== 'modalAcceso' && el.id !== 'modalConfirmar') { history.pushState({ muroModal: el.id }, ''); el._enHistoria = true; }
+    if (!el._enHistoria && el.id !== 'modalAcceso' && el.id !== 'modalConfirmar') {
+      el._enHistoria = true;
+      /* [v3.2.1] ARREGLO: si otra ventana se cerró justo antes (ej.: "Agregar una fecha este día" cierra el detalle y abre el formulario), su history.back() todavía no se ejecutó
+         y borraría el paso que se acaba de agregar; después, al cerrar esta ventana, el "atrás" sacaba de la página. Por eso el paso nuevo se agrega recién cuando termina el anterior. */
+      if (ignorarPop > 0) { pasosPendientes.push(el); setTimeout(vaciarPasosPendientes, 600); }   // el temporizador es solo una red de seguridad
+      else history.pushState({ muroModal: el.id }, '');
+    }
+  }
+  const pasosPendientes = [];            // [v3.2.1] ventanas abiertas mientras un history.back() estaba en camino: su paso del historial se agrega después
+  function vaciarPasosPendientes() {
+    if (!pasosPendientes.length) return;
+    ignorarPop = 0;                      // el retroceso ya ocurrió (o no va a ocurrir): se deja de esperar
+    pasosPendientes.splice(0).forEach((m) => { if (!m.hidden && m._enHistoria && !m.classList.contains('saliendo')) history.pushState({ muroModal: m.id }, ''); else m._enHistoria = false; });
   }
   function cerrarModal(el) {
     if (el.hidden) return;
-    if (el._enHistoria) { el._enHistoria = false; ignorarPop++; history.back(); }   // v3.0: se quita el paso del historial que puso abrirModal (popstate lo ignora)
+    if (el._enHistoria) {
+      el._enHistoria = false;
+      const k = pasosPendientes.indexOf(el);
+      if (k >= 0) pasosPendientes.splice(k, 1);                      // [v3.2.1] su paso del historial todavía no se había agregado: no hay nada que quitar
+      else { ignorarPop++; history.back(); }                         // v3.0: se quita el paso del historial que puso abrirModal (popstate lo ignora)
+    }
     if (typeof ocultarBarraFlota === 'function') ocultarBarraFlota();   // v2.7: la barra de formato flotante no queda suelta al cerrar una ventana
     el.classList.add('saliendo');
     /* v2.8: si la ventana se volvió a abrir mientras se cerraba (ej.: el servidor rechazó lo que se acababa de enviar y se reabre con lo escrito), el cierre pendiente se cancela */
@@ -265,7 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   /* Botón "atrás": el navegador ya quitó el paso del historial; si hay cambios y la persona decide quedarse, se vuelve a poner */
   window.addEventListener('popstate', async () => {
-    if (ignorarPop > 0) { ignorarPop--; return; }
+    if (ignorarPop > 0) { ignorarPop--; if (ignorarPop === 0) vaciarPasosPendientes(); return; }   // [v3.2.1] al terminar el retroceso se agregan los pasos que estaban esperando
     const abiertas = [...document.querySelectorAll('.modal-fondo:not([hidden])')].filter((m) => m._enHistoria && !m.classList.contains('saliendo'));
     const el = abiertas[abiertas.length - 1];
     if (!el) return;
@@ -463,7 +480,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function cerrarSesion() {
     if (!(await confirmar({ titulo: `Sesión de ${yo}`, texto: '¿Quieres cerrar la sesión para entrar como otra identidad?', boton: 'Cerrar sesión' }))) return;
     if (cajaAvisos) cajaAvisos.replaceChildren();                          // v3.2: los avisos flotantes de esta sesión no quedan en pantalla
-    guardarItemsYa(); guardarDiasYa();                                     // v3.2: lo que esperaba (casillas, días) se guarda antes de salir
+    guardarItemsYa(true); guardarDiasYa();                                 // v3.2 (v3.2.1: las casillas se mandan directo): lo que esperaba (casillas, días) se guarda antes de salir
     /* v2.7: la ventana de acceso aparece al instante; el cierre de sesión en el servidor sigue en segundo plano (el nuevo inicio de sesión lo espera) */
     salidaEnCurso = bajaPushDeEstaSesion().catch(() => {}).then(() => api('/salir', { metodo: 'POST' })).catch(() => { /* aunque falle, ya se muestra el acceso */ });   // v2.5: este dispositivo deja de recibir los avisos de esta persona
     yo = null; sesion++; pendientes.length = 0; perfPend.length = 0; mostrarAcceso();   // v2.8: tampoco quedan cambios de perfil pendientes de esta sesión
@@ -734,17 +751,20 @@ document.addEventListener('DOMContentLoaded', () => {
     recomponer();                                                        // se ve al instante
     clearTimeout(e.timer); e.timer = setTimeout(() => enviarItems(p.id), ESPERA_CASILLA);
   }
-  function enviarItems(id, alSalir) {
+  function enviarItems(id, alSalir, directo) {
     const e = itemsPend.get(id); if (!e) return;
     clearTimeout(e.timer); itemsPend.delete(id);
     const sp = servidor.get(id), items = sp && sp.datos && Array.isArray(sp.datos.items) ? sp.datos.items : [];
     const ops = [];
     e.cambios.forEach((hecho, indice) => { if (items[indice] && !!items[indice].hecho !== hecho) ops.push({ accion: 'item', indice, hecho }); });   // solo lo que cambió de verdad
     if (e.sesion !== sesion) return;
+    /* [v3.2.1] ARREGLO: al CERRAR SESIÓN las casillas pendientes se perdían (la cola de envío se descarta al cambiar de sesión antes de que saliera la petición).
+       Con "directo" la petición sale en el acto, con la sesión todavía abierta, sin pasar por la cola. */
+    if (directo) { ops.forEach((cuerpo) => { api(`/posts/${id}/accion`, { metodo: 'POST', cuerpo, keepalive: true }).catch(() => { /* sin conexión: nada más que hacer */ }); }); return; }
     ops.forEach((cuerpo) => encolar({ k: 'accion', id, cuerpo, keep: !!alSalir }));
     if (!ops.length) recomponer();                                       // volvió a como estaba: se repinta con lo del servidor
   }
-  const guardarItemsYa = () => [...itemsPend.keys()].forEach((id) => enviarItems(id, true));
+  const guardarItemsYa = (directo) => [...itemsPend.keys()].forEach((id) => enviarItems(id, true, !!directo));
 
   /* ----- Toques sobre los días de un plan (v2.6, ahora dentro del motor) -----
      Cada toque cambia el día en pantalla al instante; el guardado se hace cuando se dejó de tocar (ESPERA_DIA ms): se manda en una sola petición la

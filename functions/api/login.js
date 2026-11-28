@@ -10,6 +10,7 @@ import { IDENTIDADES } from '../_lib/config.js';
 export async function onRequestPost({ request, env }) {
   let cuerpo = {};
   try { cuerpo = await request.json(); } catch (e) { /* cuerpo vacío o inválido */ }
+  if (!cuerpo || typeof cuerpo !== 'object') cuerpo = {};   // [v3.2.1] un cuerpo "null" daba error 500
   const { quien, clave } = cuerpo;
   if (!IDENTIDADES.includes(quien)) return json({ error: 'Identidad no válida.' }, 400);
 

@@ -23,6 +23,7 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
   if (respuesta) return respuesta;
   let c = {};
   try { c = await request.json(); } catch (e) { return json({ error: 'Datos no válidos.' }, 400); }
+  if (!c || typeof c !== 'object') return json({ error: 'Datos no válidos.' }, 400);   // [v3.2.1] un cuerpo "null", un número o un texto suelto daba error 500 (ahora responde 400)
 
   const previo = aPost(fila);
   const titulo = c.titulo !== undefined ? limpiar(c.titulo, LIMITES.titulo) : previo.titulo;

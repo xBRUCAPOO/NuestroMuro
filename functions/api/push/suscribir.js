@@ -9,6 +9,7 @@ import { json, bd } from '../../_lib/comun.js';
 export async function onRequestPost({ request, env, data }) {
   let c = {};
   try { c = await request.json(); } catch (e) { return json({ error: 'Datos no válidos.' }, 400); }
+  if (!c || typeof c !== 'object') return json({ error: 'Datos no válidos.' }, 400);   // [v3.2.1] un cuerpo "null", un número o un texto suelto daba error 500 (ahora responde 400)
   let u;
   try { u = new URL(c.endpoint); } catch (e) { return json({ error: 'Dirección de aviso no válida.' }, 400); }
   /* Solo https (http únicamente al probar en la computadora); el servidor llama a esa dirección, así que se limita el tipo y el largo */

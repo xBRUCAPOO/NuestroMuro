@@ -8,6 +8,15 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    version: '3.2.1', fecha: '2026-11-28', titulo: 'Arreglos',
+    resumen: 'Cerrar "Agregar fecha" ya no cierra la página y se corrigieron otros errores.',
+    items: [
+      { t: 'arreglo', texto: 'Al cerrar el menú para agregar una fecha al calendario ya no se cierra la página.' },
+      { t: 'arreglo', texto: 'Las casillas que estaban esperando sus 10 segundos ya no se pierden si cierras sesión justo después de marcarlas.' },
+      { t: 'arreglo', texto: 'El servidor ya no da error cuando recibe datos vacíos o inválidos.' },
+    ],
+  },
+  {
     version: '3.2.0', fecha: '2026-11-27', titulo: 'Editor visual y notificaciones como en WhatsApp',
     resumen: 'Las tablas y el texto con formato se ven dibujados mientras escribes, los avisos aparecen flotando y las casillas ya no mandan notificaciones por accidente.',
     items: [
