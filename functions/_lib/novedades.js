@@ -8,6 +8,15 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    version: '3.3.0', fecha: '2026-11-29', titulo: 'Publicaciones que los 2 pueden editar',
+    resumen: 'Al publicar hay un interruptor para que la otra persona también pueda editar la publicación.',
+    items: [
+      { t: 'nuevo', texto: 'Al crear una publicación hay un interruptor en el centro ("Los 2 pueden editar"), apagado por defecto. Si lo activas, la otra persona también puede editarla después; las publicaciones compartidas llevan un iconito de grupo.' },
+      { t: 'mejora', texto: 'En el formulario, Cancelar quedó fijo a la izquierda, el interruptor en el medio y Publicar a la derecha.' },
+      { t: 'mejora', texto: 'Solo quien subió la publicación puede activar o desactivar el interruptor y borrarla.' },
+    ],
+  },
+  {
     version: '3.2.1', fecha: '2026-11-28', titulo: 'Arreglos',
     resumen: 'Cerrar "Agregar fecha" ya no cierra la página y se corrigieron otros errores.',
     items: [

@@ -9,17 +9,18 @@ import { notificar, refPost, otraPersona } from '../../_lib/notificar.js';   // 
 import { sincronizarPlan, borrarDiasDePlan } from '../../_lib/fechas.js';   // v3.0: días del calendario ligados al plan
 import { LIMITES } from '../../_lib/config.js';
 
-/* Busca la publicación y comprueba que sea del usuario con sesión. Devuelve { fila } o { respuesta } (error ya armado) */
-async function propia(env, id, quien) {
+/* Busca la publicación y comprueba que sea del usuario con sesión. Devuelve { fila } o { respuesta } (error ya armado)
+   [v3.3] Si la publicación es COMPARTIDA ("los 2 pueden editar") la otra persona también puede editarla (compartida = true); borrarla sigue siendo solo de quien la subió. */
+async function propia(env, id, quien, compartida = false) {
   const db = await bd(env);
   const fila = await db.prepare(`SELECT ${COLUMNAS} FROM posts WHERE id = ?`).bind(id).first();
   if (!fila) return { respuesta: json({ error: 'La publicación ya no existe.' }, 404) };
-  if (fila.autor !== quien) return { respuesta: json({ error: 'Solo quien la subió puede modificarla.' }, 403) };
+  if (fila.autor !== quien && !(compartida && aPost(fila).datos.compartido)) return { respuesta: json({ error: 'Solo quien la subió puede modificarla.' }, 403) };
   return { fila, db };
 }
 
 export async function onRequestPatch({ request, env, data, params, waitUntil }) {
-  const { fila, db, respuesta } = await propia(env, params.id, data.quien);
+  const { fila, db, respuesta } = await propia(env, params.id, data.quien, true);   // [v3.3] true = también puede editar la otra persona si es compartida
   if (respuesta) return respuesta;
   let c = {};
   try { c = await request.json(); } catch (e) { return json({ error: 'Datos no válidos.' }, 400); }
@@ -48,6 +49,10 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
   /* NUEVO v2.1: categorías. Si el navegador las envía se validan; si no, se conservan las que ya tenía (sin las borradas) */
   const catsPrevias = await idsCategoriasValidos(db, previo.datos.categorias);
   r.datos.categorias = c.categorias !== undefined ? await idsCategoriasValidos(db, c.categorias) : catsPrevias;
+
+  /* [v3.3] "Los 2 pueden editar": solo quien subió la publicación puede activar o desactivar la opción; si no la manda (o la manda otra persona) se conserva */
+  const compartida = fila.autor === data.quien && c.compartido !== undefined ? c.compartido === true : !!previo.datos.compartido;
+  if (compartida) r.datos.compartido = true; else delete r.datos.compartido;
 
   /* NUEVO v2.2: los comentarios nunca se pierden al editar (las listas se reconstruyen desde cero, así que se copian aparte) */
   if (previo.datos.comentarios) r.datos.comentarios = previo.datos.comentarios;

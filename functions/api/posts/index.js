@@ -64,6 +64,7 @@ export async function onRequestPost({ request, env, data, waitUntil }) {
   const id = idPedido && !(await db.prepare('SELECT 1 AS x FROM posts WHERE id = ?').bind(idPedido).first()) ? idPedido : crypto.randomUUID();
   /* NUEVO v2.1: categorías elegidas (solo se guardan las que existen). Van dentro de "datos"; vacío = "sin categoría" */
   datos.categorias = await idsCategoriasValidos(db, c.categorias);
+  if (c.compartido === true) datos.compartido = true;   // [v3.3] "los 2 pueden editar": la otra persona también puede modificar esta publicación (borrarla sigue siendo solo de quien la subió)
   await db.prepare('INSERT INTO posts (id, autor, tipo, titulo, texto, url, datos, imagen, creado, actualizado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, data.quien, tipo, titulo || null, texto || null, url, JSON.stringify(datos), imagen, ahora, ahora).run();
   const fila = await db.prepare(`SELECT ${COLUMNAS} FROM posts WHERE id = ?`).bind(id).first();

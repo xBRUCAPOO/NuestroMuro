@@ -644,6 +644,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (c.tipo === 'foto') { datos.w = c.datos.w; datos.h = c.datos.h; }
     else if (c.tipo === 'link') datos.vista = {};                                          // la vista previa del sitio llega cuando responde el servidor
     else if (c.tipo === 'plan') Object.assign(datos, planLocal({}, c.datos));
+    if (c.compartido) datos.compartido = true;                                              // [v3.3] los 2 pueden editarla
     return { id: op.id, autor: op.quien, tipo: c.tipo, titulo: c.titulo || '', texto: c.texto || '', url: c.url || '', datos, imagen: c.tipo === 'foto', creado: op.t, actualizado: op.t };
   }
   /* Edición de una publicación propia (igual que PATCH /api/posts/ID): también marca "editado" si de verdad cambió algo */
@@ -656,6 +657,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if ((p.tipo === 'lista' || p.tipo === 'encuesta') && c.datos && 'limite' in c.datos) { if (c.datos.limite) d.limite = c.datos.limite; else delete d.limite; }   // v3.0: fecha límite
     if (p.tipo === 'plan' && c.datos) Object.assign(d, planLocal(p.datos, c.datos));
     if (c.categorias !== undefined) d.categorias = c.categorias.filter((id) => cats.some((x) => x.id === id));
+    if (c.compartido !== undefined) { if (c.compartido) d.compartido = true; else delete d.compartido; }   // [v3.3] solo quien la subió cambia esto (el servidor lo comprueba)
     const cambio = q.titulo !== p.titulo || q.texto !== p.texto || q.url !== p.url || JSON.stringify(d.items || null) !== JSON.stringify(p.datos.items || null)
       || JSON.stringify(d.categorias || []) !== JSON.stringify(p.datos.categorias || []) || (p.tipo === 'plan' && claveDePlan(d) !== claveDePlan(p.datos));
     if (cambio) d.editado = op.t;
@@ -1254,13 +1256,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ----- Tarjeta completa ----- */
   function crearTarjeta(p) {
-    const mia = p.autor === yo, cor = (p.datos && p.datos.corazones) || [], meGusta = cor.includes(yo);
+    const mia = p.autor === yo, editable = mia || !!(p.datos && p.datos.compartido), cor = (p.datos && p.datos.corazones) || [], meGusta = cor.includes(yo);
     const nComs = ((p.datos && p.datos.comentarios) || []).filter((c) => !c.borrado).length, abiertos = comentariosAbiertos.has(p.id);   // v2.2
     const editado = (p.datos && p.datos.editado) || 0, cats = catsDe(p);
     const tarjeta = h('article', { class: 'post', 'data-autor': p.autor, 'data-id': p.id, 'data-expirado': expirado(p) ? '' : null },   // v3.0: tarjeta vencida → colores en gris oscuro + cartel "Expirado"
       expirado(p) ? h('span', { class: 'post__expirado', role: 'status' }, icono('event_busy'), h('span', { text: 'Expirado' })) : null,
       h('div', { class: 'post__cab' },
         h('span', { class: 'autor' }, avatar(p.autor, 'avatar--autor'), h('time', { class: 'autor__hora', 'data-ts': p.creado, text: hora(p.creado), title: new Date(p.creado).toLocaleString('es-AR') })),
+        p.datos && p.datos.compartido ? h('span', { class: 'material-symbols-rounded post__comp', text: 'group', title: 'Los 2 pueden editarla', 'aria-label': 'Los 2 pueden editarla' }) : null,   // [v3.3] marca de publicación compartida
         h('span', { class: 'material-symbols-rounded post__tipo', text: (TIPOS[p.tipo] || TIPOS.nota).icono, 'aria-hidden': 'true' })),   // icono del tipo (nota, lista…) a la derecha
       /* v2.1: "editado hace…" solo si la publicación fue modificada después de subirla */
       editado ? h('span', { class: 'post__editado' }, icono('edit'), h('time', { 'data-ed': editado, text: horaEditado(editado), title: new Date(editado).toLocaleString('es-AR') })) : null,
@@ -1273,7 +1276,7 @@ document.addEventListener('DOMContentLoaded', () => {
         /* v2.2: botón de comentarios con su cantidad; despliega/pliega la sección */
         h('button', { class: 'post__accion post__accion--comentar' + (abiertos ? ' activo' : ''), type: 'button', 'aria-expanded': String(abiertos), 'aria-label': nComs ? `Comentarios (${nComs})` : 'Comentar', onclick: () => alternarComentarios(p) },
           icono('chat_bubble', abiertos || nComs > 0), nComs ? h('span', { class: 'contador', text: String(nComs) }) : null),
-        mia ? h('button', { class: 'post__accion post__accion--der', type: 'button', 'aria-label': 'Editar', onclick: () => abrirEditor(p) }, icono('edit')) : null,   // v2.7: las encuestas también se editan (pregunta y descripción)
+        editable ? h('button', { class: 'post__accion post__accion--der', type: 'button', 'aria-label': 'Editar', onclick: () => abrirEditor(p) }, icono('edit')) : null,   // [v3.3] también si es compartida (los 2 pueden editar)   // v2.7: las encuestas también se editan (pregunta y descripción)
         mia ? h('button', { class: 'post__accion post__accion--peligro', type: 'button', 'aria-label': 'Eliminar', onclick: () => borrar(p) }, icono('delete')) : null),
       abiertos ? seccionComentarios(p) : null);                        // v2.2: sección de comentarios (solo si está desplegada)
     /* v2.7: cada bloque de la tarjeta lleva una clave (su primera clase) para que morph() los empareje aunque aparezca o desaparezca alguno (p. ej. "editado") */
@@ -1694,6 +1697,7 @@ document.addEventListener('DOMContentLoaded', () => {
     formDias = { dias: [], antes: {} }; formDiasTocados = false; mesCalendario = primerDiaDelMes(new Date());   // v2.3: plan nuevo sin días elegidos, calendario en el mes actual
     elegirTipo('nota');
     catsElegidas = new Set(); pintarCatsComposer(); reiniciarVistaTexto();   // v2.1: sin categoría y sin vista previa al empezar
+    ponerCompartido(false, true);                                        // [v3.3] el interruptor "los 2 pueden editar" empieza APAGADO
     abrirModal($('modalNuevo')); setTimeout(() => $('nuevoTituloCampo').focus(), 80);   // [v3.2] al abrir una publicación nueva el cursor va al TÍTULO (antes iba al texto)
   }
   /* Abre el formulario con los datos de una publicación propia para editarla */
@@ -1711,8 +1715,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (p.tipo === 'lista') { $('filasItems').replaceChildren(); (p.datos.items || []).forEach((i) => agregarFila(i.t, i.hecho, i.para, i.por)); }
     $('listaLimite').value = (p.tipo === 'lista' || p.tipo === 'encuesta') && p.datos.limite ? p.datos.limite : '';   // v3.0: fecha límite actual
     catsElegidas = new Set(catsDe(p).map((c) => c.id)); pintarCatsComposer(); reiniciarVistaTexto();   // v2.1: sus categorías actuales quedan marcadas
+    ponerCompartido(!!(p.datos && p.datos.compartido), p.autor === yo);   // [v3.3] solo quien la subió puede cambiar el interruptor; la otra persona no lo ve
     abrirModal($('modalNuevo'));
   }
+  /* [v3.3] Interruptor "los 2 pueden editar" del formulario: valor (activado o no) y si se muestra (solo al crear o si la publicación es propia) */
+  function ponerCompartido(activo, visible) { $('switchCompartido').setAttribute('aria-checked', String(!!activo)); $('compartirCaja').hidden = !visible; }
+  $('switchCompartido').addEventListener('click', () => { const b = $('switchCompartido'); b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); });
   $('btnNuevo').addEventListener('click', () => (vista === 'perfiles' ? abrirEntrada() : vista === 'calendario' ? cal.nuevo() : abrirNuevo()));   // v3.0: en el calendario el + agrega una fecha   // v2.8: en la pestaña "Perfiles" el + añade una entrada al perfil que se está viendo
   document.querySelectorAll('#modalNuevo [data-cerrar]').forEach((b) => b.addEventListener('click', () => intentarCerrar($('modalNuevo'))));   // v3.0: pregunta si hay cambios sin guardar
   $('modalNuevo').addEventListener('mousedown', (e) => { if (e.target === $('modalNuevo')) intentarCerrar($('modalNuevo')); });   // clic afuera = cerrar
@@ -2332,6 +2340,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     const error = $('errorNuevo'); error.textContent = '';
     const tipo = tipoActual, cuerpo = { tipo, titulo: $('nuevoTituloCampo').value.trim(), texto: $('nuevoTexto').value.trim(), datos: {}, categorias: [...catsElegidas] };   // v2.1: + categorías marcadas
+    if (!editando || editando.autor === yo) cuerpo.compartido = $('switchCompartido').getAttribute('aria-checked') === 'true';   // [v3.3] "los 2 pueden editar" (solo lo manda quien la subió)
     const filas = [...$('filasItems').children].map((f) => ({ t: f.querySelector('textarea').value.trim(), hecho: !!f._hecho, ...(f._para ? { para: f._para } : {}), ...(f._hecho && f._por ? { por: f._por } : {}) })).filter((f) => f.t);   // v3.0: + responsable y quién la completó
 
     if (tipo === 'nota' && !cuerpo.texto && !cuerpo.titulo) return void (error.textContent = 'Escribe algo en la nota.');
@@ -2399,13 +2408,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (c.tipo === 'foto' && op.form.foto) { foto = op.form.foto; $('fotoPrevia').src = foto.dataUrl; $('fotoPrevia').hidden = false; $('textoFoto').textContent = 'Cambiar foto'; }
     catsElegidas = new Set(c.categorias || []); pintarCatsComposer(); actualizarVistaTexto();
+    ponerCompartido(!!c.compartido, true);                              // [v3.3]
   }
 
   /* v3.0: "foto" del contenido de cada formulario (para saber si hay cambios sin guardar; ver permitirSalida) */
   instantaneas.modalNuevo = () => JSON.stringify([
     $('nuevoTituloCampo').value, $('nuevoTexto').value, $('nuevoUrl').value, [...$('filasItems').querySelectorAll('textarea')].map((i) => i.value),
     $('planHora') ? $('planHora').value : '', $('planLugar') ? $('planLugar').value : '', formDias, foto ? foto.dataUrl.length : 0, [...catsElegidas].sort(),
-    [...$('filasItems').children].map((f) => f._para || ''), $('listaLimite') ? $('listaLimite').value : '']);
+    [...$('filasItems').children].map((f) => f._para || ''), $('listaLimite') ? $('listaLimite').value : '', $('switchCompartido').getAttribute('aria-checked')]);   // [v3.3] + interruptor
   instantaneas.modalCategoria = () => JSON.stringify([$('catNombre').value, iconoCat]);
   instantaneas.modalEntrada = () => JSON.stringify([$('entTituloCampo').value, $('entTexto').value, entIcono, entImgs.map((i) => i.id)]);
 

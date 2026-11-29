@@ -1507,3 +1507,19 @@ html[data-anim="reducidas"] .corazon-fx__chispa { visibility: hidden; }
 .vtabla__mas--col { flex: 0 0 30px; }
 .vtabla__mas--fila { width: 100%; min-height: 28px; }
 @media (max-width: 699px), (pointer: coarse) { .vtabla__btn { padding: 7px 10px 7px 7px; } .vtabla__celda { font-size: 16px; } }   /* 16 px: evita el zoom de iPhone */
+
+/* ============================================================================================================
+   [v3.3] PUBLICACIÓN COMPARTIDA ("los 2 pueden editar")
+   Qué hace: la barra de acciones del formulario queda en tres partes (Cancelar a la izquierda, interruptor al centro, Publicar a la derecha) y las
+   tarjetas compartidas muestran un iconito de "grupo". Todos los colores salen de las variables de :root.
+   ============================================================================================================ */
+.modal__acciones--tres { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; justify-content: normal; align-items: center; gap: 8px; }   /* Cancelar a la izquierda, Publicar a la derecha y el interruptor en el espacio del medio */
+.modal__acciones--tres > .btn:first-child { justify-self: start; }
+.modal__acciones--tres > .btn:last-child { justify-self: end; }
+.compartir { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--color-texto-suave); transition: color var(--mov-rapido) var(--ease-suave); }
+.compartir__icono { display: none; }                                                     /* (el icono de grupo solo se usa en las tarjetas; aquí basta el texto) */
+.compartir__texto { font-size: 11.5px; line-height: 1.15; font-weight: 600; text-align: center; order: 2; }
+.compartir:has(.interruptor[aria-checked="true"]) { color: var(--yo); }
+.compartir[hidden] { display: none; }
+.post__comp { margin-left: auto; font-size: 18px; color: var(--c-texto); opacity: .75; }
+.post__comp + .post__tipo { margin-left: 4px; }                   /* iconito de "grupo" en las tarjetas editables por los dos */
