@@ -65,7 +65,7 @@ const Prefs = (() => {
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento: queda solo en memoria */ } };
   let anim = NIVELES.includes(leer('muro_anim', 'completas')) ? leer('muro_anim', 'completas') : 'completas';
   let sonido = leer('muro_sonido', '1') !== '0';
-  const VOLUMEN = { inicio: 1, aviso: 0.5, logro: 0.5 };   // [v3.5] el sonido de logro suena igual de fuerte que una notificación                     // [v3.2] el tono de notificación suena a la mitad del volumen original
+  const VOLUMEN = { inicio: 1, aviso: 0.5, logro: 0.7 };   // [v3.5.1] el sonido de logro (Logro.mp3) es ~3 dB más bajo que el de notificación: 0.7 lo deja igual de fuerte                     // [v3.2] el tono de notificación suena a la mitad del volumen original
   const audios = {};
   const oyentes = [];
   const aplicar = () => { document.documentElement.dataset.anim = anim; oyentes.forEach((fn) => fn({ anim, sonido })); };

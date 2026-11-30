@@ -8,6 +8,17 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v3.5.1] Entrada nueva: aviso de logro rehecho, lista estilo Steam, color de la persona y logros en 0.
+    version: '3.5.1', fecha: '2026-11-29', titulo: 'Nuevo aviso de logro y logros estilo Steam',
+    resumen: 'El aviso de logro se rehízo con el color de cada persona, la lista de logros ahora se ve como en Steam y los logros arrancan de nuevo desde 0.',
+    items: [
+      { t: 'nuevo', texto: 'Aviso de logro rehecho: baja un cuadradito con un trofeo, se abre a todo el ancho con "Logro desbloqueado", cambia al ícono y la info del logro, y al cerrarse muestra "desbloqueados / faltantes" antes de subir y desaparecer. Va con tu color y con el sonido nuevo.' },
+      { t: 'mejora', texto: 'Lista de logros estilo Steam: filas horizontales, una debajo de la otra, con ícono, nombre, descripción, fecha y progreso.' },
+      { t: 'mejora', texto: 'Todo lo amarillo de los logros pasó al color de la persona en tono claro.' },
+      { t: 'mejora', texto: 'Los logros se reiniciaron: todos empiezan de nuevo desde 0.' },
+    ],
+  },
+  {
     // [v3.5.0] Entrada nueva: sistema de logros.
     version: '3.5.0', fecha: '2026-11-29', titulo: 'Logros, racha y aviso de trofeo',
     resumen: 'Logros individuales que se reinician cada año (con logros ocultos), racha de días en los perfiles y aviso de logro desbloqueado con sonido.',

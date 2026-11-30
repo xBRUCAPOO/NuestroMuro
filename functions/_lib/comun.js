@@ -116,6 +116,17 @@ async function preparar(env) {
   /* v3.0: columna "orden" de las entradas de perfil (orden elegido arrastrando; NULL = sin orden propio). Se agrega una sola vez a las bases ya existentes. */
   const tieneOrden = await env.DB.prepare(`SELECT 1 AS x FROM pragma_table_info('perfil_entradas') WHERE name = 'orden'`).first();
   if (!tieneOrden) await env.DB.prepare('ALTER TABLE perfil_entradas ADD COLUMN orden REAL').run();
+  /* [v3.5.1] Reinicio único de los logros: la primera vez que arranca esta versión se borran todos los logros desbloqueados (todos vuelven a 0) y se guarda el
+     momento en la marca "logros_reinicio": desde ahí lo que se haga cuenta para los logros (lo hecho antes ya no). Se hace UNA sola vez en la vida de la base
+     (mismo truco de la semilla). Para volver a reiniciar: borrar esa marca (DELETE FROM meta WHERE clave = 'logros_reinicio'). */
+  const rl = await env.DB.prepare(`INSERT INTO meta (clave, valor) VALUES ('logros_reinicio', ?) ON CONFLICT(clave) DO NOTHING`).bind(String(Date.now())).run();
+  if (rl.meta && rl.meta.changes === 1) {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM logros'),
+      env.DB.prepare(`INSERT OR REPLACE INTO meta (clave, valor) VALUES ('logros_base_M', '1')`),    // sin "primera evaluación silenciosa": desde ahora todo logro nuevo avisa
+      env.DB.prepare(`INSERT OR REPLACE INTO meta (clave, valor) VALUES ('logros_base_xB', '1')`),
+    ]);
+  }
   /* Carga inicial: el INSERT de la marca "semilla" solo cambia 1 fila la primera vez en la vida de la base, así que
      aunque dos instancias arranquen a la vez, las publicaciones iniciales se cargan una sola vez. */
   const r = await env.DB.prepare(`INSERT INTO meta (clave, valor) VALUES ('semilla', '1') ON CONFLICT(clave) DO NOTHING`).run();

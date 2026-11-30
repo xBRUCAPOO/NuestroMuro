@@ -88,19 +88,22 @@ function textoDe(p) {
 
 /* Calcula cuánto lleva cada logro de esta persona en el año actual → { id: actual } */
 async function progreso(db, quien, anio) {
+  /* [v3.5.1] Desde cuándo cuenta lo que se hizo: el 1 de enero de este año o, si es más tarde, el momento en que se reiniciaron todos los logros a 0 (meta "logros_reinicio") */
+  const rein = await db.prepare(`SELECT valor FROM meta WHERE clave = 'logros_reinicio'`).first();
+  const desde = Math.max(Date.parse(`${anio}-01-01T03:00:00Z`), Number(rein && rein.valor) || 0), fechaDesde = hoyAR(desde);
   const [{ results: filas }, { results: usos }, dias] = await Promise.all([
     db.prepare('SELECT id, autor, tipo, titulo, texto, datos, creado FROM posts').all(),
     db.prepare('SELECT fecha, entradas, segundos FROM uso_dia WHERE quien = ?').bind(quien).all(),
-    db.prepare('SELECT COUNT(*) AS n FROM dias_importantes WHERE autor = ? AND grupo IS NULL AND creado >= ?').bind(quien, Date.parse(`${anio}-01-01T03:00:00Z`)).first(),
+    db.prepare('SELECT COUNT(*) AS n FROM dias_importantes WHERE autor = ? AND grupo IS NULL AND creado >= ?').bind(quien, desde).first(),
   ]);
-  const enAnio = (t) => Number(hoyAR(t).slice(0, 4)) === anio;
+  const enAnio = (t) => t >= desde && Number(hoyAR(t).slice(0, 4)) === anio;   // "en el período que cuenta" (nombre viejo): desde el inicio del año / el reinicio
   const posts = filas.map((r) => { let d = {}; try { d = r.datos ? JSON.parse(r.datos) : {}; } catch (e) { /* datos dañados */ } return { id: r.id, autor: r.autor, tipo: r.tipo, titulo: r.titulo || '', texto: r.texto || '', datos: d, creado: r.creado }; });
   const mios = posts.filter((p) => p.autor === quien && enAnio(p.creado));
   const porDia = {}; mios.forEach((p) => { const f = hoyAR(p.creado); porDia[f] = (porDia[f] || 0) + 1; });
   const misComs = posts.flatMap((p) => (p.datos.comentarios || []).filter((c) => c && c.autor === quien && !c.borrado && enAnio(c.creado)).map((c) => ({ c, p })));
   const contiene = (s) => (t) => t.includes(s);
   const textos = [...mios.map(textoDe), ...misComs.map((x) => x.c.texto || '')];
-  const delAnio = usos.filter((u) => u.fecha.startsWith(String(anio)));
+  const delAnio = usos.filter((u) => u.fecha.startsWith(String(anio)) && u.fecha >= fechaDesde);
   const r = {};
   r.primera = Math.min(mios.length, 1); r.segunda = Math.min(mios.length, 2);
   r.compulsivo = Math.max(0, ...Object.values(porDia));

@@ -535,12 +535,13 @@
        - Pantalla "Logros": los logros de este año de una persona (los propios o los de la otra), desbloqueados primero, con barra de avance y fecha. Los logros OCULTOS
          se ven como "Logro oculto" (sin nombre ni qué hay que hacer) hasta que se desbloquean; ahí aparecen con su nombre y su descripción.
        - Contenedor de progreso y racha para el perfil (cajaLogros / insigniaRacha): se actualizan solos cuando llegan datos nuevos.
-       - Aviso estilo trofeo: cuando el servidor desbloquea un logro, arriba aparece un círculo que baja, se estira mostrando el nombre y la descripción, y se
-         esconde. Suena con el volumen de las notificaciones (/sounds/logro.mp3). Si se desbloquean varios, salen uno tras otro.
+       - Aviso de logro desbloqueado (v3.5.1, del color de quien lo ve): baja desde arriba un cuadradito redondeado con un trofeo → se abre a todo el ancho y dice
+         "Logro desbloqueado" → el trofeo cambia por el ícono del logro y el texto por su nombre y descripción (3,5 s) → se cierra, vuelve el trofeo y muestra
+         "desbloqueados / faltantes" → todo sube y desaparece. Suena /sounds/logro.mp3. Si se desbloquean varios, se muestran uno tras otro en la misma caja.
        Los logros los decide el servidor: acá solo se pregunta (después de cada acción y cada minuto) y se muestra lo nuevo.
        ========================================================================================================= */
     const L = { de: '', datos: { M: null, xB: null }, pedido: { M: 0, xB: 0 }, armada: false, cab: null, selector: null, resumen: null, cuerpo: null, firma: '', animar: true,
-      vivos: [], cola: [], mostrando: false, tRevisar: 0, tPoll: 0, eventos: new Set() };
+      vivos: [], cola: [], conteo: null, mostrando: false, tRevisar: 0, tPoll: 0, eventos: new Set() };
     const fmtLogro = (l, n) => (l.meta >= 3600 ? fmtTiempo(n) : String(n));
 
     async function cargarLogros(de) {
@@ -550,7 +551,7 @@
         const r = await api('/logros?de=' + de);
         if (!quien()) return null;
         L.datos[de] = r;
-        if (de === quien() && r.nuevos && r.nuevos.length) encolarTrofeos(r.nuevos);
+        if (de === quien() && r.nuevos && r.nuevos.length) encolarTrofeos(r.nuevos, r);
         refrescarVivos(); if (actual === 'logros') pintarLogros();
         return r;
       } catch (e) { return null; }
@@ -617,22 +618,32 @@
       L.cab.querySelector('.calv__sub').textContent = 'Se reinician todos los 1 de enero. Los logros ocultos se revelan al desbloquearlos.';
       const num = h('strong', { class: 'lg-resumen__num', text: String(d.hechos) });
       if (anim) contar(num, d.hechos, String, 900);
+      vistas.logros.dataset.quien = L.de;                                                  // [v3.5.1] el CSS pinta la pantalla del color de la persona de quien son los logros
       L.resumen.className = 'tarjeta lg-resumen' + (anim ? ' lg--anim' : '');
       L.resumen.replaceChildren(icono('emoji_events', true), h('div', { class: 'lg-resumen__datos' }, h('div', { class: 'lg-resumen__linea' }, num, h('span', { text: ` de ${d.total} logros` })),
         h('span', { class: 'perfil__logros-riel lg-resumen__riel', 'aria-hidden': 'true' }, h('span', { class: 'perfil__logros-barra', style: `--v:${(d.hechos / d.total).toFixed(4)}` }))));
       let n = 0;
-      const carta = (l) => h('li', { class: 'xs-logro lg-logro' + (l.logrado ? ' xs-logro--si' : '') + (l.oculto && !l.logrado ? ' lg-logro--oculto' : ''), style: idx(n++, 14) },
-        h('span', { class: 'xs-logro__ic' }, icono(l.logrado ? l.icono : l.oculto ? 'visibility_off' : 'lock', l.logrado)),
-        h('span', { class: 'xs-logro__tit', text: l.titulo }), h('span', { class: 'xs-logro__desc', text: l.desc }),
-        l.barra ? h('span', { class: 'xs-logro__riel', 'aria-hidden': 'true' }, h('span', { class: 'xs-logro__barra', style: `--v:${(l.actual / l.meta).toFixed(4)}` })) : null,
-        l.barra ? h('span', { class: 'xs-logro__num', text: `${fmtLogro(l, l.actual)} / ${fmtLogro(l, l.meta)}` }) : null,
-        l.logrado ? h('span', { class: 'lg-logro__fecha' }, l.oculto ? icono('visibility_off') : null, h('span', { text: `${l.oculto ? 'Era oculto · ' : ''}${fmtFecha(aLocal(l.fecha))}` })) : null);
+      /* [v3.5.1] Lista estilo Steam: una fila por logro, una debajo de otra. Izquierda: ícono cuadrado; centro: nombre, descripción y (si lleva) barra de avance;
+         derecha: "Desbloqueado" y la fecha, o lo que lleva (6 / 10). Los desbloqueados van del color de la persona en tono claro. */
+      const fila = (l) => {
+        const lado = l.logrado
+          ? [h('span', { class: 'lg-fila__estado' }, icono('check_circle', true), h('span', { text: 'Desbloqueado' })), h('span', { class: 'lg-fila__fecha', text: fmtFecha(aLocal(l.fecha)) }), l.oculto ? h('span', { class: 'lg-fila__oculto' }, icono('visibility_off'), h('span', { text: 'Era oculto' })) : null]
+          : l.barra ? [h('span', { class: 'lg-fila__num', text: `${fmtLogro(l, l.actual)} / ${fmtLogro(l, l.meta)}` })]
+            : l.oculto ? [h('span', { class: 'lg-fila__oculto' }, icono('visibility_off'), h('span', { text: 'Oculto' }))] : [];
+        return h('li', { class: 'lg-fila' + (l.logrado ? ' lg-fila--si' : '') + (l.oculto && !l.logrado ? ' lg-fila--oculto' : ''), style: idx(n++, 14) },
+          h('span', { class: 'lg-fila__ic' }, icono(l.logrado ? l.icono : l.oculto ? 'visibility_off' : 'lock', l.logrado)),
+          h('div', { class: 'lg-fila__cuerpo' }, h('span', { class: 'lg-fila__tit', text: l.titulo }), h('span', { class: 'lg-fila__desc', text: l.desc }),
+            l.barra ? h('span', { class: 'lg-fila__riel', 'aria-hidden': 'true' }, h('span', { class: 'lg-fila__barra', style: `--v:${(l.actual / l.meta).toFixed(4)}` })) : null),
+          h('div', { class: 'lg-fila__lado' }, lado));
+      };
       const hechos = d.logros.filter((l) => l.logrado).sort((a, b) => b.fecha - a.fecha);
       const faltan = d.logros.filter((l) => !l.logrado && !l.oculto), ocultos = d.logros.filter((l) => !l.logrado && l.oculto);
-      L.cuerpo.className = 'lg-cuerpo' + (anim ? ' xs--anim' : '');
-      L.cuerpo.replaceChildren(
-        hechos.length ? h('h4', { class: 'xs-sub', text: `Desbloqueados (${hechos.length})` }) : null, hechos.length ? h('ul', { class: 'xs-logros lg-lista' }, hechos.map(carta)) : null,
-        h('h4', { class: 'xs-sub', text: `Por desbloquear (${faltan.length + ocultos.length})` }), h('ul', { class: 'xs-logros lg-lista' }, [...faltan, ...ocultos].map(carta)));
+      L.cuerpo.className = 'lg-cuerpo' + (anim ? ' lg--anim' : '');
+      // v3.5.1: replaceChildren() convertía los `null` en el texto "null" (se veía "nullnull" con 0 logros);
+      // ahora se filtran los nulos antes de insertar para que no aparezca texto suelto.
+      L.cuerpo.replaceChildren(...[
+        hechos.length ? h('h4', { class: 'xs-sub', text: `Desbloqueados (${hechos.length})` }) : null, hechos.length ? h('ul', { class: 'lg-lista' }, hechos.map(fila)) : null,
+        h('h4', { class: 'xs-sub', text: `Por desbloquear (${faltan.length + ocultos.length})` }), h('ul', { class: 'lg-lista' }, [...faltan, ...ocultos].map(fila))].filter(Boolean));
     }
     function mostrarLogros() {
       armarLogros(); if (!L.de) L.de = quien(); L.animar = true; L.firma = '';
@@ -640,30 +651,54 @@
       programarRefresco(() => cargarLogros(L.de), 15000);
     }
 
-    /* ----- Aviso estilo trofeo ----- */
-    function encolarTrofeos(lista) { L.cola.push(...lista); if (!L.mostrando) siguienteTrofeo(); }
+    /* ----- Aviso de logro desbloqueado (del color de quien lo ve) -----
+       Fases (atributo data-fase, el CSS hace los movimientos): entra (baja el cuadradito con el trofeo) → abre (se estira a todo el ancho: "Logro desbloqueado") →
+       info (ícono y texto del logro, 3,5 s; si hay más logros en espera se cambian en la misma caja) → cuenta (se cierra, vuelve el trofeo y "desbloqueados / faltantes")
+       → sale (sube y desaparece). Tocarlo lo salta. */
+    const T_ABRE = 650, T_AVISO = 1700, T_INFO = 3500, T_CUENTA = 2300;     // ms: cuándo se abre, cuánto se ve "Logro desbloqueado", cuánto cada logro y cuánto el contador
+    function encolarTrofeos(lista, r) { L.cola.push(...lista); if (r) L.conteo = { hechos: r.hechos, faltan: Math.max(0, r.total - r.hechos) }; if (!L.mostrando) siguienteTrofeo(); }
     function siguienteTrofeo() {
-      const l = L.cola.shift();
-      if (!l || !quien()) { L.mostrando = false; return; }
+      if (!quien() || !L.cola.length) { L.mostrando = false; return; }
       L.mostrando = true;
-      const texto = h('span', { class: 'trofeo__texto' }, h('strong', { class: 'trofeo__nombre', text: l.titulo }), h('span', { class: 'trofeo__desc', text: l.desc }));
-      const pildora = h('div', { class: 'trofeo__pildora' }, h('span', { class: 'trofeo__icono' }, icono(l.icono, true)), texto);
-      const el = h('div', { class: 'trofeo', role: 'status', 'aria-live': 'polite' }, pildora);
-      document.body.append(el);
-      /* ancho al que se estira: se mide el texto ya con su ancho natural para que el estirado no cambie el salto de línea */
-      pildora.style.setProperty('--trofeo-ancho', `${Math.ceil(texto.offsetWidth) + 56 + 14 + 22}px`);
-      M.sonar('logro');
-      const timers = []; const en = (ms, fn) => timers.push(setTimeout(fn, ms));
-      let cerrado = false;
-      const cerrar = () => {
-        if (cerrado) return; cerrado = true; timers.forEach(clearTimeout);
-        el.classList.remove('trofeo--abre'); el.classList.add('trofeo--cierra');
-        setTimeout(() => { el.classList.add('trofeo--sale'); setTimeout(() => { el.remove(); setTimeout(siguienteTrofeo, 250); }, 450); }, 550);
+      const icLogro = h('span', { class: 'trofeo__ic trofeo__ic--logro' }, icono('emoji_events', true));
+      const nombre = h('strong', { class: 'trofeo__nombre' }), desc = h('span', { class: 'trofeo__desc' });
+      const cuentaNum = h('strong', { class: 'trofeo__cuenta-num' });
+      const cuentaIn = h('span', { class: 'trofeo__cuenta-in' }, cuentaNum, h('span', { class: 'trofeo__cuenta-txt', text: 'desbloqueados / faltantes' }));
+      const el = h('div', { class: 'trofeo', role: 'status', 'aria-live': 'polite', 'data-fase': '' },
+        h('div', { class: 'trofeo__caja' },
+          h('span', { class: 'trofeo__icono' }, h('span', { class: 'trofeo__ic trofeo__ic--trofeo' }, icono('emoji_events', true)), icLogro),
+          h('span', { class: 'trofeo__textos' },
+            h('span', { class: 'trofeo__t trofeo__t--aviso' }, h('strong', { text: 'Logro desbloqueado' })),
+            h('span', { class: 'trofeo__t trofeo__t--info' }, nombre, desc),
+            h('span', { class: 'trofeo__t trofeo__t--cuenta' }, cuentaIn))));
+      const fase = (f) => { el.dataset.fase = f; };
+      const mostrarLogro = (l) => {       // pone el ícono y el texto del logro (y repite el destello si ya se estaba mostrando otro)
+        icLogro.replaceChildren(icono(l.icono, true)); nombre.textContent = l.titulo; desc.textContent = l.desc;
+        el.classList.remove('trofeo--pulso'); void el.offsetWidth; el.classList.add('trofeo--pulso');
       };
-      pildora.addEventListener('click', cerrar);
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('trofeo--entra')));
-      en(650, () => el.classList.add('trofeo--abre'));
-      en(650 + 700 + 4600, cerrar);
+      const c = L.conteo || { hechos: 0, faltan: 0 };
+      cuentaNum.textContent = `${c.hechos} / ${c.faltan}`;
+      document.body.append(el);
+      /* ancho del cuadro compacto del contador: ícono + texto medido (se mide acá porque el texto está tapado y no cambia de tamaño) */
+      el.style.setProperty('--trofeo-ancho-cuenta', `${Math.ceil(cuentaIn.getBoundingClientRect().width) + 4 + 48 + 12 + 20}px`);
+      M.sonar('logro');
+      const timers = []; const en = (ms, fn) => { timers.push(setTimeout(fn, ms)); };
+      let cerrado = false;
+      const salir = () => {
+        if (cerrado) return; cerrado = true; timers.forEach(clearTimeout); fase('sale');
+        setTimeout(() => { el.remove(); setTimeout(siguienteTrofeo, 250); }, 600);
+      };
+      const mostrarCuenta = () => { timers.forEach(clearTimeout); fase('cuenta'); en(T_CUENTA, salir); };
+      const revelar = () => {              // muestra el siguiente logro en espera; cuando no quedan, pasa al contador
+        const l = L.cola.shift();
+        if (!l) return mostrarCuenta();
+        fase('info'); mostrarLogro(l);
+        en(T_INFO, () => { if (L.cola.length) { M.sonar('logro'); revelar(); } else mostrarCuenta(); });
+      };
+      el.querySelector('.trofeo__caja').addEventListener('click', () => { if (el.dataset.fase === 'cuenta' || el.dataset.fase === 'sale') salir(); else { L.cola.length = 0; mostrarCuenta(); } });
+      requestAnimationFrame(() => requestAnimationFrame(() => fase('entra')));
+      en(T_ABRE, () => fase('abre'));
+      en(T_ABRE + T_AVISO, revelar);
     }
 
     function mostrar(v) {

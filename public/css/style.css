@@ -115,14 +115,8 @@
   --xs-xb: var(--gradiente-xb);                                                             /* barras de xB (rojo) */
   --xs-m-texto: var(--color-m-texto);
   --xs-xb-texto: var(--color-xb-texto);
-  --xs-logro: var(--color-success);                                                         /* logro conseguido */
   --color-fuego: #FB923C;                                                                   /* [v3.5] racha de días (llama del perfil) */
   --racha-color: var(--color-fuego);
-  --trofeo-oro: var(--color-warning);                                                       /* [v3.5] aviso de logro desbloqueado (estilo trofeo): círculo dorado… */
-  --trofeo-fondo: var(--color-tarjeta);                                                     /* …píldora oscura… */
-  --trofeo-borde: color-mix(in srgb, var(--color-warning) 55%, transparent);                /* …con borde dorado… */
-  --trofeo-brillo: color-mix(in srgb, var(--color-blanco) 38%, transparent);                /* …y un destello que la cruza al abrirse */
-  --xs-logro-suave: var(--color-success-suave);
   --banner-fondo: color-mix(in srgb, var(--c, var(--color-acento)) 14%, var(--color-tarjeta));   /* fondo de cada fecha del banner (con el color de la fecha) */
 
   /* ---- Efectos HUD ---- */
@@ -1676,17 +1670,6 @@ body[data-vista="estadisticas"] .fab, body[data-vista="album"] .fab, body[data-v
 .xs-rec .material-symbols-rounded { font-size: 20px; color: var(--color-texto-suave); }
 .xs-rec__val { font-family: var(--fuente-hud); font-weight: 400; text-align: right; }
 .xs-sub { font-family: var(--fuente-titulo); font-size: 15px; color: var(--color-texto-suave); }
-.xs-logros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.xs-logro { display: flex; flex-direction: column; gap: 4px; padding: 10px; background: var(--color-fondo); border: 1px solid var(--color-gris); border-radius: var(--radio-md); opacity: .75; }
-.xs-logro--si { opacity: 1; border-color: var(--xs-logro); background: var(--xs-logro-suave); }
-.xs-logro__ic { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--color-tarjeta-2); color: var(--color-texto-suave); }
-.xs-logro--si .xs-logro__ic { background: var(--xs-logro); color: var(--color-negro); }
-.xs-logro__tit { font-family: var(--fuente-titulo); font-weight: 700; font-size: 14px; line-height: 1.2; }
-.xs-logro__desc { font-size: 12px; color: var(--color-texto-suave); line-height: 1.25; }
-.xs-logro__riel { display: block; height: 6px; border-radius: 999px; background: var(--xs-riel); overflow: hidden; }
-.xs-logro__barra { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--color-texto-suave); border-radius: 999px; }
-.xs-logro--si .xs-logro__barra { background: var(--xs-logro); }
-.xs-logro__num { font-family: var(--fuente-hud); font-size: 11px; color: var(--color-texto-suave); }
 
 /* ----- Álbum de fotos ----- */
 .alb { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -1808,14 +1791,12 @@ html[data-anim="reducidas"] .xs--anim .xs-fila__barra, html[data-anim="reducidas
 .xs-hito:nth-child(2) { animation-delay: 110ms; }
 .xs-hito > .material-symbols-rounded { animation: nuevo-pop 640ms var(--ease-rebote) 260ms backwards; }
 .xs-hito--pareja > .material-symbols-rounded { animation: nuevo-pop 640ms var(--ease-rebote) 260ms backwards, nuevo-latido 2.2s ease-in-out 1.3s infinite; }
-.xs--anim .xs-logro, .xs--anim .xs-rec, .xs--anim .xs-tipo { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(300ms + var(--i, 0) * 45ms); }
-.xs--anim .xs-logro__barra { animation: xs-ancho 900ms var(--ease-salida) backwards; animation-delay: calc(400ms + var(--i, 0) * 45ms); }
-.xs--anim .xs-logro--si .xs-logro__ic { animation: nuevo-destello 800ms var(--ease-rebote) backwards; animation-delay: calc(500ms + var(--i, 0) * 45ms); }
+.xs--anim .xs-rec, .xs--anim .xs-tipo { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(300ms + var(--i, 0) * 45ms); }
 .xs--anim .xs-veredicto { animation: nuevo-entra-izq 520ms var(--ease-rebote) 500ms backwards; }
 .xs--anim .xs-veredicto .material-symbols-rounded { animation: nuevo-salto 900ms var(--ease-suave) 1s 2; }
 .xs--anim .xs-tipo__n { animation: nuevo-pop 400ms var(--ease-rebote) backwards; animation-delay: calc(400ms + var(--i, 0) * 45ms); }
-.xs-rec, .xs-logro, .xs-tipo { transition: transform var(--mov-medio) var(--ease-rebote), border-color var(--mov-rapido) var(--ease-suave); }
-.xs-rec:hover, .xs-logro:hover, .xs-tipo:hover { transform: translateY(-2px); }
+.xs-rec, .xs-tipo { transition: transform var(--mov-medio) var(--ease-rebote), border-color var(--mov-rapido) var(--ease-suave); }
+.xs-rec:hover, .xs-tipo:hover { transform: translateY(-2px); }
 .xs-fila__barra, .xs-col__barra { transition: width var(--mov-lento) var(--ease-salida), height var(--mov-lento) var(--ease-salida), filter var(--mov-rapido) var(--ease-suave); }
 .xs-col:hover .xs-col__barra { filter: brightness(1.3); }
 
@@ -1869,34 +1850,43 @@ html[data-anim="reducidas"] .xs--anim .xs-fila__barra, html[data-anim="reducidas
 
 /* ----- Niveles de animación ----- */
 html[data-anim="reducidas"] .xv:not([hidden]) > *, html[data-anim="reducidas"] .acceso-rapido, html[data-anim="reducidas"] .hoy, html[data-anim="reducidas"] .hoy__fila,
-html[data-anim="reducidas"] .banner__fila, html[data-anim="reducidas"] .banner__fila:not(.banner__fila--chica), html[data-anim="reducidas"] .banner__icono, html[data-anim="reducidas"] .banner__cerrar, html[data-anim="reducidas"] .xs-hito, html[data-anim="reducidas"] .xs--anim .xs-logro,
-html[data-anim="reducidas"] .xs--anim .xs-rec, html[data-anim="reducidas"] .xs--anim .xs-tipo, html[data-anim="reducidas"] .idea--entra, html[data-anim="reducidas"] .idea-res--lista, html[data-anim="reducidas"] .alb__mes-tit,
+html[data-anim="reducidas"] .banner__fila, html[data-anim="reducidas"] .banner__fila:not(.banner__fila--chica), html[data-anim="reducidas"] .banner__icono, html[data-anim="reducidas"] .banner__cerrar, html[data-anim="reducidas"] .xs-hito, html[data-anim="reducidas"] .xs--anim .xs-rec, html[data-anim="reducidas"] .xs--anim .xs-tipo, html[data-anim="reducidas"] .idea--entra, html[data-anim="reducidas"] .idea-res--lista, html[data-anim="reducidas"] .alb__mes-tit,
 html[data-anim="reducidas"] .alb__foto[data-listo] img, html[data-anim="reducidas"] .post__fijo, html[data-anim="reducidas"] .xs--anim .xs-veredicto { animation: aparecer var(--mov-medio) var(--ease-suave); }
 html[data-anim="reducidas"] .xs-hito--pareja > .material-symbols-rounded, html[data-anim="reducidas"] .cumple__centro::before, html[data-anim="reducidas"] .cumple__centro::after,
-html[data-anim="reducidas"] .xv__cab > .material-symbols-rounded, html[data-anim="reducidas"] .xs-hito > .material-symbols-rounded, html[data-anim="reducidas"] .xs--anim .xs-logro--si .xs-logro__ic, html[data-anim="reducidas"] .xs--anim .xs-logro__barra,
-html[data-anim="reducidas"] .xs--anim .xs-veredicto .material-symbols-rounded, html[data-anim="reducidas"] .xs--anim .xs-tipo__n, html[data-anim="reducidas"] .hoy__cab .material-symbols-rounded, html[data-anim="reducidas"] .idea-res--lista > .material-symbols-rounded,
+html[data-anim="reducidas"] .xv__cab > .material-symbols-rounded, html[data-anim="reducidas"] .xs-hito > .material-symbols-rounded, html[data-anim="reducidas"] .xs--anim .xs-veredicto .material-symbols-rounded, html[data-anim="reducidas"] .xs--anim .xs-tipo__n, html[data-anim="reducidas"] .hoy__cab .material-symbols-rounded, html[data-anim="reducidas"] .idea-res--lista > .material-symbols-rounded,
 html[data-anim="reducidas"] .idea-res__texto--final, html[data-anim="reducidas"] .idea--pop .idea__check .material-symbols-rounded { animation: none; }
 html[data-anim="reducidas"] .idea-res__confeti, html[data-anim="reducidas"] .cumple__mas { display: none; }
 html[data-anim="ninguna"] .cumple__centro::before, html[data-anim="ninguna"] .cumple__centro::after { display: none; }
 
 
+
+
 /* ============================================================================================================
-   v3.5 — LOGROS: contenedor y racha del perfil, pantalla "Logros" y aviso de logro desbloqueado (estilo trofeo)
+   v3.5.1 — LOGROS: contenedor y racha del perfil, pantalla "Logros" (lista estilo Steam) y aviso de logro desbloqueado
+   Todo lo que era amarillo ahora usa el color de la persona en tono claro: --lg = color de la persona; --lg-claro = ese color mezclado con blanco; --lg-oscuro = para texto/íconos encima.
    ============================================================================================================ */
-@keyframes trofeo-brillo { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
-@keyframes trofeo-aro { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--trofeo-oro) 60%, transparent); } 100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--trofeo-oro) 0%, transparent); } }
+@keyframes trofeo-aro { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-blanco) 70%, transparent); } 100% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--color-blanco) 0%, transparent); } }
+@keyframes trofeo-brillo { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(420%) skewX(-18deg); } }
 @keyframes racha-llama { 0%, 100% { transform: scale(1) rotate(0); } 25% { transform: scale(1.14) rotate(-5deg); } 50% { transform: scale(1.04) rotate(3deg); } 75% { transform: scale(1.12) rotate(-2deg); } }
+
+/* Color de cada lugar: el perfil usa el de su dueño (--c), la pantalla Logros el de la persona de quien son los logros y el aviso el de quien tiene la sesión */
+.perfil__logros { --lg: var(--c); }
+#vistaLogros { --lg: var(--yo); }
+#vistaLogros[data-quien="M"] { --lg: var(--color-m-vivo); }
+#vistaLogros[data-quien="xB"] { --lg: var(--color-xb); }
+.trofeo { --lg: var(--yo); }
+.perfil__logros, #vistaLogros, .trofeo { --lg-claro: color-mix(in srgb, var(--lg) 38%, var(--color-blanco)); --lg-oscuro: color-mix(in srgb, var(--lg) 72%, var(--color-negro)); }
 
 /* ----- Perfil: contenedor de logros (arriba de todo) ----- */
 .perfil__logros { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; color: var(--color-texto); background: color-mix(in srgb, var(--c) 7%, var(--color-tarjeta)); border: 1.5px solid color-mix(in srgb, var(--c) 78%, transparent); border-radius: var(--radio-md); box-shadow: var(--sombra-tarjeta); cursor: pointer;
   transition: transform var(--mov-medio) var(--ease-rebote), box-shadow var(--mov-medio) var(--ease-suave); animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; }
 .perfil__logros:hover { transform: translateY(-2px); box-shadow: var(--sombra-acento); }
 .perfil__logros:active { transform: scale(.985); }
-.perfil__logros-ic { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--trofeo-oro); color: var(--color-negro); }
+.perfil__logros-ic { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 12px; background: var(--lg-claro); color: var(--lg-oscuro); }   /* cuadrado de esquinas redondeadas */
 .perfil__logros-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .perfil__logros-tit { font-family: var(--fuente-titulo); font-weight: 700; font-size: 15px; line-height: 1.1; }
 .perfil__logros-riel { display: block; height: 8px; border-radius: 999px; background: var(--xs-riel); overflow: hidden; }
-.perfil__logros-barra { display: block; height: 100%; width: calc(var(--v, 0) * 100%); background: var(--trofeo-oro); border-radius: 999px; transition: width var(--mov-lento) var(--ease-salida); animation: xs-ancho 900ms var(--ease-salida) 200ms backwards; }
+.perfil__logros-barra { display: block; height: 100%; width: calc(var(--v, 0) * 100%); background: var(--lg-claro); border-radius: 999px; transition: width var(--mov-lento) var(--ease-salida); animation: xs-ancho 900ms var(--ease-salida) 200ms backwards; }
 .perfil__logros-num { flex-shrink: 0; font-family: var(--fuente-hud); font-size: 13px; color: var(--color-texto-suave); white-space: nowrap; }
 .perfil__logros > .material-symbols-rounded:last-child { flex-shrink: 0; color: var(--color-texto-suave); transition: transform var(--mov-medio) var(--ease-rebote); }
 .perfil__logros:hover > .material-symbols-rounded:last-child { transform: translateX(4px); }
@@ -1911,46 +1901,83 @@ html[data-anim="ninguna"] .cumple__centro::before, html[data-anim="ninguna"] .cu
 
 /* ----- Pantalla Logros ----- */
 .lg-resumen { display: flex; align-items: center; gap: 14px; padding: 14px; animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; }
-.lg-resumen > .material-symbols-rounded { flex-shrink: 0; width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--trofeo-oro); color: var(--color-negro); font-size: 28px; }
+.lg-resumen > .material-symbols-rounded { flex-shrink: 0; width: 52px; height: 52px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; background: var(--lg-claro); color: var(--lg-oscuro); font-size: 30px; }
 .lg--anim > .material-symbols-rounded { animation: nuevo-pop 560ms var(--ease-rebote) 120ms backwards; }
 .lg-resumen__datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .lg-resumen__linea { font-family: var(--fuente-titulo); font-size: 17px; }
-.lg-resumen__num { font-size: 26px; }
+.lg-resumen__num { font-size: 26px; font-variant-numeric: tabular-nums; }
 .lg-cuerpo { display: flex; flex-direction: column; gap: 10px; }
-.lg-lista { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
-.lg-logro__fecha { display: inline-flex; align-items: center; gap: 4px; font-family: var(--fuente-hud); font-size: 11px; color: var(--xs-logro); }
-.lg-logro__fecha .material-symbols-rounded { font-size: 14px; }
-.lg-logro--oculto { border-style: dashed; }
-.lg-logro--oculto .xs-logro__tit { letter-spacing: .04em; }
-.lg--anim .lg-resumen__num, .lg-resumen__num { font-variant-numeric: tabular-nums; }
-.lg-cuerpo.xs--anim .xs-logro { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(150ms + var(--i, 0) * 45ms); }
-.lg-cuerpo.xs--anim .xs-logro--si .xs-logro__ic { animation: nuevo-destello 800ms var(--ease-rebote) backwards; animation-delay: calc(300ms + var(--i, 0) * 45ms); }
-.xs-logro--si .xs-logro__ic { background: var(--trofeo-oro); }
 
-/* ----- Aviso estilo trofeo (arriba, centrado): el círculo baja, la píldora se estira con el nombre y la descripción, y se esconde ----- */
-.trofeo { position: fixed; z-index: 200; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 10px); display: flex; justify-content: center; pointer-events: none; transform: translateY(-160%); opacity: 0; }
-.trofeo--entra { transform: translateY(0); opacity: 1; transition: transform 520ms var(--ease-rebote), opacity 200ms var(--ease-suave); }
-.trofeo--sale { transform: translateY(-160%); opacity: 0; transition: transform 420ms var(--ease-entrada), opacity 420ms var(--ease-entrada); }
-.trofeo__pildora { position: relative; overflow: hidden; pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 14px; width: 56px; max-width: calc(100vw - 20px); height: 56px; padding: 0 22px 0 0; color: var(--color-texto); background: var(--trofeo-fondo); border: 1.5px solid var(--trofeo-borde); border-radius: 999px; box-shadow: var(--sombra-tarjeta);
-  transition: width 620ms var(--ease-salida), padding 620ms var(--ease-salida); }
-.trofeo--abre .trofeo__pildora { width: min(var(--trofeo-ancho), calc(100vw - 20px)); }
-.trofeo--cierra .trofeo__pildora { width: 56px; transition-duration: 480ms; }
-.trofeo__icono { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 53px; height: 53px; margin: 0; border-radius: 50%; background: var(--trofeo-oro); color: var(--color-negro); }
-.trofeo__icono .material-symbols-rounded { font-size: 30px; }
-.trofeo--entra .trofeo__icono { animation: trofeo-aro 900ms ease-out 450ms 2, nuevo-destello 700ms var(--ease-rebote) 300ms; }
-.trofeo__texto { flex: none; display: flex; flex-direction: column; gap: 2px; width: max-content;   /* flex: none = no se achica mientras la píldora es chica (si no, se mide mal el ancho al que hay que estirarla) */
-   max-width: min(calc(100vw - 112px), 340px); opacity: 0; transition: opacity 300ms var(--ease-suave); }
-.trofeo--abre .trofeo__texto { opacity: 1; transition-delay: 260ms; }
-.trofeo--cierra .trofeo__texto { opacity: 0; transition-delay: 0s; transition-duration: 160ms; }
-.trofeo__nombre { font-family: var(--fuente-titulo); font-size: 16px; line-height: 1.15; }
-.trofeo__desc { font-size: 13px; line-height: 1.25; color: var(--color-texto-suave); }
-.trofeo__pildora::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 40%; background: linear-gradient(90deg, transparent, var(--trofeo-brillo), transparent); transform: translateX(-120%) skewX(-18deg); pointer-events: none; }
-.trofeo--abre .trofeo__pildora::after { animation: trofeo-brillo 900ms ease-out 350ms 1; }
+/* Lista estilo Steam: una fila por logro, una debajo de otra (ícono cuadrado · nombre y descripción · estado) */
+.lg-lista { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lg-fila { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; background: var(--color-tarjeta); border: 1px solid var(--color-gris); border-radius: var(--radio-md);
+  transition: transform var(--mov-medio) var(--ease-rebote), border-color var(--mov-rapido) var(--ease-suave); }
+.lg-fila:hover { transform: translateX(3px); }
+.lg-fila__ic { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 14px; background: var(--color-tarjeta-2); color: var(--color-texto-suave); }
+.lg-fila__ic .material-symbols-rounded { font-size: 32px; }
+.lg-fila__cuerpo { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lg-fila__tit { font-family: var(--fuente-titulo); font-weight: 700; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+.lg-fila__desc { font-size: 13px; line-height: 1.3; color: var(--color-texto-suave); overflow-wrap: anywhere; }
+.lg-fila__riel { display: block; height: 6px; margin-top: 4px; border-radius: 999px; background: var(--xs-riel); overflow: hidden; }
+.lg-fila__barra { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--color-texto-suave); border-radius: 999px; }
+.lg-fila__lado { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-family: var(--fuente-hud); font-size: 12px; color: var(--color-texto-suave); text-align: right; white-space: nowrap; }
+.lg-fila__estado, .lg-fila__oculto { display: inline-flex; align-items: center; gap: 4px; }
+.lg-fila__estado .material-symbols-rounded, .lg-fila__oculto .material-symbols-rounded { font-size: 16px; }
+.lg-fila__num { font-size: 14px; color: var(--color-texto); }
+.lg-fila--oculto { border-style: dashed; }
+.lg-fila--oculto .lg-fila__tit { letter-spacing: .04em; }
+/* desbloqueado: color de la persona en tono claro */
+.lg-fila--si { border-color: color-mix(in srgb, var(--lg-claro) 65%, transparent); background: color-mix(in srgb, var(--lg) 9%, var(--color-tarjeta)); }
+.lg-fila--si .lg-fila__ic { background: var(--lg-claro); color: var(--lg-oscuro); }
+.lg-fila--si .lg-fila__estado, .lg-fila--si .lg-fila__fecha { color: var(--lg-claro); }
+.lg-fila--si .lg-fila__barra { background: var(--lg-claro); }
+@media (max-width: 480px) {   /* en pantallas angostas el estado pasa debajo del texto para no apretarlo */
+  .lg-fila { grid-template-columns: 56px minmax(0, 1fr); gap: 4px 12px; }
+  .lg-fila__ic { width: 56px; height: 56px; }
+  .lg-fila__lado { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 12px; text-align: left; }
+}
+.lg--anim .lg-fila { animation: nuevo-entra-izq 440ms var(--ease-salida) backwards; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
+.lg--anim .lg-fila--si .lg-fila__ic { animation: nuevo-destello 800ms var(--ease-rebote) backwards; animation-delay: calc(300ms + var(--i, 0) * 45ms); }
+.lg--anim .lg-fila__barra { animation: xs-ancho 900ms var(--ease-salida) backwards; animation-delay: calc(300ms + var(--i, 0) * 45ms); }
+
+/* ----- Aviso de logro desbloqueado: cuadrado redondeado del color de quien tiene la sesión (fases por data-fase, ver extras.js) ----- */
+.trofeo { position: fixed; z-index: 200; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px); display: flex; justify-content: center; pointer-events: none; transform: translateY(-180%); }
+.trofeo[data-fase="entra"], .trofeo[data-fase="abre"], .trofeo[data-fase="info"], .trofeo[data-fase="cuenta"] { transform: translateY(0); transition: transform 560ms var(--ease-rebote); }
+.trofeo[data-fase="sale"] { transform: translateY(-180%); transition: transform 520ms var(--ease-entrada); }
+.trofeo__caja { position: relative; overflow: hidden; pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 56px; height: 56px; padding: 4px; color: var(--color-blanco);
+  background: var(--yo-gradiente); border: 1.5px solid var(--lg-claro); border-radius: 18px; box-shadow: var(--sombra-tarjeta); transition: width 650ms var(--ease-salida); }
+.trofeo[data-fase="abre"] .trofeo__caja, .trofeo[data-fase="info"] .trofeo__caja { width: 100%; }                     /* a todo el ancho de la pantalla */
+.trofeo[data-fase="cuenta"] .trofeo__caja, .trofeo[data-fase="sale"] .trofeo__caja { width: var(--trofeo-ancho-cuenta, 190px); transition-duration: 560ms; }
+.trofeo__caja::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 25%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-blanco) 40%, transparent), transparent); transform: translateX(-120%) skewX(-18deg); pointer-events: none; }
+.trofeo[data-fase="abre"] .trofeo__caja::after { animation: trofeo-brillo 1000ms ease-out 250ms 1; }
+/* ícono: cuadrado redondeado en tono claro; el trofeo y el ícono del logro se cambian girando */
+.trofeo__icono { position: relative; flex-shrink: 0; width: 46px; height: 46px; border-radius: 14px; background: var(--lg-claro); color: var(--lg-oscuro); }
+.trofeo__ic { position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; transition: opacity 320ms var(--ease-suave), transform 480ms var(--ease-rebote); }
+.trofeo__ic .material-symbols-rounded { font-size: 28px; }
+.trofeo__ic--logro { opacity: 0; transform: scale(.3) rotate(-120deg); }
+.trofeo[data-fase="info"] .trofeo__ic--trofeo { opacity: 0; transform: scale(.3) rotate(120deg); }
+.trofeo[data-fase="info"] .trofeo__ic--logro { opacity: 1; transform: none; }
+.trofeo--pulso .trofeo__icono { animation: trofeo-aro 800ms ease-out; }
+/* textos: tres capas encimadas ("Logro desbloqueado" · nombre y descripción · contador) que se cambian con fundido */
+.trofeo__textos { position: relative; flex: 1; min-width: 0; height: 46px; }
+.trofeo__t { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; opacity: 0; transform: translateY(8px); transition: opacity 280ms var(--ease-suave), transform 380ms var(--ease-salida); pointer-events: none; }
+.trofeo__t--aviso { font-family: var(--fuente-titulo); font-size: 17px; letter-spacing: .02em; white-space: nowrap; }
+.trofeo[data-fase="abre"] .trofeo__t--aviso { opacity: 1; transform: none; transition-delay: 250ms; }
+.trofeo[data-fase="info"] .trofeo__t--info { opacity: 1; transform: none; transition-delay: 120ms; }
+.trofeo[data-fase="cuenta"] .trofeo__t--cuenta, .trofeo[data-fase="sale"] .trofeo__t--cuenta { opacity: 1; transform: none; transition-delay: 150ms; }
+.trofeo__nombre { font-family: var(--fuente-titulo); font-size: 16px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trofeo__desc { font-size: 12px; line-height: 1.2; color: color-mix(in srgb, var(--color-blanco) 82%, transparent); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.trofeo__cuenta-in { display: flex; flex-direction: column; width: max-content; }
+.trofeo__cuenta-num { font-family: var(--fuente-titulo); font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.trofeo__cuenta-txt { font-size: 11px; line-height: 1.1; color: color-mix(in srgb, var(--color-blanco) 82%, transparent); }
+.trofeo--pulso .trofeo__t--info > * { animation: nuevo-sube 420ms var(--ease-salida) backwards; }
+.trofeo--pulso .trofeo__t--info > :nth-child(2) { animation-delay: 80ms; }
 
 /* ----- Niveles de animación ----- */
-html[data-anim="reducidas"] .trofeo--entra { transition: opacity 200ms var(--ease-suave); transform: translateY(0); }
-html[data-anim="reducidas"] .trofeo--sale { transition: opacity 250ms var(--ease-suave); transform: translateY(0); }
-html[data-anim="reducidas"] .trofeo__pildora, html[data-anim="reducidas"] .trofeo--cierra .trofeo__pildora { transition-duration: 200ms; }
-html[data-anim="reducidas"] .trofeo--entra .trofeo__icono, html[data-anim="reducidas"] .perfil__racha .material-symbols-rounded, html[data-anim="reducidas"] .trofeo--abre .trofeo__pildora::after { animation: none; }
-html[data-anim="reducidas"] .perfil__logros, html[data-anim="reducidas"] .lg-resumen, html[data-anim="reducidas"] .perfil__racha, html[data-anim="reducidas"] .lg-cuerpo.xs--anim .xs-logro { animation: aparecer var(--mov-medio) var(--ease-suave); }
-html[data-anim="reducidas"] .lg--anim > .material-symbols-rounded, html[data-anim="reducidas"] .lg-cuerpo.xs--anim .xs-logro--si .xs-logro__ic, html[data-anim="reducidas"] .perfil__logros-barra { animation: none; }
+html[data-anim="reducidas"] .trofeo[data-fase="entra"], html[data-anim="reducidas"] .trofeo[data-fase="abre"], html[data-anim="reducidas"] .trofeo[data-fase="info"], html[data-anim="reducidas"] .trofeo[data-fase="cuenta"],
+html[data-anim="reducidas"] .trofeo[data-fase="sale"] { transition-duration: 250ms; }
+html[data-anim="reducidas"] .trofeo__caja { transition-duration: 250ms !important; }
+html[data-anim="reducidas"] .trofeo__ic--logro, html[data-anim="reducidas"] .trofeo[data-fase="info"] .trofeo__ic--trofeo { transform: none; }
+html[data-anim="reducidas"] .trofeo--pulso .trofeo__icono, html[data-anim="reducidas"] .trofeo--pulso .trofeo__t--info > *, html[data-anim="reducidas"] .trofeo[data-fase="abre"] .trofeo__caja::after, html[data-anim="reducidas"] .perfil__racha .material-symbols-rounded { animation: none; }
+html[data-anim="reducidas"] .perfil__logros, html[data-anim="reducidas"] .lg-resumen, html[data-anim="reducidas"] .perfil__racha, html[data-anim="reducidas"] .lg--anim .lg-fila { animation: aparecer var(--mov-medio) var(--ease-suave); }
+html[data-anim="reducidas"] .lg--anim > .material-symbols-rounded, html[data-anim="reducidas"] .lg--anim .lg-fila--si .lg-fila__ic, html[data-anim="reducidas"] .lg--anim .lg-fila__barra, html[data-anim="reducidas"] .perfil__logros-barra { animation: none; }
