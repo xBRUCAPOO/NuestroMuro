@@ -237,7 +237,11 @@ document.addEventListener('DOMContentLoaded', () => {
   function vaciarPasosPendientes() {
     if (!pasosPendientes.length) return;
     ignorarPop = 0;                      // el retroceso ya ocurrió (o no va a ocurrir): se deja de esperar
-    pasosPendientes.splice(0).forEach((m) => { if (!m.hidden && m._enHistoria && !m.classList.contains('saliendo')) history.pushState({ muroModal: m.id }, ''); else m._enHistoria = false; });
+    pasosPendientes.splice(0).forEach((m) => {
+      /* [v3.4] los pasos de "vista" (Calendario, Perfiles, Estadísticas…) también pueden esperar: se agregan solo si todavía se está en una vista que no es el muro */
+      if (m.esVista) { if (vista !== 'muro') history.pushState({ muroVista: vista }, ''); else vistaEnHistoria = false; return; }
+      if (!m.hidden && m._enHistoria && !m.classList.contains('saliendo')) history.pushState({ muroModal: m.id }, ''); else m._enHistoria = false;
+    });
   }
   function cerrarModal(el) {
     if (el.hidden) return;
@@ -285,7 +289,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (ignorarPop > 0) { ignorarPop--; if (ignorarPop === 0) vaciarPasosPendientes(); return; }   // [v3.2.1] al terminar el retroceso se agregan los pasos que estaban esperando
     const abiertas = [...document.querySelectorAll('.modal-fondo:not([hidden])')].filter((m) => m._enHistoria && !m.classList.contains('saliendo'));
     const el = abiertas[abiertas.length - 1];
-    if (!el) return;
+    /* [v3.4] Qué hace: si no hay ninguna ventana abierta y se está en Calendario / Perfiles / Estadísticas / Álbum / Ideas, el botón "atrás" del celular vuelve al muro
+       (antes se salía de la página). Para qué sirve: que "atrás" funcione como se espera en una app. */
+    if (!el) { if (vista !== 'muro' && vistaEnHistoria) { vistaEnHistoria = false; mostrarVista('muro', true); window.scrollTo({ top: 0 }); } return; }
     if (!$('modalConfirmar').hidden) { history.pushState({ muroModal: el.id }, ''); return; }   // ya hay una pregunta en pantalla: "atrás" no hace nada
     el._enHistoria = false;
     if (await permitirSalida(el)) cerrarModal(el);
@@ -400,6 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function mostrarAcceso() {
     $('app').inert = true; $('btnNuevo').hidden = true; $('btnYo').hidden = true; $('btnNotif').hidden = true; $('btnCalendario').hidden = true;   // v2.5: sin sesión no hay campanita (v3.0: ni calendario)
     noLeidas = 0; pintarContador(); cerrarModal($('modalNotif'));
+    if (extras) extras.alCerrarSesion();                                   // [v3.4] se deja de registrar el uso y se limpian los avisos de arriba
     document.documentElement.removeAttribute('data-yo');
     let ultimo = 'M'; try { ultimo = localStorage.getItem('muro_quien') === 'xB' ? 'xB' : 'M'; } catch (e) { /* sin almacenamiento */ }
     elegirQuien(ultimo);
@@ -467,6 +474,7 @@ document.addEventListener('DOMContentLoaded', () => {
     avisos = []; noLeidas = 0; avisosVistos.clear(); primeraCargaAvisos = true; pintarContador();   // v2.5: notificaciones de la otra identidad
     $('btnNotif').hidden = false; $('btnCalendario').hidden = false; sincronizarPush();
     if (cal) { cal.reiniciar(); cal.cargar(); }
+    if (extras) extras.alIniciarSesion();                                  // [v3.4] registro de uso, cumpleaños y banner
     $('ajustesPunto').hidden = true; revisarPuntoNovedad();                // v3.0: puntito si hay una actualización sin ver                         // v3.0: las fechas del calendario (también las usa el selector de días de un plan)
     comentariosAbiertos.clear(); borradores.clear(); respondiendo.pid = respondiendo.cid = null; respuestasPlegadas.clear();   // v2.9: tampoco queda una respuesta a medio escribir ni hilos plegados
                         // v2.2: al cambiar de identidad no quedan comentarios desplegados ni borradores de la otra persona
@@ -588,6 +596,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const it = d.items[c.indice]; it.hecho = !!c.hecho;
       if (it.hecho) it.por = quien; else delete it.por;                       // v3.0: se guarda quién la completó (su color rellena la casilla)
     }
+    else if (c.accion === 'fijar') { if (d.fijado) delete d.fijado; else d.fijado = op.t; }      // [v3.4] fijar / desfijar (el servidor pone el mismo dato)
     else if (c.accion === 'comentar') {
       /* v2.9: "resp" = id del comentario al que se responde (debe existir y no estar eliminado, igual que en el servidor) */
       const l = Array.isArray(d.comentarios) ? d.comentarios : [], padre = c.resp ? l.find((x) => x.id === c.resp) : null;
@@ -686,7 +695,8 @@ document.addEventListener('DOMContentLoaded', () => {
       mapa.set(id, q);
     });
     categorias = cats;
-    posts = [...mapa.values()].sort((a, b) => b.creado - a.creado);
+    /* [v3.4] las publicaciones FIJADAS van primero (la fijada más reciente arriba) y después el resto, de la más nueva a la más vieja */
+    posts = [...mapa.values()].sort((a, b) => ((b.datos && b.datos.fijado) || 0) - ((a.datos && a.datos.fijado) || 0) || b.creado - a.creado);
     pintar();
     if (!$('modalNuevo').hidden) pintarCatsComposer();                    // la lista de categorías del formulario sigue a los cambios
   }
@@ -738,6 +748,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   /* Acción rápida sobre una publicación: corazón, voto, tildar, comentar, borrar comentario */
   function accion(p, cuerpo) { encolar({ k: 'accion', id: p.id, cuerpo }); }
+  /* [v3.4] Fijar una publicación: queda arriba del muro para los dos (máximo 3 a la vez, igual que en el servidor); tocar otra vez la suelta */
+  const LIM_FIJADAS = 3;
+  function fijar(p) {
+    const ya = !!(p.datos && p.datos.fijado);
+    if (!ya && posts.filter((x) => x.datos && x.datos.fijado).length >= LIM_FIJADAS) return void avisar(`Ya hay ${LIM_FIJADAS} publicaciones fijadas: quita una para fijar otra.`, 'error');
+    accion(p, { accion: 'fijar' });
+    if (!ya) avisar('Publicación fijada arriba del muro.');
+  }
 
   /* ----- [v3.2] Casillas de las listas: se guardan tras 10 s sin tocar nada -----
      Qué hace: marcar o desmarcar una casilla se ve al instante, pero NO se manda al servidor hasta que pasan ESPERA_CASILLA ms sin más toques en esa lista.
@@ -1258,11 +1276,13 @@ document.addEventListener('DOMContentLoaded', () => {
   function crearTarjeta(p) {
     const mia = p.autor === yo, editable = mia || !!(p.datos && p.datos.compartido), cor = (p.datos && p.datos.corazones) || [], meGusta = cor.includes(yo);
     const nComs = ((p.datos && p.datos.comentarios) || []).filter((c) => !c.borrado).length, abiertos = comentariosAbiertos.has(p.id);   // v2.2
-    const editado = (p.datos && p.datos.editado) || 0, cats = catsDe(p);
+    const editado = (p.datos && p.datos.editado) || 0, cats = catsDe(p), fijado = (p.datos && p.datos.fijado) || 0;   // [v3.4] fijado = cuándo se fijó (0 = no está fijada)
     const tarjeta = h('article', { class: 'post', 'data-autor': p.autor, 'data-id': p.id, 'data-expirado': expirado(p) ? '' : null },   // v3.0: tarjeta vencida → colores en gris oscuro + cartel "Expirado"
       expirado(p) ? h('span', { class: 'post__expirado', role: 'status' }, icono('event_busy'), h('span', { text: 'Expirado' })) : null,
       h('div', { class: 'post__cab' },
         h('span', { class: 'autor' }, avatar(p.autor, 'avatar--autor'), h('time', { class: 'autor__hora', 'data-ts': p.creado, text: hora(p.creado), title: new Date(p.creado).toLocaleString('es-AR') })),
+        /* [v3.4] marca de publicación fijada (alfiler) junto a las demás marcas de la cabecera */
+        p.datos && p.datos.fijado ? h('span', { class: 'material-symbols-rounded post__comp post__fijo', text: 'push_pin', title: 'Publicación fijada', 'aria-label': 'Publicación fijada' }) : null,
         p.datos && p.datos.compartido ? h('span', { class: 'material-symbols-rounded post__comp', text: 'group', title: 'Los 2 pueden editarla', 'aria-label': 'Los 2 pueden editarla' }) : null,   // [v3.3] marca de publicación compartida
         h('span', { class: 'material-symbols-rounded post__tipo', text: (TIPOS[p.tipo] || TIPOS.nota).icono, 'aria-hidden': 'true' })),   // icono del tipo (nota, lista…) a la derecha
       /* v2.1: "editado hace…" solo si la publicación fue modificada después de subirla */
@@ -1276,6 +1296,8 @@ document.addEventListener('DOMContentLoaded', () => {
         /* v2.2: botón de comentarios con su cantidad; despliega/pliega la sección */
         h('button', { class: 'post__accion post__accion--comentar' + (abiertos ? ' activo' : ''), type: 'button', 'aria-expanded': String(abiertos), 'aria-label': nComs ? `Comentarios (${nComs})` : 'Comentar', onclick: () => alternarComentarios(p) },
           icono('chat_bubble', abiertos || nComs > 0), nComs ? h('span', { class: 'contador', text: String(nComs) }) : null),
+        /* [v3.4] botón de fijar / quitar de fijadas (lo pueden usar los dos en cualquier publicación); va junto a corazón y comentarios, a la izquierda */
+        h('button', { class: 'post__accion post__accion--fijar' + (fijado ? ' activo' : ''), type: 'button', 'aria-pressed': String(!!fijado), 'aria-label': fijado ? 'Quitar de fijadas' : 'Fijar arriba del muro', title: fijado ? 'Quitar de fijadas' : 'Fijar arriba del muro', onclick: () => fijar(p) }, icono('push_pin', !!fijado)),
         editable ? h('button', { class: 'post__accion post__accion--der', type: 'button', 'aria-label': 'Editar', onclick: () => abrirEditor(p) }, icono('edit')) : null,   // [v3.3] también si es compartida (los 2 pueden editar)   // v2.7: las encuestas también se editan (pregunta y descripción)
         mia ? h('button', { class: 'post__accion post__accion--peligro', type: 'button', 'aria-label': 'Eliminar', onclick: () => borrar(p) }, icono('delete')) : null),
       abiertos ? seccionComentarios(p) : null);                        // v2.2: sección de comentarios (solo si está desplegada)
@@ -1322,6 +1344,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('vacio').hidden = n > 0;
     $('vacioTexto').textContent = posts.length ? 'No hay nada que coincida con ese filtro.' : 'Todavía no hay nada en el muro. ¡Toca el botón + y sube lo primero!';
     pintarFiltroCategorias();            // v2.1: los contadores de cada categoría siguen a las publicaciones
+    if (typeof extras !== 'undefined' && extras) extras.alCambiarPosts();   // [v3.4] "Un día como hoy" y el Álbum siguen a las publicaciones
   }
 
   /* Pide las publicaciones al servidor (el navegador reutiliza la respuesta si nada cambió gracias al ETag) y repinta solo si cambió algo */
@@ -1721,7 +1744,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* [v3.3] Interruptor "los 2 pueden editar" del formulario: valor (activado o no) y si se muestra (solo al crear o si la publicación es propia) */
   function ponerCompartido(activo, visible) { $('switchCompartido').setAttribute('aria-checked', String(!!activo)); $('compartirCaja').hidden = !visible; }
   $('switchCompartido').addEventListener('click', () => { const b = $('switchCompartido'); b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); });
-  $('btnNuevo').addEventListener('click', () => (vista === 'perfiles' ? abrirEntrada() : vista === 'calendario' ? cal.nuevo() : abrirNuevo()));   // v3.0: en el calendario el + agrega una fecha   // v2.8: en la pestaña "Perfiles" el + añade una entrada al perfil que se está viendo
+  $('btnNuevo').addEventListener('click', () => (vista === 'perfiles' ? abrirEntrada() : vista === 'calendario' ? cal.nuevo() : vista === 'ideas' ? extras.nuevaIdea() : abrirNuevo()));   // [v3.4] en ¿Qué hacemos hoy? el + lleva al campo de la idea   // v3.0: en el calendario el + agrega una fecha   // v2.8: en la pestaña "Perfiles" el + añade una entrada al perfil que se está viendo
   document.querySelectorAll('#modalNuevo [data-cerrar]').forEach((b) => b.addEventListener('click', () => intentarCerrar($('modalNuevo'))));   // v3.0: pregunta si hay cambios sin guardar
   $('modalNuevo').addEventListener('mousedown', (e) => { if (e.target === $('modalNuevo')) intentarCerrar($('modalNuevo')); });   // clic afuera = cerrar
 
@@ -2513,17 +2536,49 @@ document.addEventListener('DOMContentLoaded', () => {
     irAlPlan: (id) => { mostrarVista('muro'); setTimeout(() => irAPost(id), 60); },
   }) : null;
   $('btnCalendario').addEventListener('click', () => mostrarVista('calendario'));
+  /* ----- [v3.4] EXTRAS: cumpleaños, banner de días importantes, "Un día como hoy", Estadísticas, Álbum, ¿Qué hacemos hoy? y registro de uso -----
+     Qué hace: js/extras.js dibuja todo eso; acá se le entrega lo que necesita (puente) y se conectan sus avisos (cambios en el muro y en las fechas).
+     Para qué sirve: que script.js no siga creciendo y que cada función nueva viva en un solo lugar. */
+  const extras = window.Extras ? window.Extras.iniciar({
+    h, $, icono, api, avisar, avatar, uuid, confirmar, abrirVisor,
+    yo: () => yo, hoy: hoyISO, cal: () => cal, anim: () => Prefs.anim,
+    posts: () => posts, irAPost: (id) => { mostrarVista('muro', false); setTimeout(() => irAPost(id), 60); },
+    srcFoto: (p) => fotosLocales.get(p.id) || `/api/imagen/${p.id}`,
+    /* fotos de las entradas de los perfiles (para el Álbum) */
+    fotosPerfil: () => perfServidor.entradas.flatMap((e) => (e.imagenes || []).map((i) => ({ k: 'f' + i.id, src: srcImg(i), autor: e.autor, creado: e.creado, pie: e.titulo || '' }))),
+    cargarPerfiles,
+    /* tocar el banner de un día importante: va al calendario y abre la información de ese día */
+    abrirDiaCalendario: (f) => { mostrarVista('calendario'); if (cal) cal.abrirDia(f); },
+  }) : null;
+  if (cal && extras) cal.alCambiarDias(extras.alCambiarDias);
+  /* [v3.4] Accesos rápidos de la portada: Estadísticas, Álbum y ¿Qué hacemos hoy? */
+  document.querySelectorAll('[data-ir-vista]').forEach((b) => b.addEventListener('click', () => mostrarVista(b.dataset.irVista)));
 
   /* Cambia entre el muro y los perfiles: esconde / muestra cada parte (lo marcado con data-solo-muro se esconde con CSS según body[data-vista]) y
      deja activa la ficha que corresponde en la fila de arriba */
-  function mostrarVista(v) {
+  const VISTAS_EXTRA = ['estadisticas', 'album', 'ideas'];   // [v3.4] vistas que dibuja js/extras.js
+  let vistaEnHistoria = false;               // [v3.4] true mientras hay un paso del historial puesto por una vista que no es el muro
+  function mostrarVista(v, desdeAtras) {
     if (v === 'perfiles' && vista !== 'perfiles') reiniciarOrdenPerfiles();   // v3.0
+    /* [v3.4] Historial de vistas: al salir del muro se agrega UN paso (entre vistas no se agregan más); al volver al muro con la flecha de la app se quita ese paso.
+       Cuando la vuelta viene del botón "atrás" (desdeAtras) el navegador ya lo quitó. */
+    if (v !== 'muro' && !vistaEnHistoria) {
+      vistaEnHistoria = true;
+      if (ignorarPop > 0) { pasosPendientes.push({ esVista: true }); setTimeout(vaciarPasosPendientes, 600); }
+      else history.pushState({ muroVista: v }, '');
+    } else if (v === 'muro' && vistaEnHistoria && !desdeAtras) {
+      vistaEnHistoria = false;
+      const k = pasosPendientes.findIndex((x) => x.esVista);
+      if (k >= 0) pasosPendientes.splice(k, 1); else { ignorarPop++; history.back(); }
+    }
     vista = v; document.body.dataset.vista = v;
     $('vistaPerfiles').hidden = v !== 'perfiles';
     $('vistaCalendario').hidden = v !== 'calendario';                  // v3.0: vista del calendario de amor
+    /* [v3.4] vistas nuevas (Estadísticas, Álbum, Ideas): extras.js muestra la que corresponde y esconde las demás */
+    if (extras) { if (VISTAS_EXTRA.includes(v)) extras.mostrar(v); else extras.ocultar(); }
     if (cal && v !== 'calendario') cal.cerrarFlota();
     document.querySelectorAll('#filtroTipos .chip').forEach((x) => x.classList.toggle('chip--activo', v === 'perfiles' ? x === chipPerfiles : x !== chipPerfiles && x.dataset.tipo === filtro.tipo));
-    $('btnNuevo').setAttribute('aria-label', v === 'perfiles' ? 'Nueva entrada en el perfil' : v === 'calendario' ? 'Nueva fecha' : 'Nueva publicación');
+    $('btnNuevo').setAttribute('aria-label', v === 'perfiles' ? 'Nueva entrada en el perfil' : v === 'calendario' ? 'Nueva fecha' : v === 'ideas' ? 'Nueva idea' : 'Nueva publicación');
     if (v === 'perfiles') { marcarSelector(); pintarPerfil(); cargarPerfiles(); }
     if (v === 'calendario' && cal) { cal.mostrar(); window.scrollTo({ top: 0 }); }   // v3.0
   }

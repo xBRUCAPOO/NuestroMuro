@@ -99,6 +99,12 @@ const TABLAS = [
      color INTEGER NOT NULL DEFAULT 1, categoria TEXT NOT NULL DEFAULT 'otro', recordar INTEGER, fin_dia INTEGER, fin_mes INTEGER,
      grupo TEXT, estado TEXT, autor TEXT, creado INTEGER NOT NULL, actualizado INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_dias_grupo ON dias_importantes(grupo)`,
+  /* NUEVO v3.4: uso de la app (para las Estadísticas). Una fila por persona y por día (fecha de Argentina "AAAA-MM-DD"):
+     entradas = cuántas veces entró (una "entrada" nueva empieza tras 30 minutos sin usar la app), segundos = tiempo con la app a la vista.
+     Para qué sirve: gráficos de "veces que entró por día", promedio y "quién pasa más tiempo". Solo cuenta desde esta versión en adelante. */
+  `CREATE TABLE IF NOT EXISTS uso_dia (quien TEXT NOT NULL, fecha TEXT NOT NULL, entradas INTEGER NOT NULL DEFAULT 0, segundos INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (quien, fecha))`,
+  /* NUEVO v3.4: ideas de "¿Qué hacemos hoy?": lista compartida de cosas para hacer (se pueden sortear). hecha = ya se hizo (hecha_por / hecha_en = quién y cuándo). */
+  `CREATE TABLE IF NOT EXISTS ideas (id TEXT PRIMARY KEY, autor TEXT NOT NULL, texto TEXT NOT NULL, hecha INTEGER NOT NULL DEFAULT 0, hecha_por TEXT, hecha_en INTEGER, creado INTEGER NOT NULL)`,
 ];
 let preparada = null;   // promesa: la preparación corre una sola vez por instancia del servidor
 

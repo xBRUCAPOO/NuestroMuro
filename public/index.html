@@ -26,6 +26,7 @@
   <script src="/js/editor.js"></script>
   <script src="/js/editor-imagen.js"></script>   <!-- v3.0: editor de imágenes (recortar, dibujar, texto) -->   <!-- v3.0: formato en vivo + campos que crecen (lo usa script.js) -->
   <script src="/js/calendario.js"></script>   <!-- v3.0: calendario de fechas importantes (lo usa script.js) -->
+  <script src="/js/extras.js"></script>   <!-- v3.4: cumpleaños, banner de días importantes, estadísticas, álbum, ideas y "un día como hoy" (lo usa script.js) -->
   <script src="/js/script.js"></script>
 </head>
 <body>
@@ -83,6 +84,9 @@
   <!-- Contenido principal (se bloquea con "inert" mientras está abierta la ventana de acceso) -->
   <main class="contenedor pila" id="app">
 
+    <!-- NUEVO v3.4: banner de días importantes (hoy y mañana) debajo de la barra superior; extras.js lo llena y lo muestra solo si hay algo. La X lo cierra hasta mañana -->
+    <div class="banner" id="bannerDias" role="region" aria-label="Días importantes" data-solo-muro hidden></div>
+
     <!-- Portada + buscador -->
     <!-- v2.10: data-solo-muro = en la vista de Perfiles la portada también se esconde (el perfil se ve solo, como en Steam) -->
     <section class="tarjeta ayuda-hero" data-solo-muro>
@@ -95,6 +99,14 @@
         <input class="campo__entrada" id="buscador" type="search" placeholder="Buscar en el muro…" aria-label="Buscar en el muro" autocomplete="off" autocapitalize="none" spellcheck="false">
       </label>
     </section>
+
+    <!-- NUEVO v3.4: accesos rápidos a las secciones nuevas (Estadísticas, Álbum, ¿Qué hacemos hoy?) y recuerdos "Un día como hoy" (extras.js lo llena si hay algo) -->
+    <nav class="accesos" aria-label="Más secciones" data-solo-muro>
+      <button class="acceso-rapido" type="button" data-ir-vista="estadisticas"><span class="material-symbols-rounded">monitoring</span><span>Estadísticas</span></button>
+      <button class="acceso-rapido" type="button" data-ir-vista="album"><span class="material-symbols-rounded">photo_library</span><span>Álbum</span></button>
+      <button class="acceso-rapido" type="button" data-ir-vista="ideas"><span class="material-symbols-rounded">lightbulb</span><span>¿Qué hacemos hoy?</span></button>
+    </nav>
+    <section class="tarjeta hoy" id="diaComoHoy" aria-label="Un día como hoy" data-solo-muro hidden></section>
 
     <!-- Filtros: por tipo de publicación (script.js crea los chips) y por autor -->
     <!-- v2.2: los tres grupos de filtros (tipo de publicación · quién la subió · categoría) quedan separados por líneas finas horizontales -->
@@ -129,6 +141,11 @@
     <!-- NUEVO v3.0: CALENDARIO DE AMOR. Se ve al tocar el botón del calendario de la barra superior; lo dibuja js/calendario.js -->
     <section class="calv" id="vistaCalendario" aria-label="Calendario" hidden></section>
 
+    <!-- NUEVO v3.4: ESTADÍSTICAS, ÁLBUM DE FOTOS y ¿QUÉ HACEMOS HOY?. Las arma js/extras.js al entrar a cada una (se llega desde los accesos de la portada) -->
+    <section class="xv" id="vistaEstadisticas" aria-label="Estadísticas" hidden></section>
+    <section class="xv" id="vistaAlbum" aria-label="Álbum de fotos" hidden></section>
+    <section class="xv" id="vistaIdeas" aria-label="¿Qué hacemos hoy?" hidden></section>
+
     <!-- Estado vacío / cargando -->
     <div class="vacio" id="vacio" hidden data-solo-muro>
       <span class="material-symbols-rounded">dashboard_customize</span>
@@ -142,8 +159,8 @@
 
   <!-- Pie: versión y fecha de la última modificación de index.html (actualizar cada vez que se edite este archivo) -->
   <footer class="pie">
-    <!-- v3.3.0: interruptor "los 2 pueden editar" al publicar (Cancelar a la izquierda, interruptor al centro); v3.2.1: arreglo del cierre de la página al cerrar "Agregar fecha" (historial de ventanas), casillas pendientes que se guardan al cerrar sesión y respuestas 400 en vez de error 500 con datos inválidos; v3.2.0: editor visual (tablas dibujadas y editables, texto ya formateado por bloques), casillas que esperan 10 s antes de avisar, resaltado con el color de quien escribe, avisos flotantes dentro de la app, notificaciones del celular apiladas, ventanita del día clicable en los planes, líneas del calendario bien alineadas; v3.1.0: fechas importantes completas (CSV), líneas con flecha y rangos unidos en el calendario, barra de formato deslizable y funcional en celular, casillas transparentes, Ajustes con cerrar sesión / animaciones / sonidos, sonido de inicio de sesión y de avisos, animaciones nuevas; v3.0.0: calendario de amor (fechas importantes, avisos, líneas entre los días de un plan), editor con formato en vivo y barra completa, editor de imágenes, listas con responsables, estado "Expirado", orden de entradas del perfil, ajustes con novedades y notificaciones con ícono por tipo; v2.10.1: corrección de la animación de Like (corazoncitos que vuelan, corazón que ya no se ve cortado) y aparición de las entradas de perfil más fluida y una por una; v2.10.0: perfil estilo Steam (solo se ve el perfil, la campanita pasa a "volver al muro"), selector de perfiles con las cartas, entradas que aparecen desde los costados al verse, animación de Like con corazoncitos, M siempre a la derecha de xB en las fotos y más iconos; v2.9.0: respuestas a comentarios (hilos), barras de formato debajo del campo de texto y círculo de carga en las entradas de perfil; v2.8.1: buscador en los perfiles, entradas siempre en una columna con otro diseño (ícono de color, título como en el muro, texto en caja oscura) y barra de formato completa (links, viñetas, lista numerada); v2.8.0: perfiles (pestaña "Perfiles" y foto de cada persona: frase, entradas con ícono, título, texto con formato e imágenes), cerrar sesión pasa al perfil propio y el tachado de las listas se ve bien en varias líneas; v2.7.0: todo se actualiza al instante (si el servidor falla se deshace y avisa), lista completada en verde, descripción en lista y encuesta, formato de texto en todos los campos, menos color de la persona, animaciones más fluidas y escena de inicio de sesión; v2.6.0: cambio instantáneo de los días del plan y tipos de día al crear el plan; v2.5.0: notificaciones (campanita + avisos del celular); v2.4.0: fotos de perfil (carta azul M / roja xB) en vez de las iniciales; v2.3.0: tipo "plan" en lugar de "video" -->
-    <span id="pieVersion">Versión 3.3.0</span>
+    <!-- v3.4.0: animación de cumpleaños, banner de días importantes, estadísticas, álbum, ¿qué hacemos hoy?, un día como hoy, publicaciones fijadas, botón "atrás" que vuelve al muro y arreglo de la pestaña Fechas en el celular; v3.3.0: interruptor "los 2 pueden editar" al publicar (Cancelar a la izquierda, interruptor al centro); v3.2.1: arreglo del cierre de la página al cerrar "Agregar fecha" (historial de ventanas), casillas pendientes que se guardan al cerrar sesión y respuestas 400 en vez de error 500 con datos inválidos; v3.2.0: editor visual (tablas dibujadas y editables, texto ya formateado por bloques), casillas que esperan 10 s antes de avisar, resaltado con el color de quien escribe, avisos flotantes dentro de la app, notificaciones del celular apiladas, ventanita del día clicable en los planes, líneas del calendario bien alineadas; v3.1.0: fechas importantes completas (CSV), líneas con flecha y rangos unidos en el calendario, barra de formato deslizable y funcional en celular, casillas transparentes, Ajustes con cerrar sesión / animaciones / sonidos, sonido de inicio de sesión y de avisos, animaciones nuevas; v3.0.0: calendario de amor (fechas importantes, avisos, líneas entre los días de un plan), editor con formato en vivo y barra completa, editor de imágenes, listas con responsables, estado "Expirado", orden de entradas del perfil, ajustes con novedades y notificaciones con ícono por tipo; v2.10.1: corrección de la animación de Like (corazoncitos que vuelan, corazón que ya no se ve cortado) y aparición de las entradas de perfil más fluida y una por una; v2.10.0: perfil estilo Steam (solo se ve el perfil, la campanita pasa a "volver al muro"), selector de perfiles con las cartas, entradas que aparecen desde los costados al verse, animación de Like con corazoncitos, M siempre a la derecha de xB en las fotos y más iconos; v2.9.0: respuestas a comentarios (hilos), barras de formato debajo del campo de texto y círculo de carga en las entradas de perfil; v2.8.1: buscador en los perfiles, entradas siempre en una columna con otro diseño (ícono de color, título como en el muro, texto en caja oscura) y barra de formato completa (links, viñetas, lista numerada); v2.8.0: perfiles (pestaña "Perfiles" y foto de cada persona: frase, entradas con ícono, título, texto con formato e imágenes), cerrar sesión pasa al perfil propio y el tachado de las listas se ve bien en varias líneas; v2.7.0: todo se actualiza al instante (si el servidor falla se deshace y avisa), lista completada en verde, descripción en lista y encuesta, formato de texto en todos los campos, menos color de la persona, animaciones más fluidas y escena de inicio de sesión; v2.6.0: cambio instantáneo de los días del plan y tipos de día al crear el plan; v2.5.0: notificaciones (campanita + avisos del celular); v2.4.0: fotos de perfil (carta azul M / roja xB) en vez de las iniciales; v2.3.0: tipo "plan" en lugar de "video" -->
+    <span id="pieVersion">Versión 3.4.0</span>
     <span aria-hidden="true">·</span>
     <span id="pieFecha">29/11/2026</span>
   </footer>

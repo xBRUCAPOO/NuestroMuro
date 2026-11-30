@@ -1,0 +1,476 @@
+/* ============================================================================================================
+   NUESTRO MURO — extras.js (NUEVO v3.4)
+   Qué hace: todo lo "extra" de la v3.4, separado de script.js para que ese archivo no siga creciendo:
+     · Cumpleaños: animación de torta con el fondo brillando del color de quien cumple (M 18/02 "Mely", xB 10/12 "Bruca"); una vez por día, sin sonido, se cierra sola.
+     · Banner de días importantes (hoy y, más chico, mañana) debajo de la barra superior; tocarlo abre ese día en el calendario.
+     · "Un día como hoy": recuerdos de publicaciones de hace 1, 2… meses (o años) y los "mesiversarios" (días 3 y 27 de cada mes).
+     · Estadísticas: corazones, publicaciones, comentarios, ediciones, uso de la app, récords y logros, con barras enfrentadas (M azul arriba, xB rojo abajo).
+     · Registro de uso (cuántas veces entra cada uno y cuánto tiempo tiene la app a la vista) para esas estadísticas.
+     · "¿Qué hacemos hoy?": lista de ideas compartida con sorteo.
+     · Álbum de fotos: todas las fotos del muro y de los perfiles juntas.
+   Cómo se conecta: script.js llama a Extras.iniciar(puente) y recibe un objeto con mostrar(vista), ocultar(), alIniciarSesion(), alCerrarSesion()…
+   Se carga ANTES que script.js. Los colores salen de variables del CSS (nunca se escribe un color a mano) y los iconos son de Material Symbols.
+   ============================================================================================================ */
+(function () {
+  'use strict';
+
+  /* ---------- Datos fijos de la pareja ---------- */
+  const CUMPLE = { M: { dia: 18, mes: 2, nombre: 'Mely' }, xB: { dia: 10, mes: 12, nombre: 'Bruca' } };   // cumpleaños de cada uno (el texto de la animación usa estos nombres)
+  const NOMBRE = { M: 'Mely', xB: 'Bruu' };                                                            // cómo se llama a cada uno en el resto de la app (igual que la escena de inicio)
+  const HITOS = { hablar: { f: '2026-07-03', texto: 'desde que empezamos a hablar', corto: 'Hablando', icono: 'forum' },
+    pareja: { f: '2026-09-27', texto: 'desde que somos pareja', corto: 'En pareja', icono: 'favorite' } };
+  const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const MESES_LARGOS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const TIPOS = { nota: ['sticky_note_2', 'Notas'], lista: ['checklist', 'Listas'], encuesta: ['ballot', 'Encuestas'], foto: ['photo_camera', 'Fotos'], link: ['link', 'Links'], plan: ['event', 'Planes'] };
+  const PERIODOS = [['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año'], ['todo', 'Todo']];
+  const LIM_FIJADAS = 3;                                                                                 // igual que en functions/api/posts/[id]/accion.js
+
+  /* ---------- Fechas ("AAAA-MM-DD", sin zonas horarias) ---------- */
+  const p2 = (n) => String(n).padStart(2, '0');
+  const ISO = (a, m, d) => `${a}-${p2(m)}-${p2(d)}`;
+  const aUTC = (f) => { const [a, m, d] = f.split('-').map(Number); return Date.UTC(a, m - 1, d); };
+  const diasEntre = (a, b) => Math.round((aUTC(b) - aUTC(a)) / 86400000);
+  const sumarDias = (f, n) => { const x = new Date(aUTC(f) + n * 86400000); return ISO(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()); };
+  const fmtFecha = (f) => { const [a, m, d] = f.split('-').map(Number); return `${d} ${MESES[m - 1]} ${a}`; };
+  const fmtFechaCorta = (f) => { const [, m, d] = f.split('-').map(Number); return `${d} ${MESES[m - 1]}`; };
+  const fmtTiempo = (seg) => { seg = Math.round(seg || 0); if (seg < 60) return `${seg} s`; const m = Math.round(seg / 60); if (m < 60) return `${m} min`; return `${Math.floor(m / 60)} h ${p2(m % 60)} min`; };
+  const aLocal = (ts) => { const d = new Date(ts); return ISO(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
+  const leerLS = (k) => { try { return localStorage.getItem(k); } catch (e) { return memoria.get(k) || null; } };
+  const guardarLS = (k, v) => { memoria.set(k, v); try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento: queda en memoria hasta cerrar la página */ } };
+  const memoria = new Map();
+
+  function iniciar(M) {
+    const { h, $, icono, api, avisar, avatar } = M;
+    const quien = () => M.yo();
+    const nombreDe = (q) => NOMBRE[q] || q;
+
+    /* =========================================================================================================
+       REGISTRO DE USO
+       Qué hace: mientras la app está a la vista suma segundos y cada ~30 s (y al esconderla) se los manda al servidor (/api/uso). Una "entrada" nueva se cuenta
+       al abrir la app o volver a ella después de 30 minutos sin usarla. Con la app escondida (otra pestaña, pantalla apagada) NO se cuenta tiempo.
+       Para qué sirve: la sección "Uso" de Estadísticas. ========================================================================================================= */
+    const Uso = (() => {
+      const INACTIVIDAD = 30 * 60000, TICK = 5000, ENVIO = 30000, CLAVE = 'muro_uso_ultimo';
+      let activo = false, t0 = 0, pendiente = 0, entradaPend = false, timerTick = null, ultimoEnvio = 0, sesionUso = 0;
+      const ultimo = () => Number(leerLS(CLAVE)) || 0;
+      function sumar() { const ahora = Date.now(); if (t0) pendiente += Math.min(ahora - t0, 15000) / 1000; t0 = ahora; guardarLS(CLAVE, String(ahora)); }
+      async function enviar(keep) {
+        const seg = Math.floor(pendiente), entrada = entradaPend;
+        if (!seg && !entrada) return;
+        pendiente -= seg; entradaPend = false; ultimoEnvio = Date.now();
+        const mia = sesionUso;
+        try { await api('/uso', { metodo: 'POST', cuerpo: { segundos: seg, entrada }, keepalive: !!keep }); }
+        catch (e) { if (mia === sesionUso) { pendiente += seg; entradaPend = entradaPend || entrada; } }   // sin conexión: se vuelve a intentar con el próximo envío
+      }
+      function aVisible() {
+        if (!activo) return;
+        const ahora = Date.now(), u = ultimo();
+        if (!u || ahora - u > INACTIVIDAD) entradaPend = true;           // pasaron más de 30 min sin usar la app: empieza una entrada nueva
+        t0 = ahora; guardarLS(CLAVE, String(ahora));
+        if (entradaPend) enviar(false);
+      }
+      function alCambiarVisibilidad() {
+        if (!activo) return;
+        if (document.visibilityState === 'visible') aVisible();
+        else { sumar(); t0 = 0; enviar(true); }                          // se escondió: se guarda lo acumulado ya mismo
+      }
+      document.addEventListener('visibilitychange', alCambiarVisibilidad);
+      window.addEventListener('pagehide', () => { if (activo) { sumar(); enviar(true); } });
+      return {
+        iniciar() {
+          this.parar(); activo = true; sesionUso++; pendiente = 0; entradaPend = false;
+          if (document.visibilityState === 'visible') aVisible();
+          timerTick = setInterval(() => {
+            if (!activo || document.visibilityState !== 'visible') return;
+            sumar(); if (Date.now() - ultimoEnvio >= ENVIO) enviar(false);
+          }, TICK);
+        },
+        parar() { if (!activo) return; sumar(); enviar(true); activo = false; sesionUso++; clearInterval(timerTick); t0 = 0; },
+      };
+    })();
+
+    /* =========================================================================================================
+       CUMPLEAÑOS
+       Qué hace: si hoy cumple años M (18/02) o xB (10/12), a los DOS se les muestra una animación: la torta aparece en el medio de la pantalla, el fondo brilla con el
+       color de quien cumple y arriba dice "Feliz cumple Mely/Bruca" (si es el cumpleaños de uno mismo) o "Hoy es el cumpleaños de Mely/Bruca" (si es el de la otra persona).
+       Se muestra una sola vez por día en cada dispositivo (se recuerda en este dispositivo), sin sonido, y se cierra sola a los ~6 segundos o al tocarla.
+       Para qué sirve: festejar el día. ========================================================================================================= */
+    let cumpleMostrado = false;
+    function cumpleDeHoy(hoy) {
+      const m = Number(hoy.slice(5, 7)), d = Number(hoy.slice(8, 10));
+      return ['M', 'xB'].find((q) => CUMPLE[q].mes === m && CUMPLE[q].dia === d) || null;
+    }
+    function mostrarCumple(hoy) {
+      const q = cumpleDeHoy(hoy), yo = quien();
+      if (!q || !yo || cumpleMostrado) return;
+      const clave = `muro_cumple_${yo}_${hoy}`;
+      if (leerLS(clave)) return;                                         // ya se mostró hoy en este dispositivo
+      cumpleMostrado = true; guardarLS(clave, '1');
+      const propio = q === yo, texto = propio ? `Feliz cumple ${CUMPLE[q].nombre}` : `Hoy es el cumpleaños de ${CUMPLE[q].nombre}`;
+      const chispas = M.anim() === 'completas' ? Array.from({ length: 14 }, (_, i) => {
+        const ang = (i / 14) * Math.PI * 2 + (i % 2 ? 0.2 : 0), dist = 110 + (i % 3) * 38;
+        return h('span', { class: 'cumple__chispa', style: `--dx:${Math.round(Math.cos(ang) * dist)}px;--dy:${Math.round(Math.sin(ang) * dist)}px;--ret:${380 + i * 55}ms`, 'aria-hidden': 'true' }, icono(i % 3 === 0 ? 'celebration' : 'auto_awesome', true));
+      }) : [];
+      const el = h('div', { class: 'cumple', 'data-quien': q, role: 'dialog', 'aria-label': texto, tabindex: '-1' },
+        h('div', { class: 'cumple__brillo', 'aria-hidden': 'true' }),
+        h('p', { class: 'cumple__texto', text: texto }),
+        h('div', { class: 'cumple__centro' }, h('span', { class: 'cumple__torta' }, icono('cake', true)), ...chispas),
+        h('p', { class: 'cumple__tap', text: 'Toca para cerrar' }));
+      document.body.append(el);
+      let cerrado = false;
+      const cerrar = () => { if (cerrado) return; cerrado = true; clearTimeout(t); el.classList.add('cumple--sale'); setTimeout(() => el.remove(), 520); };
+      const t = setTimeout(cerrar, 6000);
+      el.addEventListener('click', cerrar);
+    }
+    /* Espera a que termine la escena de inicio de sesión (si hay una) y recién ahí muestra la animación */
+    function programarCumple() {
+      cumpleMostrado = false;
+      if (!cumpleDeHoy(M.hoy())) return;
+      let intentos = 0;
+      const t = setInterval(() => {
+        intentos++;
+        if (!quien() || intentos > 80) return clearInterval(t);
+        if (document.querySelector('.escena') || document.body.classList.contains('modal-abierto')) return;   // todavía hay algo encima
+        clearInterval(t); mostrarCumple(M.hoy());
+      }, 300);
+    }
+
+    /* =========================================================================================================
+       BANNER DE DÍAS IMPORTANTES (debajo de la barra superior)
+       Qué hace: si HOY hay fechas del calendario se muestran como tarjetas; si MAÑANA hay, aparecen más chicas. La X lo cierra hasta mañana (se recuerda en este dispositivo).
+       Tocar el banner lleva al calendario y abre la información de ese día.
+       Para qué sirve: no dejar pasar un día importante. ========================================================================================================= */
+    const caja = $('bannerDias');
+    const claveBanner = () => `muro_banner_${quien()}`;
+    function pintarBanner() {
+      const cal = M.cal(); if (!caja || !cal || !quien()) { if (caja) caja.hidden = true; return; }
+      const hoy = M.hoy(), man = sumarDias(hoy, 1), fer = cal.feriadosVisibles();
+      const dHoy = cal.diasEn(hoy, null, fer), dMan = cal.diasEn(man, null, fer);
+      if ((!dHoy.length && !dMan.length) || leerLS(claveBanner()) === hoy) { caja.hidden = true; caja.replaceChildren(); return; }
+      const firma = JSON.stringify([hoy, dHoy.map((d) => d.id + d.nombre), dMan.map((d) => d.id + d.nombre)]);
+      if (!caja.hidden && caja._firma === firma) return;                 // nada cambió: no se repinta
+      caja._firma = firma;
+      const abrir = (f) => M.abrirDiaCalendario(f);
+      const tarjeta = (d, f, chica) => {
+        const cat = (window.Calendario.CATEGORIAS.find((c) => c.id === d.categoria) || window.Calendario.CATEGORIAS[4]);
+        const b = h('button', { class: 'banner__fila' + (chica ? ' banner__fila--chica' : ''), type: 'button', onclick: () => abrir(f), 'aria-label': `${chica ? 'Mañana' : 'Hoy'}: ${d.nombre}. Abrir en el calendario` },
+          h('span', { class: 'banner__icono' }, icono(cat.icono, true)),
+          h('span', { class: 'banner__texto' }, h('span', { class: 'banner__cuando', text: chica ? 'Mañana' : 'Hoy' }), h('span', { class: 'banner__nombre', text: d.nombre })),
+          icono('chevron_right'));
+        b.style.setProperty('--c', cal.color(d));
+        return b;
+      };
+      const MAX = 3, filas = [];
+      dHoy.slice(0, MAX).forEach((d) => filas.push(tarjeta(d, hoy, false)));
+      if (dHoy.length > MAX) filas.push(h('button', { class: 'banner__mas', type: 'button', onclick: () => abrir(hoy), text: `y ${dHoy.length - MAX} más hoy` }));
+      dMan.slice(0, MAX).forEach((d) => filas.push(tarjeta(d, man, true)));
+      if (dMan.length > MAX) filas.push(h('button', { class: 'banner__mas', type: 'button', onclick: () => abrir(man), text: `y ${dMan.length - MAX} más mañana` }));
+      caja.replaceChildren(
+        h('button', { class: 'btn-icono banner__cerrar', type: 'button', 'aria-label': 'Cerrar hasta mañana', title: 'Cerrar hasta mañana', onclick: () => { guardarLS(claveBanner(), M.hoy()); caja.classList.add('banner--sale'); setTimeout(() => { caja.hidden = true; caja.classList.remove('banner--sale'); caja.replaceChildren(); }, 220); } }, icono('close')),
+        ...filas);
+      if (caja.hidden) { caja.hidden = false; caja.classList.add('banner--entra'); setTimeout(() => caja.classList.remove('banner--entra'), 600); }
+    }
+
+    /* =========================================================================================================
+       UN DÍA COMO HOY
+       Qué hace: arriba del muro muestra (si hay) las publicaciones que se subieron un día como hoy hace 1, 2… meses (o años) y los "mesiversarios": los días 3 y 27 de cada mes
+       se cumplen meses desde que empezaron a hablar (03/07/2026) y desde que son pareja (27/09/2026).
+       Para qué sirve: acordarse de lo que pasó. ========================================================================================================= */
+    const cajaHoy = $('diaComoHoy');
+    function mesesEntre(f1, f2) { const [a1, m1] = f1.split('-').map(Number), [a2, m2] = f2.split('-').map(Number); return (a2 - a1) * 12 + (m2 - m1); }
+    function recuerdos() {
+      const hoy = M.hoy(), dia = Number(hoy.slice(8, 10)), r = [];
+      Object.values(HITOS).forEach((hi) => {
+        if (Number(hi.f.slice(8, 10)) !== dia || hi.f >= hoy) return;
+        const n = mesesEntre(hi.f, hoy); if (n < 1) return;
+        r.push({ icono: hi.icono, texto: n % 12 === 0 ? `Hoy se cumplen ${n / 12} ${n / 12 === 1 ? 'año' : 'años'} ${hi.texto}` : `Hoy se cumplen ${n} ${n === 1 ? 'mes' : 'meses'} ${hi.texto}`, id: null });
+      });
+      M.posts().filter((p) => { const f = aLocal(p.creado); return f < hoy && Number(f.slice(8, 10)) === dia; }).sort((a, b) => b.creado - a.creado).slice(0, 4).forEach((p) => {
+        const n = mesesEntre(aLocal(p.creado), hoy), cuando = n % 12 === 0 ? `Hace ${n / 12} ${n / 12 === 1 ? 'año' : 'años'}` : `Hace ${n} ${n === 1 ? 'mes' : 'meses'}`;
+        const titulo = (p.titulo || p.texto || (TIPOS[p.tipo] ? TIPOS[p.tipo][1].slice(0, -1) : 'Publicación')).replace(/[*_~`]/g, '').split('\n')[0].slice(0, 60);
+        r.push({ icono: (TIPOS[p.tipo] || TIPOS.nota)[0], texto: `${cuando}, ${nombreDe(p.autor)} subió «${titulo}»`, id: p.id });
+      });
+      return r;
+    }
+    function pintarHoy() {
+      if (!cajaHoy) return;
+      const lista = quien() ? recuerdos() : [];
+      if (!lista.length) { cajaHoy.hidden = true; cajaHoy._firma = ''; return; }
+      const firma = JSON.stringify(lista);
+      if (cajaHoy._firma === firma && !cajaHoy.hidden) return;
+      cajaHoy._firma = firma;
+      cajaHoy.replaceChildren(
+        h('div', { class: 'hoy__cab' }, icono('history'), h('strong', { text: 'Un día como hoy' })),
+        ...lista.map((x) => h(x.id ? 'button' : 'div', { class: 'hoy__fila' + (x.id ? ' hoy__fila--toca' : ''), type: x.id ? 'button' : null, onclick: x.id ? () => M.irAPost(x.id) : null }, icono(x.icono), h('span', { text: x.texto }))));
+      cajaHoy.hidden = false;
+    }
+
+    /* =========================================================================================================
+       VISTAS NUEVAS (se muestran con mostrar(vista); cada una arma su pantalla la primera vez)
+       ========================================================================================================= */
+    const vistas = { estadisticas: $('vistaEstadisticas'), album: $('vistaAlbum'), ideas: $('vistaIdeas') };
+    let actual = null, timerVista = null;
+    const vacioMsg = (ic, txt) => h('div', { class: 'vacio' }, icono(ic), h('p', { text: txt }));
+    const cabecera = (ic, titulo, sub) => h('div', { class: 'tarjeta calv__cab xv__cab' }, icono(ic), h('h2', { class: 'calv__titulo', text: titulo }), h('p', { class: 'calv__sub', text: sub }));
+    /* Mientras la vista está a la vista se refresca cada tanto (como el calendario) */
+    function programarRefresco(fn, ms) {
+      clearInterval(timerVista);
+      timerVista = setInterval(() => { if (document.visibilityState === 'visible' && actual && !vistas[actual].hidden) fn(); }, ms);
+    }
+
+    /* ----------------------------------------- ESTADÍSTICAS ----------------------------------------- */
+    const E = { periodo: 'semana', datos: null, firma: '', animar: true, cargando: false, armada: false, cuerpo: null, hitos: null, selector: null };
+
+    function armarEstadisticas() {
+      if (E.armada) return; E.armada = true;
+      E.hitos = h('div', { class: 'xs-hitos' });
+      E.selector = h('div', { class: 'segmento xs-periodo', role: 'radiogroup', 'aria-label': 'Período' }, PERIODOS.map(([id, txt]) =>
+        h('button', { class: 'segmento__btn' + (id === E.periodo ? ' segmento__btn--activo' : ''), type: 'button', role: 'radio', 'aria-checked': String(id === E.periodo), 'data-p': id, text: txt,
+          onclick: () => { E.periodo = id; E.firma = ''; E.animar = true; marcarPeriodo(); cargarEstadisticas(); } })));
+      E.cuerpo = h('div', { class: 'xs-cuerpo' });
+      vistas.estadisticas.replaceChildren(cabecera('monitoring', 'Estadísticas', 'Qué hacemos cada uno, lado a lado. Mely en azul arriba, Bruu en rojo abajo.'), E.hitos, h('div', { class: 'xs-selector' }, E.selector), E.cuerpo);
+    }
+    function marcarPeriodo() { E.selector.querySelectorAll('.segmento__btn').forEach((b) => { const a = b.dataset.p === E.periodo; b.classList.toggle('segmento__btn--activo', a); b.setAttribute('aria-checked', String(a)); }); }
+
+    /* "Hace N días": cuántos días pasaron desde cada fecha (y cuánto es en meses y días) */
+    function pintarHitos() {
+      const hoy = M.hoy();
+      E.hitos.replaceChildren(...Object.values(HITOS).map((hi) => {
+        const n = Math.max(0, diasEntre(hi.f, hoy)), meses = Math.max(0, mesesEntre(hi.f, hoy) - (Number(hoy.slice(8, 10)) < Number(hi.f.slice(8, 10)) ? 1 : 0));
+        const resto = meses ? diasEntre(sumarDias(ISO(Number(hi.f.slice(0, 4)) + Math.floor((Number(hi.f.slice(5, 7)) - 1 + meses) / 12), ((Number(hi.f.slice(5, 7)) - 1 + meses) % 12) + 1, Number(hi.f.slice(8, 10))), 0), hoy) : n;
+        return h('div', { class: 'tarjeta xs-hito' }, icono(hi.icono, true),
+          h('div', { class: 'xs-hito__datos' }, h('span', { class: 'xs-hito__num', text: String(n) }), h('span', { class: 'xs-hito__txt', text: n === 1 ? 'día' : 'días' })),
+          h('span', { class: 'xs-hito__desc', text: hi.texto }), h('span', { class: 'xs-hito__sub', text: `${fmtFecha(hi.f)}${meses ? ` · ${meses} ${meses === 1 ? 'mes' : 'meses'} y ${resto} ${resto === 1 ? 'día' : 'días'}` : ''}` }));
+      }));
+    }
+
+    /* Un par de barras enfrentadas: M (azul) arriba y xB (rojo) abajo; el largo de cada barra es proporcional al mayor de los dos */
+    function barras(titulo, ic, par, { fmt = String, nota = '', posNull = false } = {}) {
+      const max = Math.max(par.M || 0, par.xB || 0, 0.0001);
+      const fila = (q) => h('div', { class: `xs-fila xs-fila--${q}` },
+        h('span', { class: 'xs-fila__quien' }, avatar(q, 'avatar--mini'), h('span', { text: nombreDe(q) })),
+        h('span', { class: 'xs-fila__riel' }, h('span', { class: 'xs-fila__barra', style: `--v:${((par[q] || 0) / max).toFixed(4)}` })),
+        h('span', { class: 'xs-fila__valor', text: fmt(par[q] || 0) }));
+      return h('div', { class: 'xs-par' }, h('div', { class: 'xs-par__tit' }, icono(ic), h('span', { text: titulo })), fila('M'), fila('xB'), nota ? h('p', { class: 'xs-par__nota', text: nota }) : null);
+    }
+    /* Gráfico de columnas enfrentadas por día / mes: lo de M sube desde la línea del medio (azul) y lo de xB baja (rojo) */
+    function columnas(titulo, ic, serie, clave, { fmt = String, porDia }) {
+      const max = Math.max(1, ...serie.flatMap((s) => [s[clave].M, s[clave].xB]));
+      const etiqueta = (s, i) => {
+        if (porDia) { const n = serie.length, paso = n > 10 ? 5 : 1; return i % paso === 0 || i === n - 1 ? String(Number(s.k.slice(8, 10))) : ''; }
+        const [a, m] = s.k.split('-').map(Number); return m === 1 || serie.length <= 6 ? `${MESES[m - 1]}${m === 1 ? ` ${String(a).slice(2)}` : ''}` : MESES[m - 1][0].toUpperCase();
+      };
+      const nombreCol = (s) => (porDia ? fmtFecha(s.k) : (() => { const [a, m] = s.k.split('-').map(Number); return `${MESES_LARGOS[m - 1]} ${a}`; })());
+      const col = (s, i) => h('div', { class: 'xs-col', title: `${nombreCol(s)} — ${nombreDe('M')}: ${fmt(s[clave].M)} · ${nombreDe('xB')}: ${fmt(s[clave].xB)}` },
+        h('span', { class: 'xs-col__mitad xs-col__mitad--M' }, h('span', { class: 'xs-col__barra', style: `--v:${(s[clave].M / max).toFixed(4)};--i:${i}` })),
+        h('span', { class: 'xs-col__mitad xs-col__mitad--xB' }, h('span', { class: 'xs-col__barra', style: `--v:${(s[clave].xB / max).toFixed(4)};--i:${i}` })),
+        h('span', { class: 'xs-col__eti', text: etiqueta(s, i) }));
+      const total = serie.reduce((t, s) => t + s[clave].M + s[clave].xB, 0);
+      return h('div', { class: 'xs-grafico' }, h('div', { class: 'xs-par__tit' }, icono(ic), h('span', { text: titulo })),
+        total ? h('div', { class: 'xs-cols', role: 'img', 'aria-label': `${titulo}: ${nombreDe('M')} arriba, ${nombreDe('xB')} abajo`, style: `--n:${serie.length}` }, serie.map(col)) : h('p', { class: 'xs-par__nota', text: 'Todavía no hay datos en este período.' }));
+    }
+    const seccion = (ic, titulo, ...hijos) => h('section', { class: 'tarjeta xs-seccion' }, h('h3', { class: 'xs-seccion__tit' }, icono(ic, true), h('span', { text: titulo })), ...hijos);
+
+    function pintarEstadisticas() {
+      const d = E.datos; if (!d) return;
+      const firma = JSON.stringify([d, M.hoy()]);
+      if (firma === E.firma) return; E.firma = firma;
+      const pasa = (q, n) => `${nombreDe(q)} · ${n}`;
+      /* Tipos de publicación: una fila por tipo con la cantidad de cada uno (lo de M en azul, lo de xB en rojo) */
+      const tipos = Object.keys(TIPOS).filter((t) => (d.publicaciones.porTipo.M[t] || 0) + (d.publicaciones.porTipo.xB[t] || 0) > 0);
+      const quienMas = d.uso.masTiempo;
+      const ratio = quienMas ? Math.round((Math.max(d.uso.segundos.M, d.uso.segundos.xB) / Math.max(1, Math.min(d.uso.segundos.M, d.uso.segundos.xB))) * 10) / 10 : 0;
+      const r = d.records, rec = [];
+      const recFila = (ic, txt, valor, q) => h('li', { class: 'xs-rec' + (q ? ` xs-rec--${q}` : '') }, icono(ic, true), h('span', { class: 'xs-rec__txt', text: txt }), h('strong', { class: 'xs-rec__val', text: valor }));
+      ['M', 'xB'].forEach((q) => { if (r.diaMasPubs[q]) rec.push(recFila('edit_note', `${nombreDe(q)}: más publicaciones en un día`, `${r.diaMasPubs[q].n} · ${fmtFecha(r.diaMasPubs[q].f)}`, q)); });
+      if (r.postMasLikes) rec.push(recFila('favorite', `Publicación con más corazones («${(r.postMasLikes.titulo || TIPOS[r.postMasLikes.tipo][1]).replace(/[*_~`]/g, '').slice(0, 28)}»)`, `${r.postMasLikes.n} ♥ · ${nombreDe(r.postMasLikes.autor)}`, r.postMasLikes.autor));
+      if (r.postMasComentado) rec.push(recFila('forum', `Publicación más comentada («${(r.postMasComentado.titulo || TIPOS[r.postMasComentado.tipo][1]).replace(/[*_~`]/g, '').slice(0, 28)}»)`, `${r.postMasComentado.n} · ${nombreDe(r.postMasComentado.autor)}`, r.postMasComentado.autor));
+      rec.push(recFila('local_fire_department', 'Racha de días entrando los dos', `${r.rachaJuntos.mejor} ${r.rachaJuntos.mejor === 1 ? 'día' : 'días'}${r.rachaJuntos.actual ? ` · ahora ${r.rachaJuntos.actual}` : ''}`));
+      ['M', 'xB'].forEach((q) => { if (r.mayorTiempoDia[q]) rec.push(recFila('schedule', `${nombreDe(q)}: más tiempo en la app en un día`, `${fmtTiempo(r.mayorTiempoDia[q].seg)} · ${fmtFecha(r.mayorTiempoDia[q].f)}`, q)); });
+      ['M', 'xB'].forEach((q) => { if (r.masEntradasDia[q]) rec.push(recFila('login', `${nombreDe(q)}: más entradas en un día`, `${r.masEntradasDia[q].n} · ${fmtFecha(r.masEntradasDia[q].f)}`, q)); });
+      const logro = (l) => h('li', { class: 'xs-logro' + (l.logrado ? ' xs-logro--si' : ''), title: l.desc },
+        h('span', { class: 'xs-logro__ic' }, icono(l.logrado ? l.icono : 'lock', l.logrado)),
+        h('span', { class: 'xs-logro__tit', text: l.titulo }), h('span', { class: 'xs-logro__desc', text: l.desc }),
+        h('span', { class: 'xs-logro__riel', 'aria-hidden': 'true' }, h('span', { class: 'xs-logro__barra', style: `--v:${(l.actual / l.meta).toFixed(4)}` })),
+        h('span', { class: 'xs-logro__num', text: l.meta >= 3600 ? `${fmtTiempo(l.actual)} / ${fmtTiempo(l.meta)}` : `${l.actual} / ${l.meta}` }));
+      const hechos = d.logros.filter((l) => l.logrado).length;
+
+      E.cuerpo.classList.toggle('xs--anim', E.animar); E.animar = false;
+      E.cuerpo.replaceChildren(
+        seccion('favorite', 'Likes',
+          barras('Corazones dados', 'volunteer_activism', d.likes.dados, { nota: 'Se cuentan según la fecha de la publicación que recibió el corazón.' }),
+          barras('Corazones recibidos de la otra persona', 'favorite', d.likes.recibidos)),
+        seccion('edit_note', 'Publicaciones',
+          barras('Publicaciones subidas', 'edit_note', d.publicaciones.total),
+          columnas('Publicaciones por ' + (d.porDia ? 'día' : 'mes'), 'bar_chart', d.serie, 'pub', { porDia: d.porDia }),
+          tipos.length ? h('div', { class: 'xs-tipos' }, tipos.map((t) => h('div', { class: 'xs-tipo' }, icono(TIPOS[t][0]), h('span', { class: 'xs-tipo__nom', text: TIPOS[t][1] }),
+            h('span', { class: 'xs-tipo__n xs-tipo__n--M', text: String(d.publicaciones.porTipo.M[t] || 0) }), h('span', { class: 'xs-tipo__n xs-tipo__n--xB', text: String(d.publicaciones.porTipo.xB[t] || 0) })))) : null),
+        seccion('forum', 'Comentarios',
+          barras('Comentarios escritos', 'chat', d.comentarios.escritos),
+          barras('Respuestas a otros comentarios', 'reply', d.comentarios.respuestas),
+          columnas('Comentarios por ' + (d.porDia ? 'día' : 'mes'), 'bar_chart', d.serie, 'com', { porDia: d.porDia })),
+        seccion('edit', 'Ediciones y compartidas',
+          barras('Veces que editó una publicación', 'edit', d.ediciones.total, { nota: 'Las ediciones se cuentan desde la versión 3.4 (antes no se guardaba quién editaba).' }),
+          barras('Publicaciones compartidas (los 2 pueden editar)', 'group', d.publicaciones.compartidas)),
+        seccion('schedule', 'Uso de la app',
+          barras('Veces que entró', 'login', d.uso.entradas, { nota: 'Una entrada nueva cuenta al abrir la app o volver después de 30 minutos sin usarla.' }),
+          columnas('Entradas por ' + (d.porDia ? 'día' : 'mes'), 'bar_chart', d.serie, 'ent', { porDia: d.porDia }),
+          barras('Promedio de entradas por día de uso', 'avg_pace', d.uso.promedioEntradas, { fmt: (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1)) }),
+          barras('Tiempo con la app abierta', 'timer', d.uso.segundos, { fmt: fmtTiempo, nota: 'Solo cuenta mientras la app está a la vista (no con la pantalla apagada o en otra pestaña).' }),
+          columnas('Minutos por ' + (d.porDia ? 'día' : 'mes'), 'bar_chart', d.serie, 'min', { porDia: d.porDia, fmt: (n) => `${n} min` }),
+          h('p', { class: 'xs-veredicto' + (quienMas ? ` xs-veredicto--${quienMas}` : '') }, icono(quienMas ? 'emoji_events' : 'hourglass_empty', true),
+            h('span', { text: quienMas ? `${nombreDe(quienMas)} pasa más tiempo en la app${ratio >= 1.1 ? ` (${String(ratio).replace('.', ',')} veces más)` : ''}.` : 'Todavía no hay tiempo suficiente para comparar.' }))),
+        seccion('military_tech', 'Récords y logros',
+          h('ul', { class: 'xs-recs' }, rec),
+          h('h4', { class: 'xs-sub', text: `Logros (${hechos} de ${d.logros.length})` }),
+          h('ul', { class: 'xs-logros' }, d.logros.map(logro))));
+    }
+    async function cargarEstadisticas() {
+      if (E.cargando || !quien()) return;
+      E.cargando = true; const per = E.periodo;
+      try { const r = await api('/estadisticas?periodo=' + per); if (per === E.periodo) { E.datos = r; pintarEstadisticas(); } }
+      catch (e) { if (!E.datos) E.cuerpo.replaceChildren(vacioMsg('cloud_off', 'No se pudieron cargar las estadísticas. Se reintenta solo.')); }
+      finally { E.cargando = false; }
+    }
+    function mostrarEstadisticas() {
+      armarEstadisticas(); pintarHitos(); E.animar = true; E.firma = ''; marcarPeriodo();
+      if (E.datos) pintarEstadisticas(); else E.cuerpo.replaceChildren(h('div', { class: 'vacio' }, h('span', { class: 'material-symbols-rounded cargando__icono', text: 'progress_activity', 'aria-hidden': 'true' }), h('p', { text: 'Calculando…' })));
+      cargarEstadisticas(); programarRefresco(() => { pintarHitos(); cargarEstadisticas(); }, 20000);
+    }
+
+    /* ----------------------------------------- ÁLBUM ----------------------------------------- */
+    const A = { autor: '', armada: false, cuerpo: null, firma: '', filtro: null };
+    function fotosDelAlbum() {
+      const lista = [];
+      M.posts().filter((p) => p.imagen).forEach((p) => lista.push({ k: 'p' + p.id, src: M.srcFoto(p), autor: p.autor, creado: p.creado, pie: p.titulo || p.texto || '' }));
+      M.fotosPerfil().forEach((i) => lista.push(i));
+      return lista.sort((a, b) => b.creado - a.creado);
+    }
+    function armarAlbum() {
+      if (A.armada) return; A.armada = true;
+      A.filtro = h('div', { class: 'segmento xs-periodo', role: 'radiogroup', 'aria-label': 'Filtrar por persona' }, [['', 'Todas'], ['M', nombreDe('M')], ['xB', nombreDe('xB')]].map(([id, txt]) =>
+        h('button', { class: 'segmento__btn' + (id === A.autor ? ' segmento__btn--activo' : ''), type: 'button', role: 'radio', 'aria-checked': String(id === A.autor), 'data-a': id, text: txt, onclick: () => { A.autor = id; A.firma = ''; pintarAlbum(); } })));
+      A.cuerpo = h('div', { class: 'alb' });
+      vistas.album.replaceChildren(cabecera('photo_library', 'Álbum de fotos', 'Todas las fotos del muro y de los perfiles, juntas.'), h('div', { class: 'xs-selector' }, A.filtro), A.cuerpo);
+    }
+    function pintarAlbum() {
+      A.filtro.querySelectorAll('.segmento__btn').forEach((b) => { const a = b.dataset.a === A.autor; b.classList.toggle('segmento__btn--activo', a); b.setAttribute('aria-checked', String(a)); });
+      const todas = fotosDelAlbum(), lista = todas.filter((f) => !A.autor || f.autor === A.autor);
+      const firma = JSON.stringify([A.autor, lista.map((f) => f.k)]);
+      if (firma === A.firma) return; A.firma = firma;
+      if (!lista.length) { A.cuerpo.replaceChildren(vacioMsg('photo_library', todas.length ? 'No hay fotos de esta persona.' : 'Todavía no hay fotos. Las que subas al muro o a un perfil aparecen acá.')); return; }
+      const grupos = new Map();
+      lista.forEach((f) => { const d = new Date(f.creado), k = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f); });
+      A.cuerpo.replaceChildren(h('p', { class: 'alb__cuenta', text: `${lista.length} ${lista.length === 1 ? 'foto' : 'fotos'}` }),
+        ...[...grupos].map(([k, fs]) => { const [a, m] = k.split('-').map(Number);
+          return h('section', { class: 'alb__mes' }, h('h3', { class: 'alb__mes-tit', text: `${MESES_LARGOS[m - 1]} ${a}` }),
+            h('div', { class: 'alb__grilla' }, fs.map((f, i) => h('button', { class: `alb__foto alb__foto--${f.autor}`, type: 'button', style: `--i:${Math.min(i, 12)}`, 'aria-label': `Foto de ${nombreDe(f.autor)}, ${fmtFecha(aLocal(f.creado))}`,
+              onclick: () => M.abrirVisor(f.src, `${nombreDe(f.autor)} · ${fmtFecha(aLocal(f.creado))}${f.pie ? ' · ' + f.pie.replace(/[*_~`]/g, '').slice(0, 80) : ''}`) },
+              h('img', { src: f.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }))))); }));
+    }
+    function mostrarAlbum() { armarAlbum(); A.firma = ''; M.cargarPerfiles(); pintarAlbum(); programarRefresco(pintarAlbum, 8000); }
+
+    /* ----------------------------------------- IDEAS ("¿Qué hacemos hoy?") ----------------------------------------- */
+    const I = { ideas: [], armada: false, filtro: 'pendientes', campo: null, lista: null, sorteo: null, cargada: false, cargando: false, pendIds: new Set() };
+    const LIM_IDEA = 120;
+    function armarIdeas() {
+      if (I.armada) return; I.armada = true;
+      I.campo = h('input', { class: 'campo__entrada', type: 'text', maxlength: String(LIM_IDEA), placeholder: 'Una idea para hacer juntos…', 'aria-label': 'Nueva idea', autocomplete: 'off', enterkeyhint: 'done' });
+      I.campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); agregarIdea(); } });
+      I.sorteo = h('div', { class: 'idea-sorteo', 'aria-live': 'polite' });
+      I.lista = h('ul', { class: 'ideas' });
+      I.selector = h('div', { class: 'segmento xs-periodo', role: 'radiogroup', 'aria-label': 'Filtrar ideas' }, [['pendientes', 'Pendientes'], ['hechas', 'Hechas'], ['todas', 'Todas']].map(([id, txt]) =>
+        h('button', { class: 'segmento__btn' + (id === I.filtro ? ' segmento__btn--activo' : ''), type: 'button', role: 'radio', 'aria-checked': String(id === I.filtro), 'data-f': id, text: txt, onclick: () => { I.filtro = id; pintarIdeas(); } })));
+      vistas.ideas.replaceChildren(cabecera('lightbulb', '¿Qué hacemos hoy?', 'Anotá ideas para hacer juntos y, cuando no sepan qué elegir, sorteá una.'),
+        h('div', { class: 'tarjeta idea-nueva' }, h('div', { class: 'idea-nueva__fila' }, I.campo, h('button', { class: 'btn btn--identidad', type: 'button', onclick: agregarIdea, 'aria-label': 'Agregar idea' }, icono('add'))),
+          h('button', { class: 'btn btn--fantasma btn--bloque idea-sortear', type: 'button', onclick: sortearIdea }, icono('casino'), 'Sortear una idea')),
+        I.sorteo, h('div', { class: 'xs-selector' }, I.selector), I.lista);
+    }
+    function pintarIdeas() {
+      I.selector.querySelectorAll('.segmento__btn').forEach((b) => { const a = b.dataset.f === I.filtro; b.classList.toggle('segmento__btn--activo', a); b.setAttribute('aria-checked', String(a)); });
+      const lista = I.ideas.filter((x) => (I.filtro === 'todas' ? true : I.filtro === 'hechas' ? x.hecha : !x.hecha)).sort((a, b) => b.creado - a.creado);
+      if (!lista.length) { I.lista.replaceChildren(h('li', { class: 'idea-vacia' }, vacioMsg('lightbulb', !I.cargada ? 'Cargando…' : I.filtro === 'hechas' ? 'Todavía no hicieron ninguna idea.' : 'No hay ideas pendientes. ¡Anotá la primera!'))); return; }
+      I.lista.replaceChildren(...lista.map((x, i) => h('li', { class: `idea idea--${x.autor}` + (x.hecha ? ' idea--hecha' : ''), style: `--i:${Math.min(i, 10)}` },
+        h('button', { class: 'idea__check', type: 'button', role: 'checkbox', 'aria-checked': String(x.hecha), 'aria-label': x.hecha ? 'Marcar como pendiente' : 'Marcar como hecha', onclick: () => alternarIdea(x) }, icono(x.hecha ? 'check_circle' : 'radio_button_unchecked', x.hecha)),
+        h('span', { class: 'idea__cuerpo' }, h('span', { class: 'idea__texto', text: x.texto }),
+          h('span', { class: 'idea__meta' }, avatar(x.autor, 'avatar--mini'), h('span', { text: x.hecha ? `Hecha${x.hechaPor ? ' por ' + nombreDe(x.hechaPor) : ''}` : `de ${nombreDe(x.autor)}` }))),
+        h('button', { class: 'btn-icono idea__borrar', type: 'button', 'aria-label': 'Borrar la idea', onclick: () => borrarIdea(x) }, icono('delete')))));
+    }
+    async function cargarIdeas() {
+      if (I.cargando || !quien()) return; I.cargando = true;
+      try {
+        const r = await api('/ideas');
+        const local = I.ideas.filter((x) => I.pendIds.has(x.id));                       // lo que todavía no confirmó el servidor se conserva tal cual
+        I.ideas = [...r.ideas.filter((x) => !I.pendIds.has(x.id)), ...local]; I.cargada = true; pintarIdeas();
+      } catch (e) { /* sin conexión: se reintenta */ } finally { I.cargando = false; }
+    }
+    async function agregarIdea() {
+      const texto = I.campo.value.trim().slice(0, LIM_IDEA); if (!texto) return void I.campo.focus();
+      const id = M.uuid(), idea = { id, autor: quien(), texto, hecha: false, hechaPor: '', hechaEn: 0, creado: Date.now() };
+      I.campo.value = ''; I.ideas.push(idea); I.pendIds.add(id); if (I.filtro === 'hechas') I.filtro = 'pendientes'; pintarIdeas();
+      try { const r = await api('/ideas', { metodo: 'POST', cuerpo: { id, texto } }); const k = I.ideas.findIndex((x) => x.id === id); if (k >= 0) I.ideas[k] = r.idea; }
+      catch (e) { I.ideas = I.ideas.filter((x) => x.id !== id); I.campo.value = texto; avisar(e.message || 'No se pudo guardar la idea.', 'error'); }
+      finally { I.pendIds.delete(id); pintarIdeas(); }
+    }
+    async function alternarIdea(x) {
+      const antes = { hecha: x.hecha, hechaPor: x.hechaPor }, nueva = !x.hecha;
+      x.hecha = nueva; x.hechaPor = nueva ? quien() : ''; I.pendIds.add(x.id); pintarIdeas();
+      try { const r = await api('/ideas/' + x.id, { metodo: 'PATCH', cuerpo: { hecha: nueva } }); Object.assign(x, r.idea); }
+      catch (e) { Object.assign(x, antes); avisar(e.status === 404 ? 'Esa idea ya no existe.' : (e.message || 'No se pudo guardar el cambio.'), 'error'); if (e.status === 404) I.ideas = I.ideas.filter((y) => y.id !== x.id); }
+      finally { I.pendIds.delete(x.id); pintarIdeas(); }
+    }
+    async function borrarIdea(x) {
+      if (!(await M.confirmar({ titulo: 'Borrar la idea', texto: `¿Borrar «${x.texto}»?`, boton: 'Borrar' }))) return;
+      const copia = I.ideas; I.ideas = I.ideas.filter((y) => y.id !== x.id); pintarIdeas();
+      try { await api('/ideas/' + x.id, { metodo: 'DELETE' }); } catch (e) { I.ideas = copia; pintarIdeas(); avisar(e.message || 'No se pudo borrar la idea.', 'error'); }
+    }
+    /* Sorteo: las ideas pendientes van pasando rápido y se frena en una; después se puede dar por hecha o sortear otra */
+    let sorteando = false;
+    function sortearIdea() {
+      if (sorteando) return;
+      const pend = I.ideas.filter((x) => !x.hecha);
+      if (!pend.length) { I.sorteo.replaceChildren(h('div', { class: 'tarjeta idea-res idea-res--vacio' }, icono('lightbulb'), h('p', { text: 'No hay ideas pendientes para sortear. ¡Anotá alguna arriba!' }))); return; }
+      sorteando = true;
+      const elegida = pend[Math.floor(Math.random() * pend.length)], texto = h('p', { class: 'idea-res__texto', text: '…' });
+      I.sorteo.replaceChildren(h('div', { class: 'tarjeta idea-res idea-res--girando' }, icono('casino', true), texto));
+      const rapido = M.anim() === 'ninguna' ? 0 : 14, pasos = pend.length > 1 ? rapido : 0;
+      let n = 0;
+      const paso = () => {
+        if (n < pasos) { texto.textContent = pend[Math.floor(Math.random() * pend.length)].texto; n++; setTimeout(paso, 60 + n * 14); return; }
+        sorteando = false;
+        I.sorteo.replaceChildren(h('div', { class: `tarjeta idea-res idea-res--lista idea-res--${elegida.autor}` }, icono('celebration', true), h('p', { class: 'idea-res__label', text: 'Hoy toca…' }), h('p', { class: 'idea-res__texto', text: elegida.texto }),
+          h('div', { class: 'idea-res__acc' },
+            h('button', { class: 'btn btn--identidad', type: 'button', onclick: () => { alternarIdea(elegida); I.sorteo.replaceChildren(); } }, icono('check'), '¡Hecho!'),
+            h('button', { class: 'btn btn--fantasma', type: 'button', onclick: sortearIdea }, icono('refresh'), 'Otra'))));
+      };
+      paso();
+    }
+    function mostrarIdeas() { armarIdeas(); pintarIdeas(); cargarIdeas(); programarRefresco(cargarIdeas, 12000); }
+
+    /* ---------- Entrada / salida de las vistas ---------- */
+    function mostrar(v) {
+      actual = v;
+      Object.entries(vistas).forEach(([k, el]) => { el.hidden = k !== v; });
+      if (v === 'estadisticas') mostrarEstadisticas(); else if (v === 'album') mostrarAlbum(); else if (v === 'ideas') mostrarIdeas();
+      window.scrollTo({ top: 0 });
+    }
+    function ocultar() { actual = null; clearInterval(timerVista); Object.values(vistas).forEach((el) => { el.hidden = true; }); }
+
+    return {
+      mostrar, ocultar,
+      /* Un publicación del muro o las fechas del calendario cambiaron: se actualizan los avisos de arriba */
+      alCambiarPosts() { pintarHoy(); if (actual === 'album') pintarAlbum(); },
+      alCambiarDias() { pintarBanner(); },
+      alIniciarSesion() { Uso.iniciar(); programarCumple(); pintarBanner(); pintarHoy(); },
+      alCerrarSesion() {
+        Uso.parar(); ocultar(); E.datos = null; E.firma = ''; I.ideas = []; I.cargada = false; A.firma = ''; cumpleMostrado = false;
+        if (caja) { caja.hidden = true; caja.replaceChildren(); caja._firma = ''; } if (cajaHoy) { cajaHoy.hidden = true; cajaHoy._firma = ''; }
+        document.querySelectorAll('.cumple').forEach((x) => x.remove());
+      },
+      nuevaIdea() { if (I.campo) { I.campo.focus(); I.campo.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
+      LIM_FIJADAS,
+    };
+  }
+
+  window.Extras = { iniciar };
+})();

@@ -9,6 +9,7 @@
    { accion: "comentar", texto: "…" }       → NUEVO v2.2: agrega un comentario (lo puede hacer cualquiera, también en publicaciones ajenas)
    { accion: "comentar", texto: "…", resp: "ID" } → NUEVO v2.9: responde a otro comentario (hilos anidados, como Reddit)
    { accion: "borrar_comentario", id: "…" }   → NUEVO v2.2: borra un comentario, pero solo quien lo escribió
+   { accion: "fijar" }                        → NUEVO v3.4: fija / desfija la publicación (queda arriba del muro para los dos; máximo 3 fijadas; "datos.fijado" = cuándo se fijó)
    Para qué sirve: interactuar con el muro sin cambiar quién es el autor de la publicación.
    Los comentarios se guardan dentro de "datos.comentarios" de la publicación: [{ id, autor, texto, creado }].
    ============================================================ */
@@ -18,6 +19,7 @@ import { notificar, otraPersona, refPost, recortar, etiquetaDia } from '../../..
 
 /* Límites de los comentarios (aquí y no en config.js para no pisar las contraseñas que ya pusiste allí) */
 const LIM_COMENTARIOS = { texto: 500, porPost: 200 };
+const LIM_FIJADAS = 3;   // [v3.4] máximo de publicaciones fijadas a la vez (el navegador usa el mismo número)
 
 /* NUEVO v2.9: respuestas a comentarios. Un comentario puede llevar "resp" = id del comentario al que responde (así se arma el hilo).
    Borrar un comentario que ya tiene respuestas no se lleva las respuestas de la otra persona: queda un "Comentario eliminado" (borrado: true, sin texto)
@@ -104,6 +106,16 @@ export async function onRequestPost({ request, env, data, params, waitUntil }) {
     d.comentarios = [...l, { id: idCom, autor: yo, texto, creado: Date.now(), ...(padre ? { resp: padre.id } : {}) }];
     /* v2.9: el aviso dice si es una respuesta (y si es a un comentario de la otra persona: "a tu comentario") */
     aviso = { tipo: 'comentario', texto: padre ? `${yo} respondió ${padre.autor === yo ? '' : 'a tu comentario '}en ${ref}: «${recortar(texto, 80)}»` : `${yo} comentó en ${ref}: «${recortar(texto, 80)}»` };
+  } else if (c.accion === 'fijar') {
+    /* [v3.4] Qué hace: fija o desfija la publicación (la pueden fijar los dos, aunque no sea suya). Para qué sirve: dejar arriba lo importante.
+       Hay un máximo de 3 fijadas a la vez para que el muro no quede lleno de fijados. No avisa a la otra persona (se ve sola arriba del muro). */
+    if (d.fijado) delete d.fijado;
+    else {
+      const { results } = await db.prepare('SELECT datos FROM posts').all();
+      const fijadas = results.filter((r) => { try { return !!JSON.parse(r.datos || '{}').fijado; } catch (e) { return false; } }).length;
+      if (fijadas >= LIM_FIJADAS) return json({ error: `Ya hay ${LIM_FIJADAS} publicaciones fijadas: quita una para fijar otra.` }, 400);
+      d.fijado = Date.now();
+    }
   } else if (c.accion === 'borrar_comentario') {
     /* NUEVO v2.2: solo se puede borrar un comentario propio */
     const l = Array.isArray(d.comentarios) ? d.comentarios : [];

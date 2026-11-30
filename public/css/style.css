@@ -101,6 +101,22 @@
   --color-escena-caja: #2B2B2D;
   --color-escena-texto: #F1ECE0;
 
+  /* ---- v3.4: animación de cumpleaños, estadísticas y banner (todo sale de los colores de arriba) ---- */
+  --cumple-m: var(--color-m-vivo);                                                          /* brillo de fondo cuando cumple M */
+  --cumple-xb: var(--color-xb);                                                             /* brillo de fondo cuando cumple xB */
+  --cumple-velo: color-mix(in srgb, var(--color-negro) 80%, transparent);                   /* oscurece la app detrás de la animación */
+  --cumple-texto: var(--color-blanco);                                                      /* texto y torta de la animación (siempre claros sobre el fondo oscuro) */
+  --cumple-texto-suave: color-mix(in srgb, var(--color-blanco) 70%, transparent);
+  --xs-riel: color-mix(in srgb, var(--color-gris) 55%, var(--color-fondo));                 /* fondo de las barras de las estadísticas */
+  --xs-linea: var(--color-gris);                                                            /* línea del medio de los gráficos de columnas */
+  --xs-m: var(--gradiente-m);                                                               /* barras de M (azul) */
+  --xs-xb: var(--gradiente-xb);                                                             /* barras de xB (rojo) */
+  --xs-m-texto: var(--color-m-texto);
+  --xs-xb-texto: var(--color-xb-texto);
+  --xs-logro: var(--color-success);                                                         /* logro conseguido */
+  --xs-logro-suave: var(--color-success-suave);
+  --banner-fondo: color-mix(in srgb, var(--c, var(--color-acento)) 14%, var(--color-tarjeta));   /* fondo de cada fecha del banner (con el color de la fecha) */
+
   /* ---- Efectos HUD ---- */
   --color-cuadricula: color-mix(in srgb, var(--color-acento) 7%, transparent);    /* cuadrícula tenue del fondo */
   --color-halo: color-mix(in srgb, var(--color-acento) 26%, transparent);          /* resplandor superior y de iconos */
@@ -1523,3 +1539,205 @@ html[data-anim="reducidas"] .corazon-fx__chispa { visibility: hidden; }
 .compartir[hidden] { display: none; }
 .post__comp { margin-left: auto; font-size: 18px; color: var(--c-texto); opacity: .75; }
 .post__comp + .post__tipo { margin-left: 4px; }                   /* iconito de "grupo" en las tarjetas editables por los dos */
+
+/* ============================================================================================================
+   [v3.4] ARREGLO: desborde horizontal en la pestaña "Fechas" del calendario
+   Qué hacía: la fila de fichas de categoría (Todas, Pareja, Cumpleaños…) medía 772 px aunque la pantalla fuera de 412 px; la página se ensanchaba, el celular la
+   mostraba "achicada" (vacío a la derecha) y la ventana con el detalle de una fecha se abría fuera de la vista (solo se veía el fondo borroso).
+   Ahora la fila ocupa el ancho disponible y las fichas se acomodan en varias líneas. Además, un seguro: ninguna pantalla puede ensanchar la página.
+   ============================================================================================================ */
+.calv__filtros .filtros__tipos { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+html, body { overflow-x: clip; }
+
+
+/* ============================================================================================================
+   v3.4 — Cumpleaños, banner de días importantes, accesos rápidos, "Un día como hoy", Estadísticas, Álbum, ¿Qué hacemos hoy? y publicaciones fijadas
+   Qué hace: estilos de lo que dibuja js/extras.js. Ningún color se escribe a mano: todo sale de las variables del :root (bloque "v3.4" y las de siempre).
+   ============================================================================================================ */
+/* ----- Vistas nuevas: como el calendario, esconden la portada y los filtros, y la campanita se cambia por "volver al muro" ----- */
+body[data-vista="estadisticas"] [data-solo-muro], body[data-vista="album"] [data-solo-muro], body[data-vista="ideas"] [data-solo-muro] { display: none !important; }
+body[data-vista="estadisticas"] #btnNotif, body[data-vista="album"] #btnNotif, body[data-vista="ideas"] #btnNotif { display: none !important; }
+body[data-vista="estadisticas"] #btnVolver, body[data-vista="album"] #btnVolver, body[data-vista="ideas"] #btnVolver { display: inline-flex; }
+body[data-vista="estadisticas"] .fab, body[data-vista="album"] .fab { display: none; }              /* en Estadísticas y Álbum no hay nada que agregar con el + */
+.xv { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.xv[hidden] { display: none; }
+.xv__cab { animation: entrar var(--mov-medio) var(--ease-salida) backwards; }
+.xs-selector { display: flex; justify-content: center; }
+.xs-periodo { max-width: 100%; }
+.xs-periodo .segmento__btn { flex: 1 1 auto; }
+
+/* ----- Banner de días importantes (debajo de la barra superior) ----- */
+.banner { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.banner[hidden] { display: none; }
+.banner--entra { animation: entrar var(--mov-medio) var(--ease-salida) backwards; }
+.banner--sale { opacity: 0; transform: translateY(-8px); transition: opacity 200ms var(--ease-entrada), transform 200ms var(--ease-entrada); }
+.banner__cerrar { position: absolute; top: -10px; right: -6px; z-index: 2; width: 28px; height: 28px; border-radius: 50%; background: var(--color-tarjeta-2); border: 1px solid var(--color-gris); color: var(--color-texto-suave); }
+.banner__cerrar .material-symbols-rounded { font-size: 18px; }
+.banner__fila { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; text-align: left; border-radius: var(--radio-md); border: 1px solid var(--color-gris); border-left: 4px solid var(--c); background: var(--banner-fondo); color: var(--color-texto); box-shadow: var(--sombra-tarjeta); }
+.banner__fila:hover { border-color: var(--c); }
+.banner__icono { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; background: color-mix(in srgb, var(--c) 28%, transparent); }
+.banner__icono .material-symbols-rounded { font-size: 22px; }
+.banner__texto { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.banner__cuando { font-family: var(--fuente-hud); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-texto-suave); }
+.banner__nombre { font-family: var(--fuente-titulo); font-weight: 700; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+.banner__fila > .material-symbols-rounded:last-child { color: var(--color-texto-suave); flex: 0 0 auto; }
+.banner__fila--chica { padding: 6px 10px; gap: 8px; opacity: .92; }                                  /* lo de mañana, más chico */
+.banner__fila--chica .banner__icono { width: 24px; height: 24px; }
+.banner__fila--chica .banner__icono .material-symbols-rounded { font-size: 16px; }
+.banner__fila--chica .banner__nombre { font-size: 13px; }
+.banner__fila--chica .banner__cuando { font-size: 10px; }
+.banner__mas { align-self: flex-start; font-size: 13px; color: var(--yo-texto, var(--color-acento-texto)); padding: 2px 6px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ----- Accesos rápidos de la portada ----- */
+.accesos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.acceso-rapido { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 12px 6px; text-align: center; font-family: var(--fuente-titulo); font-size: 13px; font-weight: 700; line-height: 1.15; color: var(--color-texto); background: var(--color-tarjeta); border: 1px solid var(--color-gris); border-radius: var(--radio-md); }
+.acceso-rapido .material-symbols-rounded { font-size: 26px; color: var(--yo-texto, var(--color-acento-texto)); }
+.acceso-rapido:hover { border-color: var(--yo, var(--color-acento)); background: var(--color-acento-suave); }
+
+/* ----- Un día como hoy ----- */
+.hoy { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; }
+.hoy[hidden] { display: none; }
+.hoy__cab { display: flex; align-items: center; gap: 8px; font-family: var(--fuente-titulo); color: var(--yo-texto, var(--color-acento-texto)); }
+.hoy__fila { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; font-size: 14px; padding: 6px 4px; border-radius: var(--radio-sm); color: var(--color-texto); }
+.hoy__fila .material-symbols-rounded { font-size: 20px; color: var(--color-texto-suave); flex: 0 0 auto; }
+.hoy__fila--toca:hover { background: var(--color-acento-suave); }
+
+/* ----- Estadísticas ----- */
+.xs-hitos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.xs-hito { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 14px 10px; }
+.xs-hito > .material-symbols-rounded { font-size: 26px; color: var(--yo-texto, var(--color-acento-texto)); }
+.xs-hito__datos { display: flex; align-items: baseline; gap: 6px; }
+.xs-hito__num { font-family: var(--fuente-titulo); font-size: 40px; font-weight: 800; line-height: 1; }
+.xs-hito__txt { font-family: var(--fuente-hud); color: var(--color-texto-suave); }
+.xs-hito__desc { font-size: 13px; color: var(--color-texto); }
+.xs-hito__sub { font-family: var(--fuente-hud); font-size: 11px; color: var(--color-texto-suave); }
+.xs-cuerpo { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.xs-seccion { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.xs-seccion__tit { display: flex; align-items: center; gap: 8px; font-family: var(--fuente-titulo); font-size: 18px; }
+.xs-seccion__tit .material-symbols-rounded { color: var(--yo-texto, var(--color-acento-texto)); }
+.xs-par { display: flex; flex-direction: column; gap: 6px; }
+.xs-par__tit { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--color-texto-suave); }
+.xs-par__tit .material-symbols-rounded { font-size: 18px; }
+.xs-par__nota { font-size: 12px; color: var(--color-texto-suave); }
+/* barras enfrentadas: la de M (azul) arriba y la de xB (rojo) abajo; el largo es proporcional al mayor de los dos */
+.xs-fila { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(46px, auto); align-items: center; gap: 8px; }
+.xs-fila__quien { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+.xs-fila__quien span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xs-fila__riel { display: block; height: 16px; background: var(--xs-riel); border-radius: var(--radio-sm); overflow: hidden; }
+.xs-fila__barra { display: block; height: 100%; width: calc(var(--v) * 100%); border-radius: var(--radio-sm); transition: width var(--mov-lento) var(--ease-salida); }
+.xs-fila--M .xs-fila__barra { background: var(--xs-m); }
+.xs-fila--xB .xs-fila__barra { background: var(--xs-xb); }
+.xs-fila__valor { font-family: var(--fuente-hud); font-size: 15px; text-align: right; white-space: nowrap; }
+.xs-fila--M .xs-fila__valor { color: var(--xs-m-texto); }
+.xs-fila--xB .xs-fila__valor { color: var(--xs-xb-texto); }
+/* columnas enfrentadas por día / mes: lo de M sube desde la línea del medio y lo de xB baja */
+.xs-grafico { display: flex; flex-direction: column; gap: 8px; }
+.xs-cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; height: 160px; }
+.xs-col { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) 16px; min-width: 0; }
+.xs-col__mitad { position: relative; display: block; }
+.xs-col__mitad--M { border-bottom: 1px solid var(--xs-linea); }
+.xs-col__barra { position: absolute; left: 12%; right: 12%; height: calc(var(--v) * 100%); min-height: 0; transition: height var(--mov-lento) var(--ease-salida); }
+.xs-col__mitad--M .xs-col__barra { bottom: 0; background: var(--xs-m); border-radius: 3px 3px 0 0; }
+.xs-col__mitad--xB .xs-col__barra { top: 0; background: var(--xs-xb); border-radius: 0 0 3px 3px; }
+.xs-col__eti { font-family: var(--fuente-hud); font-size: 9px; line-height: 16px; text-align: center; color: var(--color-texto-suave); white-space: nowrap; overflow: visible; }
+.xs--anim .xs-fila__barra { animation: xs-ancho var(--mov-lento) var(--ease-salida) backwards; }
+.xs--anim .xs-col__barra { animation: xs-alto var(--mov-lento) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 12ms); }
+.xs--anim .xs-seccion { animation: entrar var(--mov-medio) var(--ease-salida) backwards; }
+.xs--anim .xs-seccion:nth-child(2) { animation-delay: 60ms; } .xs--anim .xs-seccion:nth-child(3) { animation-delay: 120ms; } .xs--anim .xs-seccion:nth-child(4) { animation-delay: 180ms; }
+.xs--anim .xs-seccion:nth-child(5) { animation-delay: 240ms; } .xs--anim .xs-seccion:nth-child(6) { animation-delay: 300ms; }
+@keyframes xs-ancho { from { width: 0; } }
+@keyframes xs-alto { from { height: 0; } }
+/* tipos de publicación: una fila por tipo con lo de cada uno */
+.xs-tipos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.xs-tipo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 6px; padding: 6px 8px; background: var(--color-fondo); border: 1px solid var(--color-gris); border-radius: var(--radio-sm); font-size: 13px; }
+.xs-tipo .material-symbols-rounded { font-size: 18px; color: var(--color-texto-suave); }
+.xs-tipo__nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xs-tipo__n { font-family: var(--fuente-hud); min-width: 18px; text-align: center; }
+.xs-tipo__n--M { color: var(--xs-m-texto); }
+.xs-tipo__n--xB { color: var(--xs-xb-texto); }
+/* quién pasa más tiempo */
+.xs-veredicto { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radio-md); background: var(--color-fondo); border: 1px solid var(--color-gris); font-size: 14px; }
+.xs-veredicto .material-symbols-rounded { color: var(--color-texto-suave); }
+.xs-veredicto--M { border-color: var(--color-m-vivo); } .xs-veredicto--M .material-symbols-rounded { color: var(--xs-m-texto); }
+.xs-veredicto--xB { border-color: var(--color-xb); } .xs-veredicto--xB .material-symbols-rounded { color: var(--xs-xb-texto); }
+/* récords y logros */
+.xs-recs { display: flex; flex-direction: column; gap: 6px; }
+.xs-rec { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 10px; background: var(--color-fondo); border: 1px solid var(--color-gris); border-left-width: 3px; border-radius: var(--radio-sm); font-size: 13px; }
+.xs-rec--M { border-left-color: var(--color-m-vivo); } .xs-rec--xB { border-left-color: var(--color-xb); }
+.xs-rec .material-symbols-rounded { font-size: 20px; color: var(--color-texto-suave); }
+.xs-rec__val { font-family: var(--fuente-hud); font-weight: 400; text-align: right; }
+.xs-sub { font-family: var(--fuente-titulo); font-size: 15px; color: var(--color-texto-suave); }
+.xs-logros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.xs-logro { display: flex; flex-direction: column; gap: 4px; padding: 10px; background: var(--color-fondo); border: 1px solid var(--color-gris); border-radius: var(--radio-md); opacity: .75; }
+.xs-logro--si { opacity: 1; border-color: var(--xs-logro); background: var(--xs-logro-suave); }
+.xs-logro__ic { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--color-tarjeta-2); color: var(--color-texto-suave); }
+.xs-logro--si .xs-logro__ic { background: var(--xs-logro); color: var(--color-negro); }
+.xs-logro__tit { font-family: var(--fuente-titulo); font-weight: 700; font-size: 14px; line-height: 1.2; }
+.xs-logro__desc { font-size: 12px; color: var(--color-texto-suave); line-height: 1.25; }
+.xs-logro__riel { display: block; height: 6px; border-radius: 999px; background: var(--xs-riel); overflow: hidden; }
+.xs-logro__barra { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--color-texto-suave); border-radius: 999px; }
+.xs-logro--si .xs-logro__barra { background: var(--xs-logro); }
+.xs-logro__num { font-family: var(--fuente-hud); font-size: 11px; color: var(--color-texto-suave); }
+
+/* ----- Álbum de fotos ----- */
+.alb { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.alb__cuenta { text-align: center; font-family: var(--fuente-hud); font-size: 13px; color: var(--color-texto-suave); }
+.alb__mes-tit { font-family: var(--fuente-titulo); font-size: 16px; margin-bottom: 6px; }
+.alb__grilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.alb__foto { position: relative; display: block; aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: var(--radio-sm); background: var(--color-esqueleto); border-bottom: 3px solid var(--color-gris); animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
+.alb__foto--M { border-bottom-color: var(--color-m-vivo); } .alb__foto--xB { border-bottom-color: var(--color-xb); }
+.alb__foto img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--mov-medio) var(--ease-salida); }
+.alb__foto:hover img { transform: scale(1.06); }
+
+/* ----- ¿Qué hacemos hoy? ----- */
+.idea-nueva { display: flex; flex-direction: column; gap: 10px; }
+.idea-nueva__fila { display: flex; gap: 8px; }
+.idea-nueva__fila .btn { padding-inline: 14px; }
+.ideas { display: flex; flex-direction: column; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.idea { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px 10px 10px 6px; background: var(--color-tarjeta); border: 1px solid var(--color-gris); border-left: 4px solid var(--color-gris); border-radius: var(--radio-md); animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 30ms); }
+.idea--M { border-left-color: var(--color-m-vivo); } .idea--xB { border-left-color: var(--color-xb); }
+.idea__check { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; color: var(--color-texto-suave); border-radius: 50%; }
+.idea__check .material-symbols-rounded { font-size: 26px; }
+.idea__check[aria-checked="true"] { color: var(--color-completo-texto); }
+.idea__cuerpo { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.idea__texto { overflow-wrap: anywhere; font-size: 15px; }
+.idea--hecha .idea__texto { text-decoration: line-through; color: var(--color-texto-suave); }
+.idea__meta { display: flex; align-items: center; gap: 6px; font-family: var(--fuente-hud); font-size: 11px; color: var(--color-texto-suave); }
+.idea__borrar { color: var(--color-texto-suave); }
+.idea-vacia { list-style: none; }
+.idea-sorteo:empty { display: none; }
+.idea-res { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; border-color: var(--yo, var(--color-acento)); box-shadow: var(--sombra-acento); animation: aparecer var(--mov-medio) var(--ease-salida); }
+.idea-res > .material-symbols-rounded { font-size: 34px; color: var(--yo-texto, var(--color-acento-texto)); }
+.idea-res--girando > .material-symbols-rounded { animation: giro 0.7s linear infinite; }
+.idea-res__label { font-family: var(--fuente-hud); letter-spacing: .08em; text-transform: uppercase; font-size: 12px; color: var(--color-texto-suave); }
+.idea-res__texto { font-family: var(--fuente-titulo); font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.idea-res__acc { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+.idea-res--vacio { color: var(--color-texto-suave); }
+
+/* ----- Publicaciones fijadas ----- */
+.post__fijo + .post__comp, .post__fijo + .post__tipo { margin-left: 4px; }
+.post__accion--fijar.activo { color: var(--c-texto); }
+
+/* ----- Animación de cumpleaños: la torta aparece en el medio, el fondo brilla con el color de quien cumple y arriba va el texto ----- */
+.cumple { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; align-items: center; background: var(--cumple-velo); overflow: hidden; cursor: pointer; --cumple-color: var(--cumple-m); animation: aparecer 500ms var(--ease-suave); }
+.cumple[data-quien="xB"] { --cumple-color: var(--cumple-xb); }
+.cumple__brillo { position: absolute; inset: -25%; background: radial-gradient(circle at 50% 52%, color-mix(in srgb, var(--cumple-color) 85%, transparent) 0%, color-mix(in srgb, var(--cumple-color) 40%, transparent) 30%, transparent 66%); animation: cumple-brillo 2.2s ease-in-out infinite alternate; }
+.cumple__texto { position: relative; margin: max(56px, calc(env(safe-area-inset-top) + 40px)) 0 0; padding-inline: 20px; text-align: center; font-family: var(--fuente-titulo); font-weight: 800; font-size: clamp(28px, 9vw, 48px); line-height: 1.1; color: var(--cumple-texto); text-shadow: 0 0 26px var(--cumple-color), 0 2px 10px color-mix(in srgb, var(--color-negro) 60%, transparent); animation: cumple-texto 700ms var(--ease-rebote) 150ms backwards; }
+.cumple__centro { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.cumple__torta { position: absolute; left: 0; top: 0; display: block; transform: translate(-50%, -50%); animation: cumple-torta 900ms var(--ease-rebote) 100ms backwards; }
+.cumple__torta .material-symbols-rounded { display: block; font-size: clamp(130px, 40vw, 220px); color: var(--cumple-texto); filter: drop-shadow(0 0 28px var(--cumple-color)) drop-shadow(0 0 60px var(--cumple-color)); animation: cumple-flota 2.6s ease-in-out 1s infinite; }
+.cumple__chispa { position: absolute; left: 0; top: 0; display: block; transform: translate(var(--dx), var(--dy)); animation: cumple-chispa 1.2s var(--ease-salida) var(--ret) backwards; }
+.cumple__chispa .material-symbols-rounded { display: block; font-size: 26px; color: var(--cumple-texto); filter: drop-shadow(0 0 10px var(--cumple-color)); transform: translate(-50%, -50%); animation: cumple-titila 1.4s ease-in-out infinite alternate; animation-delay: var(--ret); }
+.cumple__tap { position: absolute; bottom: calc(26px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-family: var(--fuente-hud); font-size: 13px; color: var(--cumple-texto-suave); animation: aparecer 600ms var(--ease-suave) 2s backwards; }
+.cumple--sale { animation: cumple-sale 480ms var(--ease-entrada) forwards; }
+@keyframes cumple-brillo { from { opacity: .55; transform: scale(.94); } to { opacity: 1; transform: scale(1.06); } }
+@keyframes cumple-texto { from { opacity: 0; transform: translateY(-24px) scale(.85); } }
+@keyframes cumple-torta { from { opacity: 0; transform: translate(-50%, -50%) scale(0) rotate(-24deg); } 60% { opacity: 1; } }
+@keyframes cumple-flota { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-12px) rotate(2deg); } }
+@keyframes cumple-chispa { from { opacity: 0; transform: translate(0, 0) scale(.2); } }
+@keyframes cumple-titila { from { opacity: .45; scale: .75; } to { opacity: 1; scale: 1.1; } }
+@keyframes cumple-sale { to { opacity: 0; } }
+/* niveles de animación: "reducidas" = solo aparece y desaparece (sin rebotes, flotado ni chispas); "ninguna" ya lo cubre el bloque general */
+html[data-anim="reducidas"] .cumple__texto, html[data-anim="reducidas"] .cumple__torta, html[data-anim="reducidas"] .cumple__torta .material-symbols-rounded, html[data-anim="reducidas"] .cumple__brillo { animation: aparecer var(--mov-medio) var(--ease-suave); }
+html[data-anim="reducidas"] .xs--anim .xs-fila__barra, html[data-anim="reducidas"] .xs--anim .xs-col__barra, html[data-anim="reducidas"] .idea, html[data-anim="reducidas"] .alb__foto, html[data-anim="reducidas"] .idea-res--girando > .material-symbols-rounded { animation: none; }
+.idea-nueva, .idea-res { --c: var(--yo); }                                                        /* los botones "de identidad" de ¿Qué hacemos hoy? toman el color de quien tiene la sesión */

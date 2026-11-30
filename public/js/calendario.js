@@ -70,6 +70,7 @@
   function iniciar(M) {
     const { h, $, icono, api, avisar, abrirModal, cerrarModal, intentarCerrar, confirmar, md, instantaneas } = M;
     let dias = [], cargado = false, cargando = false;
+    const oyentesDias = [];                                  // [v3.4] funciones a avisar cuando cambian las fechas (las usa el banner de "días importantes" de extras.js)
     let pestana = 'mes';                                     // 'mes' | 'lista'
     let mes = (() => { const n = M.hoy(); return { a: Number(n.slice(0, 4)), m: Number(n.slice(5, 7)) }; })();
     let busca = '', cat = '', feriados = true;
@@ -81,7 +82,7 @@
     async function cargar() {
       if (!M.yo() || cargando) return;
       cargando = true;
-      try { const r = await api('/dias'); const firma = JSON.stringify(r.dias); if (!cargado || firma !== cargar._f) { cargar._f = firma; dias = r.dias; cargado = true; if (!vista.hidden) pintar(); if (!info.hidden) repintarInfo(); } }
+      try { const r = await api('/dias'); const firma = JSON.stringify(r.dias); if (!cargado || firma !== cargar._f) { cargar._f = firma; dias = r.dias; cargado = true; if (!vista.hidden) pintar(); if (!info.hidden) repintarInfo(); oyentesDias.forEach((fn) => { try { fn(); } catch (e) { /* un oyente roto no frena a los demás */ } }); } }
       catch (e) { /* sin conexión: se reintenta */ }
       finally { cargando = false; }
     }
@@ -210,7 +211,7 @@
     function feriadosSwitch() {
       const b = h('button', { class: 'calv__interruptor', type: 'button', role: 'switch', 'aria-checked': String(feriados), onclick: () => {
         feriados = !feriados; try { localStorage.setItem('muro_feriados', feriados ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
-        pintar();
+        pintar(); oyentesDias.forEach((fn) => { try { fn(); } catch (e) { /* nada */ } });   // [v3.4] el banner de días importantes también respeta el interruptor de feriados
       } }, h('span', { class: 'calv__interruptor-riel' }, h('span', { class: 'calv__interruptor-bola' })), h('span', { text: 'Feriados' }));
       return b;
     }
@@ -409,6 +410,10 @@
       mostrar() { animar = true; pintar(); cargar(); },   // v3.1: al abrir el calendario entra con animación
       cargar, nuevo, flotante, cerrarFlota, diasEn,
       color: colorDe,
+      /* [v3.4] Para el banner de días importantes y el botón "atrás": abrir la información de un día, saber si los feriados están visibles y enterarse de cambios */
+      abrirDia,
+      feriadosVisibles: () => feriados,
+      alCambiarDias(fn) { oyentesDias.push(fn); },
       /* Al cambiar de persona se descarta todo y se vuelve a pedir */
       reiniciar() { dias = []; cargado = false; cargar._f = ''; busca = ''; cat = ''; pestana = 'mes'; btnMes.classList.add('segmento__btn--activo'); btnLista.classList.remove('segmento__btn--activo'); cerrarFlota(); },
     };

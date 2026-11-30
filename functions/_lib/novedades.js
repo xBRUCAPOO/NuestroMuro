@@ -8,6 +8,22 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    version: '3.4.0', fecha: '2026-11-29', titulo: 'Cumpleaños, estadísticas, álbum e ideas',
+    resumen: 'Animación de cumpleaños, banner de días importantes, Estadísticas, Álbum de fotos, ¿Qué hacemos hoy?, publicaciones fijadas y arreglos en el celular.',
+    items: [
+      { t: 'nuevo', texto: 'Animación de cumpleaños: la torta aparece en el medio con el fondo brillando del color de quien cumple (M el 18 de febrero, xB el 10 de diciembre). Se muestra una vez por día, sin sonido, y se cierra sola o al tocarla.' },
+      { t: 'nuevo', texto: 'Banner de días importantes arriba del muro: las fechas de hoy y, más chicas, las de mañana. Tocarlo abre ese día en el calendario; la X lo cierra hasta mañana.' },
+      { t: 'nuevo', texto: 'Estadísticas: corazones, publicaciones, comentarios, ediciones y compartidas, uso de la app (veces que entró, promedio por día, quién pasa más tiempo), récords y logros, con barras enfrentadas (M azul arriba, xB rojo abajo), selector Semana / Mes / Año / Todo y los días desde que empezaron a hablar y desde que son pareja.' },
+      { t: 'nuevo', texto: 'Álbum de fotos: todas las fotos del muro y de los perfiles juntas, por mes, con filtro por persona.' },
+      { t: 'nuevo', texto: '¿Qué hacemos hoy?: lista de ideas compartida y botón para sortear una.' },
+      { t: 'nuevo', texto: 'Un día como hoy: recuerdos de publicaciones de hace meses o años y aviso cuando se cumplen meses (días 3 y 27).' },
+      { t: 'nuevo', texto: 'Fijar publicaciones: el alfiler de cada publicación la deja arriba del muro para los dos (hasta 3 fijadas).' },
+      { t: 'mejora', texto: 'El botón "atrás" del celular ahora vuelve al muro desde el Calendario, los Perfiles y las pantallas nuevas, en vez de salirse de la página.' },
+      { t: 'arreglo', texto: 'Al tocar una fecha en la pestaña "Fechas" del calendario ahora se abre su información (en el celular la página se ensanchaba y la ventana quedaba fuera de la pantalla).' },
+      { t: 'arreglo', texto: 'Corregidos los desbordes laterales que se veían en el celular.' },
+    ],
+  },
+  {
     version: '3.3.0', fecha: '2026-11-29', titulo: 'Publicaciones que los 2 pueden editar',
     resumen: 'Al publicar hay un interruptor para que la otra persona también pueda editar la publicación.',
     items: [

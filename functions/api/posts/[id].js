@@ -56,6 +56,7 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
 
   /* NUEVO v2.2: los comentarios nunca se pierden al editar (las listas se reconstruyen desde cero, así que se copian aparte) */
   if (previo.datos.comentarios) r.datos.comentarios = previo.datos.comentarios;
+  if (previo.datos.fijado) r.datos.fijado = previo.datos.fijado;                            // [v3.4] editar no desfija la publicación (las listas se reconstruyen desde cero)
 
   /* NUEVO v2.1: "editado". Solo se marca si de verdad cambió algo del contenido (título, texto, link, elementos de la lista o
      categorías); guardar sin tocar nada, o dar corazón/votar, no cuenta como edición. */
@@ -67,6 +68,10 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
   const mismoPlan = previo.tipo !== 'plan' || planDe(previo.datos) === planDe(r.datos);
   const cambio = titulo !== previo.titulo || texto !== previo.texto || url !== previo.url || !mismoItems || !mismasCats || !mismoPlan;
   r.datos.editado = cambio ? ahora : (previo.datos.editado || 0);
+  /* [v3.4] "editores": cuántas veces editó cada persona esta publicación (cambios reales de contenido). Para qué sirve: la estadística "Ediciones" (solo cuenta desde esta versión) */
+  const editores = { ...(previo.datos.editores || {}) };
+  if (cambio) editores[data.quien] = (Number(editores[data.quien]) || 0) + 1;
+  if (Object.keys(editores).length) r.datos.editores = editores;
 
   await db.prepare('UPDATE posts SET titulo = ?, texto = ?, url = ?, datos = ?, actualizado = ? WHERE id = ?')
     .bind(titulo || null, texto || null, url, JSON.stringify(r.datos), ahora, params.id).run();
