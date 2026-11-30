@@ -8,6 +8,19 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v3.4.1] Entrada nueva: animaciones fluidas en todo lo de la 3.4, cumpleaños del calendario y arreglos.
+    version: '3.4.1', fecha: '2026-11-29', titulo: 'Animaciones fluidas y cumpleaños del calendario',
+    resumen: 'Animaciones suaves en todo lo nuevo, animación blanca/gris para los cumpleaños del calendario y arreglos de errores en celular y PC.',
+    items: [
+      { t: 'nuevo', texto: 'Los días con la etiqueta "Cumpleaños" del calendario también muestran la animación (en tonos blancos y grises) con el texto "Hoy es: [nombre del día]". Una vez por día; si es el cumple de M o xB se muestra el suyo.' },
+      { t: 'mejora', texto: 'Animaciones fluidas en lo nuevo: banner, accesos rápidos, Un día como hoy, Estadísticas (números que suben y barras que crecen), Álbum (fotos que aparecen), ideas (entrada, tildado, salida y sorteo con confeti) y alfiler de fijar con reordenado suave.' },
+      { t: 'mejora', texto: 'Todas respetan Ajustes → Animaciones (Completas / Reducidas / Ninguna).' },
+      { t: 'arreglo', texto: 'Estadísticas: al cambiar de período mientras cargaba podía quedar mostrando el anterior.' },
+      { t: 'arreglo', texto: 'Álbum: las fotos de perfil ahora aparecen sin tener que reabrirlo. Ideas: ya no se repite la animación en cada actualización y el tildado siempre afecta a la idea correcta.' },
+      { t: 'arreglo', texto: 'Si la app queda abierta pasada la medianoche, el banner y los cumpleaños se actualizan solos.' },
+    ],
+  },
+  {
     version: '3.4.0', fecha: '2026-11-29', titulo: 'Cumpleaños, estadísticas, álbum e ideas',
     resumen: 'Animación de cumpleaños, banner de días importantes, Estadísticas, Álbum de fotos, ¿Qué hacemos hoy?, publicaciones fijadas y arreglos en el celular.',
     items: [

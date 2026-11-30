@@ -413,6 +413,7 @@
       /* [v3.4] Para el banner de días importantes y el botón "atrás": abrir la información de un día, saber si los feriados están visibles y enterarse de cambios */
       abrirDia,
       feriadosVisibles: () => feriados,
+      listo: () => cargado,                                   // [v3.4.1] ¿ya llegaron las fechas? (la animación de cumpleaños del calendario espera a que sí)
       alCambiarDias(fn) { oyentesDias.push(fn); },
       /* Al cambiar de persona se descarta todo y se vuelve a pedir */
       reiniciar() { dias = []; cargado = false; cargar._f = ''; busca = ''; cat = ''; pestana = 'mes'; btnMes.classList.add('segmento__btn--activo'); btnLista.classList.remove('segmento__btn--activo'); cerrarFlota(); },

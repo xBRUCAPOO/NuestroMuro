@@ -753,7 +753,25 @@ document.addEventListener('DOMContentLoaded', () => {
   function fijar(p) {
     const ya = !!(p.datos && p.datos.fijado);
     if (!ya && posts.filter((x) => x.datos && x.datos.fijado).length >= LIM_FIJADAS) return void avisar(`Ya hay ${LIM_FIJADAS} publicaciones fijadas: quita una para fijar otra.`, 'error');
-    accion(p, { accion: 'fijar' });
+    /* [v3.4.1] Animación al fijar / soltar: antes de reordenar se anota dónde está cada tarjeta; después cada una se desliza desde su lugar anterior al nuevo (técnica FLIP)
+       y el alfiler de la tarjeta hace un giro con rebote. Con animaciones "Reducidas" solo hay un fundido corto y con "Ninguna" cambia al instante. */
+    const antes = new Map();
+    if (Prefs.anim !== 'ninguna') nodos.forEach((el, id) => antes.set(id, el.getBoundingClientRect()));
+    accion(p, { accion: 'fijar' });                                       // repinta al instante (el muro se reordena)
+    if (Prefs.anim === 'completas') {
+      nodos.forEach((el, id) => {
+        const a = antes.get(id); if (!a) return;
+        const b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+        el.style.zIndex = id === p.id ? '5' : '';                         // la tarjeta que se fija viaja por encima de las demás
+        const an = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], { duration: id === p.id ? 620 : 480, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+        an.onfinish = an.oncancel = () => { el.style.zIndex = ''; };
+      });
+    } else if (Prefs.anim === 'reducidas') {
+      nodos.forEach((el, id) => { if (antes.has(id)) el.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 160 }); });
+    }
+    const icoPin = nodos.get(p.id) && nodos.get(p.id).querySelector('.post__accion--fijar .material-symbols-rounded');
+    if (icoPin && Prefs.anim === 'completas') icoPin.animate([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(-35deg) scale(1.5)', offset: .35 }, { transform: 'rotate(15deg) scale(.9)', offset: .65 }, { transform: 'rotate(0) scale(1)' }], { duration: 560, easing: 'ease-out' });
     if (!ya) avisar('Publicación fijada arriba del muro.');
   }
 
@@ -2991,7 +3009,7 @@ document.addEventListener('DOMContentLoaded', () => {
      Qué hace: en todo elemento "tocable" nace una onda en el punto exacto de la pulsación.
      Para qué sirve: dar respuesta visual al toque.
      ============================================================ */
-  const SEL_ONDA = '.btn, .btn-icono, .chip, .segmento__btn, .tipo-btn, .opcion, .lista__item, .yo-chip, .fab, .post__accion';
+  const SEL_ONDA = '.btn, .btn-icono, .chip, .segmento__btn, .tipo-btn, .opcion, .lista__item, .yo-chip, .fab, .post__accion, .acceso-rapido, .banner__fila, .hoy__fila--toca, .idea__check';   // [v3.4.1] la onda del toque también en los botones nuevos
   document.addEventListener('pointerdown', (e) => {
     const host = e.target.closest ? e.target.closest(SEL_ONDA) : null;
     if (!host || host.disabled) return;
