@@ -7,6 +7,7 @@
    ============================================================ */
 import { json, bd, limpiar, LIM_CAT, ICONO_RE } from '../../_lib/comun.js';
 import { notificar } from '../../_lib/notificar.js';   // v2.5: avisos
+import { revisar } from '../../_lib/logros.js';   // [v3.6.0] logros (Categorista)
 
 export async function onRequestGet({ env }) {
   const db = await bd(env);
@@ -34,6 +35,7 @@ export async function onRequestPost({ request, env, data, waitUntil }) {
   const cat = { id: idPedido || crypto.randomUUID(), nombre, icono, autor: data.quien, creado: Date.now() };
   await db.prepare('INSERT INTO categorias (id, nombre, icono, autor, creado) VALUES (?, ?, ?, ?, ?)')
     .bind(cat.id, cat.nombre, cat.icono, cat.autor, cat.creado).run();
+  await revisar(db, data.quien);   // [v3.6.0] crear una categoría puede dar el logro Categorista
   await notificar({ env, request, waitUntil }, db, { de: data.quien, tipo: 'categoria', texto: `${data.quien} creó la categoría «${cat.nombre}»` });   // v2.5: aviso
   return json({ categoria: cat }, 201);
 }

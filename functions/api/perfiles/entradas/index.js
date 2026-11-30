@@ -7,6 +7,7 @@
    ============================================================ */
 import { json, bd } from '../../../_lib/comun.js';
 import { LIM_PERFIL, ID_RE, perfilValido, validarEntrada, validarImagenes, leerEntradas } from '../../../_lib/perfiles.js';
+import { revisar } from '../../../_lib/logros.js';   // [v3.6.0] logros (Lo puedo anotar?)
 
 export async function onRequestPost({ request, env, data }) {
   let c = {};
@@ -39,5 +40,6 @@ export async function onRequestPost({ request, env, data }) {
       .bind(id, c.perfil, campos.icono, campos.titulo, campos.texto || null, data.quien, ahora, ahora),
     ...imgs.map((i, k) => db.prepare('INSERT INTO perfil_imagenes (id, entrada, orden, imagen, w, h) VALUES (?, ?, ?, ?, ?, ?)').bind(i.id, id, k, i.imagen, i.w, i.h)),
   ]);
+  await revisar(db, data.quien);   // [v3.6.0] agregar una entrada a un perfil da el logro "Lo puedo anotar?"
   return json({ entrada: (await leerEntradas(db, id))[0] }, 201);
 }

@@ -789,7 +789,18 @@ document.addEventListener('DOMContentLoaded', () => {
      Para qué sirve: que un toque accidental (marcar y desmarcar enseguida) no le llene de notificaciones a la otra persona. */
   const ESPERA_CASILLA = 10000;
   const itemsPend = new Map();   // id de publicación → { cambios: Map(índice → hecho que se ve en pantalla), timer, quien, sesion }
+  /* [v3.6.0] Logro "Spamer": marcar y desmarcar el MISMO elemento de una lista muchas veces seguidas.
+     Qué hace: anota cuándo se toca cada casilla y, si se tocó SPAM_TOQUES veces en menos de SPAM_VENTANA ms, avisa al servidor (evento "spamer").
+     Para qué sirve: esto se detecta acá y no en el servidor porque las casillas esperan 10 s y solo se envía el estado final (los toques rápidos nunca llegan al servidor). */
+  const SPAM_TOQUES = 6, SPAM_VENTANA = 60000;
+  const toquesCasilla = new Map();   // "idPublicación:índice" → momentos de los últimos toques
+  function contarSpam(id, indice) {
+    const k = `${id}:${indice}`, ahora = Date.now();
+    const l = (toquesCasilla.get(k) || []).filter((t) => ahora - t < SPAM_VENTANA); l.push(ahora);
+    if (l.length >= SPAM_TOQUES) { toquesCasilla.delete(k); logroEvento('spamer'); } else toquesCasilla.set(k, l);
+  }
   function tocarItem(p, indice, hecho) {
+    contarSpam(p.id, indice);                                            // [v3.6.0] logro Spamer
     let e = itemsPend.get(p.id);
     if (!e) { e = { cambios: new Map(), timer: 0, quien: yo, sesion }; itemsPend.set(p.id, e); }
     e.cambios.set(indice, hecho);

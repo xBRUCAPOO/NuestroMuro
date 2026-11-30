@@ -5,6 +5,7 @@
    ============================================================ */
 import { json, bd, limpiar } from '../../../_lib/comun.js';
 import { LIM_PERFIL, perfilValido } from '../../../_lib/perfiles.js';
+import { revisar } from '../../../_lib/logros.js';   // [v3.6.0] logros (Personalizando)
 
 export async function onRequestPut({ request, env, data, params }) {
   if (!perfilValido(params.quien)) return json({ error: 'Perfil no válido.' }, 404);
@@ -16,5 +17,6 @@ export async function onRequestPut({ request, env, data, params }) {
   const db = await bd(env);
   await db.prepare('INSERT INTO perfiles (quien, frase, actualizado) VALUES (?, ?, ?) ON CONFLICT(quien) DO UPDATE SET frase = excluded.frase, actualizado = excluded.actualizado')
     .bind(params.quien, frase, ahora).run();
+  await revisar(db, data.quien);   // [v3.6.0] editar tu descripción da el logro Personalizando
   return json({ quien: params.quien, frase, actualizado: ahora });
 }

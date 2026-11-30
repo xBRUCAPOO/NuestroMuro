@@ -8,6 +8,16 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v3.6.0] Entrada nueva: 17 logros nuevos y los ocultos fuera del porcentaje.
+    version: '3.6.0', fecha: '2026-11-30', titulo: 'Más logros',
+    resumen: '17 logros nuevos, los logros ocultos ya no cuentan para el porcentaje y las rachas dicen "días de racha".',
+    items: [
+      { t: 'nuevo', texto: 'Logros nuevos: Completista, Dedicado (100 días de racha), Categorista, Personalizando, Lo puedo anotar?, Contestón, Notas, Listas, Encuestas, Fotos, Links, Planes, Licenciado en Posteo, Cállese el hocico, ez, Spamer y Visto. Los que ya cumplías se desbloquearon en silencio.' },
+      { t: 'mejora', texto: 'Los logros ocultos ya no cuentan para el porcentaje ni para el "X / Y" del aviso; ahora tienen su propia sección en la pantalla de Logros.' },
+      { t: 'mejora', texto: 'Las descripciones de racha ahora dicen "Obtén 3 días de racha" (y así).' },
+    ],
+  },
+  {
     // [v3.5.1] Entrada nueva: aviso de logro rehecho, lista estilo Steam, color de la persona y logros en 0.
     version: '3.5.1', fecha: '2026-11-29', titulo: 'Nuevo aviso de logro y logros estilo Steam',
     resumen: 'El aviso de logro se rehízo con el color de cada persona, la lista de logros ahora se ve como en Steam y los logros arrancan de nuevo desde 0.',

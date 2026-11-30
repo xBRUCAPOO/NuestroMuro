@@ -615,7 +615,7 @@
       const firma = JSON.stringify([L.de, d.anio, d.logros]); if (firma === L.firma) return; L.firma = firma;
       const mio = L.de === quien(), anim = L.animar; L.animar = false;
       L.cab.querySelector('.calv__titulo').textContent = mio ? `Mis logros ${d.anio}` : `Logros de ${nombreDe(L.de)} ${d.anio}`;
-      L.cab.querySelector('.calv__sub').textContent = 'Se reinician todos los 1 de enero. Los logros ocultos se revelan al desbloquearlos.';
+      L.cab.querySelector('.calv__sub').textContent = 'Se reinician todos los 1 de enero. Los logros ocultos se revelan al desbloquearlos y no cuentan para el porcentaje.'   // [v3.6.0] aclaración de que los ocultos no cuentan;
       const num = h('strong', { class: 'lg-resumen__num', text: String(d.hechos) });
       if (anim) contar(num, d.hechos, String, 900);
       vistas.logros.dataset.quien = L.de;                                                  // [v3.5.1] el CSS pinta la pantalla del color de la persona de quien son los logros
@@ -637,13 +637,14 @@
           h('div', { class: 'lg-fila__lado' }, lado));
       };
       const hechos = d.logros.filter((l) => l.logrado).sort((a, b) => b.fecha - a.fecha);
-      const faltan = d.logros.filter((l) => !l.logrado && !l.oculto), ocultos = d.logros.filter((l) => !l.logrado && l.oculto);
+      const faltan = d.logros.filter((l) => !l.logrado && !l.oculto), ocultos = d.logros.filter((l) => !l.logrado && l.oculto);   // [v3.6.0] los ocultos sin desbloquear van en su propia sección (no cuentan para el porcentaje)
       L.cuerpo.className = 'lg-cuerpo' + (anim ? ' lg--anim' : '');
       // v3.5.1: replaceChildren() convertía los `null` en el texto "null" (se veía "nullnull" con 0 logros);
       // ahora se filtran los nulos antes de insertar para que no aparezca texto suelto.
       L.cuerpo.replaceChildren(...[
         hechos.length ? h('h4', { class: 'xs-sub', text: `Desbloqueados (${hechos.length})` }) : null, hechos.length ? h('ul', { class: 'lg-lista' }, hechos.map(fila)) : null,
-        h('h4', { class: 'xs-sub', text: `Por desbloquear (${faltan.length + ocultos.length})` }), h('ul', { class: 'lg-lista' }, [...faltan, ...ocultos].map(fila))].filter(Boolean));
+        faltan.length ? h('h4', { class: 'xs-sub', text: `Por desbloquear (${faltan.length})` }) : null, faltan.length ? h('ul', { class: 'lg-lista' }, faltan.map(fila)) : null,
+        ocultos.length ? h('h4', { class: 'xs-sub', text: `Ocultos (${ocultos.length})` }) : null, ocultos.length ? h('ul', { class: 'lg-lista' }, ocultos.map(fila)) : null].filter(Boolean));
     }
     function mostrarLogros() {
       armarLogros(); if (!L.de) L.de = quien(); L.animar = true; L.firma = '';

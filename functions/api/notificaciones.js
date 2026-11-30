@@ -9,6 +9,7 @@
    Para qué sirve: la campanita de la app y los avisos del celular. Cada persona solo ve los suyos (data.quien).
    ============================================================ */
 import { json, bd } from '../_lib/comun.js';
+import { otorgarSeguro } from '../_lib/logros.js';   // [v3.6.0] logros (Cállese el hocico)
 
 const COLS = 'id, de, tipo, post_id, texto, creado, leida';
 const aAviso = (r) => ({ id: r.id, de: r.de, tipo: r.tipo, post: r.post_id || '', texto: r.texto, creado: r.creado, leida: !!r.leida });
@@ -35,7 +36,9 @@ export async function onRequestPost({ request, env, data }) {
     if (ids && ids.length) await db.batch(ids.map((id) => db.prepare('UPDATE notificaciones SET leida = 1 WHERE para = ? AND id = ?').bind(yo, id)));
     else if (!ids) await db.prepare('UPDATE notificaciones SET leida = 1 WHERE para = ?').bind(yo).run();
   } else if (c.accion === 'vaciar') {
+    const hay = await db.prepare('SELECT COUNT(*) AS n FROM notificaciones WHERE para = ?').bind(yo).first();
     await db.prepare('DELETE FROM notificaciones WHERE para = ?').bind(yo).run();
+    if (hay && hay.n > 0) await otorgarSeguro(db, yo, 'hocico');   // [v3.6.0] limpiar la bandeja (con algo adentro) da el logro Cállese el hocico
   } else {
     return json({ error: 'Acción no válida.' }, 400);
   }

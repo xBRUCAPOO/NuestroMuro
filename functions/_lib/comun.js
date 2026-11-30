@@ -108,6 +108,9 @@ const TABLAS = [
   /* NUEVO v3.5: logros de cada persona. Una fila por persona, logro y AÑO (anio): al empezar un año nuevo no hay filas de ese año, así que todos los logros
      vuelven a 0 solos (las filas viejas quedan guardadas pero no cuentan). avisado = 0 hasta que la app le muestre el aviso de "logro desbloqueado". */
   `CREATE TABLE IF NOT EXISTS logros (quien TEXT NOT NULL, id TEXT NOT NULL, anio INTEGER NOT NULL, creado INTEGER NOT NULL, avisado INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (quien, id, anio))`,
+  /* [v3.6.0] post_toques: la PRIMERA vez que la otra persona interactuó con una publicación (corazón, comentario, tildar, votar, editar…). Una fila por
+     publicación y persona (no se pisa). Para qué sirve: el logro "Visto" (un post tuyo estuvo más de 1 semana sin que tu pareja interactúe con él). */
+  `CREATE TABLE IF NOT EXISTS post_toques (post_id TEXT NOT NULL, quien TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (post_id, quien))`,
 ];
 let preparada = null;   // promesa: la preparación corre una sola vez por instancia del servidor
 
