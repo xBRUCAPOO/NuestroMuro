@@ -48,7 +48,7 @@ const Tema = (() => {
   }
 
   aplicar();
-  return { alternar, alCambiar: (fn) => { oyentes.push(fn); fn(actual); }, repintarBarra: aplicar };
+  return { actual: () => actual, alternar, alCambiar: (fn) => { oyentes.push(fn); fn(actual); }, repintarBarra: aplicar };
 })();
 
 /* ---------- 1b) Preferencias: animaciones y sonidos  [NUEVO v3.1] ---------- */
@@ -60,12 +60,12 @@ const Tema = (() => {
 const Prefs = (() => {
   'use strict';
   const NIVELES = ['completas', 'reducidas', 'ninguna'];
-  const ARCHIVOS = { inicio: '/sounds/inicio-sesion.mp3', aviso: '/sounds/notificacion.mp3' };
+  const ARCHIVOS = { inicio: '/sounds/inicio-sesion.mp3', aviso: '/sounds/notificacion.mp3', logro: '/sounds/logro.mp3' };   // [v3.5] logro: sonido del aviso de "logro desbloqueado"
   const leer = (k, v) => { try { const x = localStorage.getItem(k); return x == null ? v : x; } catch (e) { return v; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento: queda solo en memoria */ } };
   let anim = NIVELES.includes(leer('muro_anim', 'completas')) ? leer('muro_anim', 'completas') : 'completas';
   let sonido = leer('muro_sonido', '1') !== '0';
-  const VOLUMEN = { inicio: 1, aviso: 0.5 };                     // [v3.2] el tono de notificación suena a la mitad del volumen original
+  const VOLUMEN = { inicio: 1, aviso: 0.5, logro: 0.5 };   // [v3.5] el sonido de logro suena igual de fuerte que una notificación                     // [v3.2] el tono de notificación suena a la mitad del volumen original
   const audios = {};
   const oyentes = [];
   const aplicar = () => { document.documentElement.dataset.anim = anim; oyentes.forEach((fn) => fn({ anim, sonido })); };
@@ -213,6 +213,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try { datos = await res.json(); } catch (e) { /* respuesta sin cuerpo */ }
     if (res.status === 401 && ruta !== '/login') { yo = null; mostrarAcceso(); }
     if (!res.ok) throw Object.assign(new Error(datos.error || `Error ${res.status}`), { status: res.status });
+    /* [v3.5] Logros: después de cualquier cosa que se guarda en el servidor (publicar, comentar, dar corazón, borrar…) se pregunta si se desbloqueó algo. */
+    if (metodo !== 'GET' && !ruta.startsWith('/logros') && !ruta.startsWith('/uso') && !ruta.startsWith('/login')) { try { extras.revisarLogros(); } catch (e) { /* extras todavía no está listo o no existe */ } }
     return datos;
   }
 
@@ -308,6 +310,9 @@ document.addEventListener('DOMContentLoaded', () => {
     $('temaIcono').textContent = oscuro ? 'dark_mode' : 'light_mode';
     $('temaEstado').textContent = oscuro ? 'Activado' : 'Desactivado (tema claro)';
   });
+  /* [v3.5] Logros que dependen del navegador: FLASHBANG (tema "Claro"). Se avisa al cambiar el tema y también al iniciar sesión si ya estaba en claro. */
+  const logroEvento = (n) => { try { if (yo) extras.evento(n); } catch (e) { /* extras todavía no está listo */ } };
+  Tema.alCambiar((t) => { if (t === 'claro') logroEvento('tema_claro'); });
   $('switchTema').addEventListener('click', Tema.alternar);
   /* [v3.1] Animaciones (3 niveles) y sonidos: se guardan en este dispositivo (Prefs) y el CSS/JS los respetan */
   const TXT_ANIM = { completas: 'Todas las animaciones', reducidas: 'Más cortas y sin efectos grandes', ninguna: 'Sin animaciones' };
@@ -371,6 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   async function abrirNovedades() {
     cerrarAjustes();
+    logroEvento('novedades');                                              // [v3.5] logro "En serio alguien lee esto?": abrir el panel de Novedades
     await cargarNovedades();
     $('novLista').replaceChildren(...(novedades ? novedades.map((n, i) => tarjetaNovedad(n, i)) : [h('p', { class: 'campo__ayuda', text: 'No se pudieron cargar las novedades.' })]));
     abrirModal($('modalNovedades')); marcarNovedadVista();
@@ -475,6 +481,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btnNotif').hidden = false; $('btnCalendario').hidden = false; sincronizarPush();
     if (cal) { cal.reiniciar(); cal.cargar(); }
     if (extras) extras.alIniciarSesion();                                  // [v3.4] registro de uso, cumpleaños y banner
+    if (Tema.actual() === 'claro') logroEvento('tema_claro');             // [v3.5] FLASHBANG también si la sesión se abre con el tema ya en claro
     $('ajustesPunto').hidden = true; revisarPuntoNovedad();                // v3.0: puntito si hay una actualización sin ver                         // v3.0: las fechas del calendario (también las usa el selector de días de un plan)
     comentariosAbiertos.clear(); borradores.clear(); respondiendo.pid = respondiendo.cid = null; respuestasPlegadas.clear();   // v2.9: tampoco queda una respuesta a medio escribir ni hilos plegados
                         // v2.2: al cambiar de identidad no quedan comentarios desplegados ni borradores de la otra persona
@@ -2560,6 +2567,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const extras = window.Extras ? window.Extras.iniciar({
     h, $, icono, api, avisar, avatar, uuid, confirmar, abrirVisor,
     yo: () => yo, hoy: hoyISO, cal: () => cal, anim: () => Prefs.anim,
+    ir: (v) => mostrarVista(v), sonar: (n) => Prefs.sonar(n),   // [v3.5] extras.js abre pantallas (Logros) y reproduce el sonido de logro
     posts: () => posts, irAPost: (id) => { mostrarVista('muro', false); setTimeout(() => irAPost(id), 60); },
     srcFoto: (p) => fotosLocales.get(p.id) || `/api/imagen/${p.id}`,
     /* fotos de las entradas de los perfiles (para el Álbum) */
@@ -2574,7 +2582,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* Cambia entre el muro y los perfiles: esconde / muestra cada parte (lo marcado con data-solo-muro se esconde con CSS según body[data-vista]) y
      deja activa la ficha que corresponde en la fila de arriba */
-  const VISTAS_EXTRA = ['estadisticas', 'album', 'ideas'];   // [v3.4] vistas que dibuja js/extras.js
+  const VISTAS_EXTRA = ['estadisticas', 'album', 'ideas', 'logros'];   // [v3.5] + logros   // [v3.4] vistas que dibuja js/extras.js
   let vistaEnHistoria = false;               // [v3.4] true mientras hay un paso del historial puesto por una vista que no es el muro
   function mostrarVista(v, desdeAtras) {
     if (v === 'perfiles' && vista !== 'perfiles') reiniciarOrdenPerfiles();   // v3.0
@@ -2643,11 +2651,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const buscador = h('label', { class: 'buscador perfil__buscador', hidden: true }, icono('search'), campoBusca);
     $('perfilCuerpo').dataset.quien = q;
     $('perfilCuerpo').replaceChildren(
+      /* [v3.5] Contenedor de logros ARRIBA de todo: barra con los logros de este año y "X de N"; tocarlo en cualquier lado lleva a la pantalla de Logros de esta persona */
+      extras ? extras.cajaLogros(q) : null,
       h('header', { class: 'perfil__cab' },
         avatar(q, 'avatar--perfil'),
         h('div', { class: 'perfil__datos' }, h('h2', { class: 'perfil__nombre' }, nombre, h('span', { class: 'perfil__id', text: q })), fraseCaja),
         /* Cerrar sesión: solo en el perfil propio (antes estaba en la foto de la barra) */
-        mio ? h('button', { class: 'btn btn--peligro perfil__salir', type: 'button', onclick: cerrarSesion }, icono('logout'), h('span', { text: 'Cerrar sesión' })) : null),
+        mio ? h('button', { class: 'btn btn--peligro perfil__salir', type: 'button', onclick: cerrarSesion }, icono('logout'), h('span', { text: 'Cerrar sesión' })) : null,
+        /* [v3.5] Racha de días seguidos entrando, fijada a la derecha del todo a la altura del nombre */
+        extras ? extras.insigniaRacha(q) : null),
       buscador,
       h('div', { class: 'perfil__barra' },
         h('h3', { class: 'perfil__subtitulo' }, icono('badge'), h('span', { text: mio ? 'Sobre mí' : `Sobre ${nombre}` }), cuenta),

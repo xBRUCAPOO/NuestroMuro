@@ -8,6 +8,18 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v3.5.0] Entrada nueva: sistema de logros.
+    version: '3.5.0', fecha: '2026-11-29', titulo: 'Logros, racha y aviso de trofeo',
+    resumen: 'Logros individuales que se reinician cada año (con logros ocultos), racha de días en los perfiles y aviso de logro desbloqueado con sonido.',
+    items: [
+      { t: 'nuevo', texto: 'Logros: 30 logros por persona (Primera vez?, Egocéntrico, Esquizofrenia, Basura, Planeador, FLASHBANG, Trabajo en equipo y más). Los de Estadísticas pasaron acá y ahora cuentan solo lo tuyo. Se reinician todos los 1 de enero.' },
+      { t: 'nuevo', texto: 'Logros ocultos: no se ve su nombre ni qué hay que hacer hasta desbloquearlos (SixSeven y Yo también te quiero).' },
+      { t: 'nuevo', texto: 'Aviso de logro desbloqueado estilo trofeo: baja desde arriba, muestra el nombre y la descripción y suena como una notificación.' },
+      { t: 'nuevo', texto: 'En cada perfil: la racha de días seguidos entrando (arriba a la derecha, a la altura del nombre) y un contenedor con la barra de logros "X de N" que lleva a la pantalla de Logros.' },
+      { t: 'mejora', texto: 'Estadísticas: la lista de logros se movió a la pantalla Logros (queda un botón "Ver mis logros").' },
+    ],
+  },
+  {
     // [v3.4.1] Entrada nueva: animaciones fluidas en todo lo de la 3.4, cumpleaños del calendario y arreglos.
     version: '3.4.1', fecha: '2026-11-29', titulo: 'Animaciones fluidas y cumpleaños del calendario',
     resumen: 'Animaciones suaves en todo lo nuevo, animación blanca/gris para los cumpleaños del calendario y arreglos de errores en celular y PC.',

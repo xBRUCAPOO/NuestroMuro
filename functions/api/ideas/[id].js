@@ -4,6 +4,7 @@
    ============================================================ */
 import { json, bd, limpiar } from '../../_lib/comun.js';
 import { aIdea, LIM_IDEAS } from './index.js';
+import { otorgarSeguro } from '../../_lib/logros.js';   // [v3.5] logros
 
 const COLS = 'id, autor, texto, hecha, hecha_por, hecha_en, creado';
 
@@ -25,8 +26,9 @@ export async function onRequestPatch({ request, env, data, params }) {
   return json({ idea: aIdea(await db.prepare(`SELECT ${COLS} FROM ideas WHERE id = ?`).bind(params.id).first()) });
 }
 
-export async function onRequestDelete({ env, params }) {
+export async function onRequestDelete({ env, params, data }) {
   const db = await bd(env);
   await db.prepare('DELETE FROM ideas WHERE id = ?').bind(params.id).run();
+  await otorgarSeguro(db, data.quien, 'basura');   // [v3.5] logro Basura: borrar algo
   return json({ ok: true });
 }

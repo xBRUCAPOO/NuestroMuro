@@ -6,6 +6,7 @@
 import { json, bd } from '../../_lib/comun.js';
 import { aDia, COLS_DIA, validarDia } from '../../_lib/fechas.js';
 import { notificar, recortar } from '../../_lib/notificar.js';
+import { otorgarSeguro } from '../../_lib/logros.js';   // [v3.5] logros
 
 async function buscar(env, id) {
   const db = await bd(env);
@@ -36,6 +37,7 @@ export async function onRequestDelete({ request, env, data, params, waitUntil })
   if (!fila) return json({ ok: true });
   if (fila.grupo) return json({ error: LIGADO }, 409);
   await db.prepare('DELETE FROM dias_importantes WHERE id = ?').bind(params.id).run();
+  await otorgarSeguro(db, data.quien, 'basura');   // [v3.5] logro Basura: borrar algo
   await notificar({ env, request, waitUntil }, db, { de: data.quien, tipo: 'fecha', texto: `${data.quien} borró la fecha «${recortar(fila.nombre, 50)}» del calendario` });
   return json({ ok: true });
 }

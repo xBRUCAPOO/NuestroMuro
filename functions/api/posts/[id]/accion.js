@@ -16,6 +16,7 @@
 import { json, bd, COLUMNAS, aPost, limpiar, ponerEstadoDia, hoyAR } from '../../../_lib/comun.js';
 import { sincronizarPlan } from '../../../_lib/fechas.js';   // v3.0: el estado de un día del plan se refleja en el calendario
 import { notificar, otraPersona, refPost, recortar, etiquetaDia } from '../../../_lib/notificar.js';   // v2.5: avisos a la otra persona
+import { revisar, otorgarSeguro } from '../../../_lib/logros.js';   // [v3.5] logros
 
 /* Límites de los comentarios (aquí y no en config.js para no pisar las contraseñas que ya pusiste allí) */
 const LIM_COMENTARIOS = { texto: 500, porPost: 200 };
@@ -130,6 +131,12 @@ export async function onRequestPost({ request, env, data, params, waitUntil }) {
   }
 
   await db.prepare('UPDATE posts SET datos = ?, actualizado = ? WHERE id = ?').bind(JSON.stringify(d), Date.now(), params.id).run();
+  /* [v3.5] logros que dependen de esta acción: Egocéntrico (corazón a tu propio post), Soy más importante (fijar), Basura (borrar un comentario) y los que se
+     calculan con lo guardado (Esquizofrenia, Quítese, cantidades de corazones y comentarios…) */
+  if (c.accion === 'corazon' && p.autor === yo && (d.corazones || []).includes(yo)) await otorgarSeguro(db, yo, 'ego');
+  if (c.accion === 'fijar' && d.fijado) await otorgarSeguro(db, yo, 'importante');
+  if (c.accion === 'borrar_comentario') await otorgarSeguro(db, yo, 'basura');
+  await revisar(db, yo);
   if (aviso) await notificar({ env, request, waitUntil }, db, { de: yo, post_id: p.id, ...aviso });   // v2.5: avisa a la otra persona
   const nueva = await db.prepare(`SELECT ${COLUMNAS} FROM posts WHERE id = ?`).bind(params.id).first();
   if (c.accion === 'dia' && p.tipo === 'plan') { try { await sincronizarPlan(db, aPost(nueva)); } catch (e) { /* el calendario no debe frenar el cambio */ } }   // v3.0

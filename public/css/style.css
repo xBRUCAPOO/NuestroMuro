@@ -116,6 +116,12 @@
   --xs-m-texto: var(--color-m-texto);
   --xs-xb-texto: var(--color-xb-texto);
   --xs-logro: var(--color-success);                                                         /* logro conseguido */
+  --color-fuego: #FB923C;                                                                   /* [v3.5] racha de días (llama del perfil) */
+  --racha-color: var(--color-fuego);
+  --trofeo-oro: var(--color-warning);                                                       /* [v3.5] aviso de logro desbloqueado (estilo trofeo): círculo dorado… */
+  --trofeo-fondo: var(--color-tarjeta);                                                     /* …píldora oscura… */
+  --trofeo-borde: color-mix(in srgb, var(--color-warning) 55%, transparent);                /* …con borde dorado… */
+  --trofeo-brillo: color-mix(in srgb, var(--color-blanco) 38%, transparent);                /* …y un destello que la cruza al abrirse */
   --xs-logro-suave: var(--color-success-suave);
   --banner-fondo: color-mix(in srgb, var(--c, var(--color-acento)) 14%, var(--color-tarjeta));   /* fondo de cada fecha del banner (con el color de la fecha) */
 
@@ -206,6 +212,7 @@
   --color-xb-texto: #B3121F;
   --color-success-texto: #15803d;
   --color-warning-texto: #a16207;
+  --racha-color: #C2410C;                               /* [v3.5] la llama se oscurece sobre fondo claro */
   --color-error-texto: #dc2626;
   --color-halo: color-mix(in srgb, var(--color-acento) 16%, transparent);
   --color-cuadricula: color-mix(in srgb, var(--color-acento) 8%, transparent);
@@ -1557,10 +1564,10 @@ html, body { overflow-x: clip; }
    Qué hace: estilos de lo que dibuja js/extras.js. Ningún color se escribe a mano: todo sale de las variables del :root (bloque "v3.4" y las de siempre).
    ============================================================================================================ */
 /* ----- Vistas nuevas: como el calendario, esconden la portada y los filtros, y la campanita se cambia por "volver al muro" ----- */
-body[data-vista="estadisticas"] [data-solo-muro], body[data-vista="album"] [data-solo-muro], body[data-vista="ideas"] [data-solo-muro] { display: none !important; }
-body[data-vista="estadisticas"] #btnNotif, body[data-vista="album"] #btnNotif, body[data-vista="ideas"] #btnNotif { display: none !important; }
-body[data-vista="estadisticas"] #btnVolver, body[data-vista="album"] #btnVolver, body[data-vista="ideas"] #btnVolver { display: inline-flex; }
-body[data-vista="estadisticas"] .fab, body[data-vista="album"] .fab { display: none; }              /* en Estadísticas y Álbum no hay nada que agregar con el + */
+body[data-vista="estadisticas"] [data-solo-muro], body[data-vista="album"] [data-solo-muro], body[data-vista="ideas"] [data-solo-muro], body[data-vista="logros"] [data-solo-muro] { display: none !important; }   /* [v3.5] + logros */
+body[data-vista="estadisticas"] #btnNotif, body[data-vista="album"] #btnNotif, body[data-vista="ideas"] #btnNotif, body[data-vista="logros"] #btnNotif { display: none !important; }
+body[data-vista="estadisticas"] #btnVolver, body[data-vista="album"] #btnVolver, body[data-vista="ideas"] #btnVolver, body[data-vista="logros"] #btnVolver { display: inline-flex; }
+body[data-vista="estadisticas"] .fab, body[data-vista="album"] .fab, body[data-vista="logros"] .fab { display: none; }              /* en Estadísticas y Álbum no hay nada que agregar con el + */
 .xv { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .xv[hidden] { display: none; }
 .xv__cab { animation: entrar var(--mov-medio) var(--ease-salida) backwards; }
@@ -1871,3 +1878,79 @@ html[data-anim="reducidas"] .xs--anim .xs-veredicto .material-symbols-rounded, h
 html[data-anim="reducidas"] .idea-res__texto--final, html[data-anim="reducidas"] .idea--pop .idea__check .material-symbols-rounded { animation: none; }
 html[data-anim="reducidas"] .idea-res__confeti, html[data-anim="reducidas"] .cumple__mas { display: none; }
 html[data-anim="ninguna"] .cumple__centro::before, html[data-anim="ninguna"] .cumple__centro::after { display: none; }
+
+
+/* ============================================================================================================
+   v3.5 — LOGROS: contenedor y racha del perfil, pantalla "Logros" y aviso de logro desbloqueado (estilo trofeo)
+   ============================================================================================================ */
+@keyframes trofeo-brillo { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+@keyframes trofeo-aro { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--trofeo-oro) 60%, transparent); } 100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--trofeo-oro) 0%, transparent); } }
+@keyframes racha-llama { 0%, 100% { transform: scale(1) rotate(0); } 25% { transform: scale(1.14) rotate(-5deg); } 50% { transform: scale(1.04) rotate(3deg); } 75% { transform: scale(1.12) rotate(-2deg); } }
+
+/* ----- Perfil: contenedor de logros (arriba de todo) ----- */
+.perfil__logros { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; color: var(--color-texto); background: color-mix(in srgb, var(--c) 7%, var(--color-tarjeta)); border: 1.5px solid color-mix(in srgb, var(--c) 78%, transparent); border-radius: var(--radio-md); box-shadow: var(--sombra-tarjeta); cursor: pointer;
+  transition: transform var(--mov-medio) var(--ease-rebote), box-shadow var(--mov-medio) var(--ease-suave); animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; }
+.perfil__logros:hover { transform: translateY(-2px); box-shadow: var(--sombra-acento); }
+.perfil__logros:active { transform: scale(.985); }
+.perfil__logros-ic { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--trofeo-oro); color: var(--color-negro); }
+.perfil__logros-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.perfil__logros-tit { font-family: var(--fuente-titulo); font-weight: 700; font-size: 15px; line-height: 1.1; }
+.perfil__logros-riel { display: block; height: 8px; border-radius: 999px; background: var(--xs-riel); overflow: hidden; }
+.perfil__logros-barra { display: block; height: 100%; width: calc(var(--v, 0) * 100%); background: var(--trofeo-oro); border-radius: 999px; transition: width var(--mov-lento) var(--ease-salida); animation: xs-ancho 900ms var(--ease-salida) 200ms backwards; }
+.perfil__logros-num { flex-shrink: 0; font-family: var(--fuente-hud); font-size: 13px; color: var(--color-texto-suave); white-space: nowrap; }
+.perfil__logros > .material-symbols-rounded:last-child { flex-shrink: 0; color: var(--color-texto-suave); transition: transform var(--mov-medio) var(--ease-rebote); }
+.perfil__logros:hover > .material-symbols-rounded:last-child { transform: translateX(4px); }
+
+/* ----- Perfil: racha (fijada a la derecha del todo, a la altura del nombre) ----- */
+.perfil__cab { position: relative; }
+.perfil__racha { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 6px; font-family: var(--fuente-hud); font-size: 13px; color: var(--racha-color); background: color-mix(in srgb, var(--racha-color) 12%, var(--color-tarjeta)); border: 1px solid color-mix(in srgb, var(--racha-color) 55%, transparent); border-radius: 999px; animation: nuevo-pop 520ms var(--ease-rebote) 200ms backwards; }
+.perfil__racha .material-symbols-rounded { font-size: 20px; transform-origin: 50% 80%; animation: racha-llama 2.4s ease-in-out 1s infinite; }
+.perfil__racha-num { font-size: 15px; }
+.perfil__racha--cero { color: var(--color-texto-suave); background: var(--color-tarjeta-2); border-color: var(--color-gris); }
+.perfil__racha--cero .material-symbols-rounded { animation: none; }
+
+/* ----- Pantalla Logros ----- */
+.lg-resumen { display: flex; align-items: center; gap: 14px; padding: 14px; animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; }
+.lg-resumen > .material-symbols-rounded { flex-shrink: 0; width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--trofeo-oro); color: var(--color-negro); font-size: 28px; }
+.lg--anim > .material-symbols-rounded { animation: nuevo-pop 560ms var(--ease-rebote) 120ms backwards; }
+.lg-resumen__datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.lg-resumen__linea { font-family: var(--fuente-titulo); font-size: 17px; }
+.lg-resumen__num { font-size: 26px; }
+.lg-cuerpo { display: flex; flex-direction: column; gap: 10px; }
+.lg-lista { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
+.lg-logro__fecha { display: inline-flex; align-items: center; gap: 4px; font-family: var(--fuente-hud); font-size: 11px; color: var(--xs-logro); }
+.lg-logro__fecha .material-symbols-rounded { font-size: 14px; }
+.lg-logro--oculto { border-style: dashed; }
+.lg-logro--oculto .xs-logro__tit { letter-spacing: .04em; }
+.lg--anim .lg-resumen__num, .lg-resumen__num { font-variant-numeric: tabular-nums; }
+.lg-cuerpo.xs--anim .xs-logro { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(150ms + var(--i, 0) * 45ms); }
+.lg-cuerpo.xs--anim .xs-logro--si .xs-logro__ic { animation: nuevo-destello 800ms var(--ease-rebote) backwards; animation-delay: calc(300ms + var(--i, 0) * 45ms); }
+.xs-logro--si .xs-logro__ic { background: var(--trofeo-oro); }
+
+/* ----- Aviso estilo trofeo (arriba, centrado): el círculo baja, la píldora se estira con el nombre y la descripción, y se esconde ----- */
+.trofeo { position: fixed; z-index: 200; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 10px); display: flex; justify-content: center; pointer-events: none; transform: translateY(-160%); opacity: 0; }
+.trofeo--entra { transform: translateY(0); opacity: 1; transition: transform 520ms var(--ease-rebote), opacity 200ms var(--ease-suave); }
+.trofeo--sale { transform: translateY(-160%); opacity: 0; transition: transform 420ms var(--ease-entrada), opacity 420ms var(--ease-entrada); }
+.trofeo__pildora { position: relative; overflow: hidden; pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 14px; width: 56px; max-width: calc(100vw - 20px); height: 56px; padding: 0 22px 0 0; color: var(--color-texto); background: var(--trofeo-fondo); border: 1.5px solid var(--trofeo-borde); border-radius: 999px; box-shadow: var(--sombra-tarjeta);
+  transition: width 620ms var(--ease-salida), padding 620ms var(--ease-salida); }
+.trofeo--abre .trofeo__pildora { width: min(var(--trofeo-ancho), calc(100vw - 20px)); }
+.trofeo--cierra .trofeo__pildora { width: 56px; transition-duration: 480ms; }
+.trofeo__icono { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 53px; height: 53px; margin: 0; border-radius: 50%; background: var(--trofeo-oro); color: var(--color-negro); }
+.trofeo__icono .material-symbols-rounded { font-size: 30px; }
+.trofeo--entra .trofeo__icono { animation: trofeo-aro 900ms ease-out 450ms 2, nuevo-destello 700ms var(--ease-rebote) 300ms; }
+.trofeo__texto { flex: none; display: flex; flex-direction: column; gap: 2px; width: max-content;   /* flex: none = no se achica mientras la píldora es chica (si no, se mide mal el ancho al que hay que estirarla) */
+   max-width: min(calc(100vw - 112px), 340px); opacity: 0; transition: opacity 300ms var(--ease-suave); }
+.trofeo--abre .trofeo__texto { opacity: 1; transition-delay: 260ms; }
+.trofeo--cierra .trofeo__texto { opacity: 0; transition-delay: 0s; transition-duration: 160ms; }
+.trofeo__nombre { font-family: var(--fuente-titulo); font-size: 16px; line-height: 1.15; }
+.trofeo__desc { font-size: 13px; line-height: 1.25; color: var(--color-texto-suave); }
+.trofeo__pildora::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 40%; background: linear-gradient(90deg, transparent, var(--trofeo-brillo), transparent); transform: translateX(-120%) skewX(-18deg); pointer-events: none; }
+.trofeo--abre .trofeo__pildora::after { animation: trofeo-brillo 900ms ease-out 350ms 1; }
+
+/* ----- Niveles de animación ----- */
+html[data-anim="reducidas"] .trofeo--entra { transition: opacity 200ms var(--ease-suave); transform: translateY(0); }
+html[data-anim="reducidas"] .trofeo--sale { transition: opacity 250ms var(--ease-suave); transform: translateY(0); }
+html[data-anim="reducidas"] .trofeo__pildora, html[data-anim="reducidas"] .trofeo--cierra .trofeo__pildora { transition-duration: 200ms; }
+html[data-anim="reducidas"] .trofeo--entra .trofeo__icono, html[data-anim="reducidas"] .perfil__racha .material-symbols-rounded, html[data-anim="reducidas"] .trofeo--abre .trofeo__pildora::after { animation: none; }
+html[data-anim="reducidas"] .perfil__logros, html[data-anim="reducidas"] .lg-resumen, html[data-anim="reducidas"] .perfil__racha, html[data-anim="reducidas"] .lg-cuerpo.xs--anim .xs-logro { animation: aparecer var(--mov-medio) var(--ease-suave); }
+html[data-anim="reducidas"] .lg--anim > .material-symbols-rounded, html[data-anim="reducidas"] .lg-cuerpo.xs--anim .xs-logro--si .xs-logro__ic, html[data-anim="reducidas"] .perfil__logros-barra { animation: none; }

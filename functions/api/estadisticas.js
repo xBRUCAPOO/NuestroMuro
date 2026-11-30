@@ -6,7 +6,7 @@
    - comentarios: escritos y respuestas
    - ediciones: veces que editó (solo cuenta desde la v3.4: antes no se guardaba quién editaba)
    - uso: veces que entró a la app (entrada nueva = tras 30 min sin usarla), promedio por día con uso, tiempo con la app a la vista y quién pasa más
-   - records y logros: de toda la historia (no dependen del período)
+   - records: de toda la historia (no dependen del período). [v3.5] Los logros pasaron a /api/logros
    - serie: valores por día (semana / mes) o por mes (año / todo) para los gráficos de barras enfrentadas
    Cómo se ubica en el tiempo: los corazones no guardan fecha, así que se cuentan por la fecha de la publicación; todo lo demás usa su propia fecha. Fechas de Argentina (UTC-3).
    Para qué sirve: la pantalla "Estadísticas" de la app.
@@ -112,32 +112,7 @@ export async function onRequestGet({ request, env }) {
   const dM = new Set(usos.filter((u) => u.quien === 'M' && u.entradas > 0).map((u) => u.fecha)), juntos = new Set(usos.filter((u) => u.quien === 'xB' && u.entradas > 0 && dM.has(u.fecha)).map((u) => u.fecha));
   records.rachaJuntos = rachas(juntos, hoy);
 
-  /* Logros: cada uno con su avance (actual / meta); lograd = ya se cumplió */
-  const T = (tipo) => posts.filter((p) => p.tipo === tipo).length;
-  const totalPubs = posts.length;
-  const totalLikes = posts.reduce((s, p) => s + (p.datos.corazones || []).length, 0);
-  const totalComs = posts.reduce((s, p) => s + nComs(p), 0);
-  const listasHechas = posts.filter((p) => p.tipo === 'lista' && (p.datos.items || []).length && p.datos.items.every((i) => i.hecho)).length;
-  const compartidasTot = posts.filter((p) => p.datos.compartido).length;
-  const segTotal = usos.reduce((s, u) => s + u.segundos, 0);
-  const L = (id, icono, titulo, desc, actual, meta) => ({ id, icono, titulo, desc, actual: Math.min(actual, meta), meta, logrado: actual >= meta });
-  const logros = [
-    L('pub1', 'edit_note', 'Primera huella', 'Subir la primera publicación', totalPubs, 1),
-    L('pub10', 'library_books', 'Muro con vida', '10 publicaciones entre los dos', totalPubs, 10),
-    L('pub100', 'auto_stories', 'Libro nuestro', '100 publicaciones entre los dos', totalPubs, 100),
-    L('like25', 'favorite', 'Corazones al aire', '25 corazones entre los dos', totalLikes, 25),
-    L('like100', 'volunteer_activism', 'Lluvia de corazones', '100 corazones entre los dos', totalLikes, 100),
-    L('com25', 'forum', 'Charla larga', '25 comentarios entre los dos', totalComs, 25),
-    L('com100', 'chat', 'Sobremesa infinita', '100 comentarios entre los dos', totalComs, 100),
-    L('foto10', 'photo_camera', 'Álbum en marcha', '10 fotos subidas', T('foto'), 10),
-    L('plan5', 'event', 'Planificadores', '5 planes creados', T('plan'), 5),
-    L('lista3', 'checklist', 'Todo tachado', '3 listas completadas', listasHechas, 3),
-    L('comp3', 'group', 'Manos a la obra juntos', '3 publicaciones compartidas', compartidasTot, 3),
-    L('racha3', 'local_fire_department', 'Tres días juntos', 'Entrar los dos 3 días seguidos', records.rachaJuntos.mejor, 3),
-    L('racha7', 'whatshot', 'Semana completa', 'Entrar los dos 7 días seguidos', records.rachaJuntos.mejor, 7),
-    L('racha30', 'military_tech', 'Mes inseparable', 'Entrar los dos 30 días seguidos', records.rachaJuntos.mejor, 30),
-    L('horas10', 'schedule', 'Mucho tiempo juntos', '10 horas entre los dos en la app', segTotal, 36000),
-  ];
+  /* [v3.5] Los logros ya no se calculan acá: ahora son individuales y viven en /api/logros (se reinician cada año). */
 
-  return json({ periodo, desde, hoy, porDia, likes, publicaciones: pubs, comentarios: coms, ediciones: edic, uso, records, logros, serie });
+  return json({ periodo, desde, hoy, porDia, likes, publicaciones: pubs, comentarios: coms, ediciones: edic, uso, records, serie });
 }

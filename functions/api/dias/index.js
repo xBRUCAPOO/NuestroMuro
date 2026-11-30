@@ -7,6 +7,7 @@
 import { json, bd, hoyAR } from '../../_lib/comun.js';
 import { aDia, COLS_DIA, validarDia, prepararDias, enviarRecordatorios } from '../../_lib/fechas.js';
 import { notificar, recortar } from '../../_lib/notificar.js';
+import { revisar } from '../../_lib/logros.js';   // [v3.5] logros
 
 export async function onRequestGet({ request, env, waitUntil }) {
   const db = await bd(env);
@@ -34,5 +35,6 @@ export async function onRequestPost({ request, env, data, waitUntil }) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)`).bind(id, f.dia, f.mes, f.anio, f.nombre, f.descripcion, f.color, f.categoria, f.recordar, f.finDia, f.finMes, data.quien, ahora, ahora).run();
   const fila = await db.prepare(`SELECT ${COLS_DIA} FROM dias_importantes WHERE id = ?`).bind(id).first();
   await notificar({ env, request, waitUntil }, db, { de: data.quien, tipo: 'fecha', texto: `${data.quien} agregó la fecha «${recortar(f.nombre, 50)}» al calendario` });
+  await revisar(db, data.quien);   // [v3.5] Planeador: tu primer día en el calendario
   return json({ dia: aDia(fila) }, 201);
 }

@@ -8,6 +8,7 @@ import { json, bd, COLUMNAS, aPost, limpiar, urlValida, construirDatos, vistaPre
 import { notificar, refPost, otraPersona } from '../../_lib/notificar.js';   // v2.5: avisos
 import { sincronizarPlan, borrarDiasDePlan } from '../../_lib/fechas.js';   // v3.0: días del calendario ligados al plan
 import { LIMITES } from '../../_lib/config.js';
+import { revisar, otorgarSeguro } from '../../_lib/logros.js';   // [v3.5] logros
 
 /* Busca la publicación y comprueba que sea del usuario con sesión. Devuelve { fila } o { respuesta } (error ya armado)
    [v3.3] Si la publicación es COMPARTIDA ("los 2 pueden editar") la otra persona también puede editarla (compartida = true); borrarla sigue siendo solo de quien la subió. */
@@ -79,6 +80,7 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
   if (previo.tipo === 'plan') { try { await sincronizarPlan(db, aPost(nueva)); } catch (e) { /* el calendario no debe frenar la edición */ } }   // v3.0: fechas/título/estado cambiados → se actualizan sus días
   /* NUEVO v2.5: aviso "M editó su link «título»" (solo si de verdad cambió el contenido, igual que la marca "editado") */
   if (cambio) await notificar({ env, request, waitUntil }, db, { de: data.quien, tipo: 'editar', post_id: params.id, texto: `${data.quien} editó ${refPost(aPost(nueva), otraPersona(data.quien))}` });
+  await revisar(db, data.quien);   // [v3.5] editar puede dar logros (Trabajo en equipo al activar el interruptor, SixSeven si se agrega un 67…)
   return json({ post: aPost(nueva) });
 }
 
@@ -86,6 +88,9 @@ export async function onRequestDelete({ request, env, data, params, waitUntil })
   const { fila, db, respuesta } = await propia(env, params.id, data.quien);
   if (respuesta) return respuesta;
   await db.prepare('DELETE FROM posts WHERE id = ?').bind(params.id).run();
+  /* [v3.5] logros: "Basura" por borrar algo y "Arrepentimiento" si la publicación tenía menos de 1 hora (solo la puede borrar quien la subió) */
+  await otorgarSeguro(db, data.quien, 'basura');
+  if (Date.now() - fila.creado < 3600000) await otorgarSeguro(db, data.quien, 'arrepentimiento');
   try { await borrarDiasDePlan(db, params.id); } catch (e) { /* ya no importa */ }   // v3.0: los días ligados al plan desaparecen con él
   /* NUEVO v2.5: aviso "M eliminó su nota «título»" (sin enlace: la publicación ya no existe) */
   await notificar({ env, request, waitUntil }, db, { de: data.quien, tipo: 'borrar', texto: `${data.quien} eliminó ${refPost(aPost(fila), otraPersona(data.quien))}` });

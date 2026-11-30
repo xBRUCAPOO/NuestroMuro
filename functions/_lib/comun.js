@@ -105,6 +105,9 @@ const TABLAS = [
   `CREATE TABLE IF NOT EXISTS uso_dia (quien TEXT NOT NULL, fecha TEXT NOT NULL, entradas INTEGER NOT NULL DEFAULT 0, segundos INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (quien, fecha))`,
   /* NUEVO v3.4: ideas de "¿Qué hacemos hoy?": lista compartida de cosas para hacer (se pueden sortear). hecha = ya se hizo (hecha_por / hecha_en = quién y cuándo). */
   `CREATE TABLE IF NOT EXISTS ideas (id TEXT PRIMARY KEY, autor TEXT NOT NULL, texto TEXT NOT NULL, hecha INTEGER NOT NULL DEFAULT 0, hecha_por TEXT, hecha_en INTEGER, creado INTEGER NOT NULL)`,
+  /* NUEVO v3.5: logros de cada persona. Una fila por persona, logro y AÑO (anio): al empezar un año nuevo no hay filas de ese año, así que todos los logros
+     vuelven a 0 solos (las filas viejas quedan guardadas pero no cuentan). avisado = 0 hasta que la app le muestre el aviso de "logro desbloqueado". */
+  `CREATE TABLE IF NOT EXISTS logros (quien TEXT NOT NULL, id TEXT NOT NULL, anio INTEGER NOT NULL, creado INTEGER NOT NULL, avisado INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (quien, id, anio))`,
 ];
 let preparada = null;   // promesa: la preparación corre una sola vez por instancia del servidor
 

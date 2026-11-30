@@ -4,10 +4,12 @@
      · Cumpleaños: animación de torta con el fondo brillando del color de quien cumple (M 18/02 "Mely", xB 10/12 "Bruca"); una vez por día, sin sonido, se cierra sola.
      · Banner de días importantes (hoy y, más chico, mañana) debajo de la barra superior; tocarlo abre ese día en el calendario.
      · "Un día como hoy": recuerdos de publicaciones de hace 1, 2… meses (o años) y los "mesiversarios" (días 3 y 27 de cada mes).
-     · Estadísticas: corazones, publicaciones, comentarios, ediciones, uso de la app, récords y logros, con barras enfrentadas (M azul arriba, xB rojo abajo).
+     · Estadísticas: corazones, publicaciones, comentarios, ediciones, uso de la app, récords, con barras enfrentadas (M azul arriba, xB rojo abajo).
      · Registro de uso (cuántas veces entra cada uno y cuánto tiempo tiene la app a la vista) para esas estadísticas.
      · "¿Qué hacemos hoy?": lista de ideas compartida con sorteo.
      · Álbum de fotos: todas las fotos del muro y de los perfiles juntas.
+     · [v3.5] Logros: pantalla de logros de cada persona (se reinician cada año, con logros ocultos), contenedor con barra de progreso y racha para el perfil, y el aviso
+       estilo trofeo (arriba, con sonido) cuando se desbloquea uno.
    Cómo se conecta: script.js llama a Extras.iniciar(puente) y recibe un objeto con mostrar(vista), ocultar(), alIniciarSesion(), alCerrarSesion()…
    Se carga ANTES que script.js. Los colores salen de variables del CSS (nunca se escribe un color a mano) y los iconos son de Material Symbols.
    ============================================================================================================ */
@@ -257,7 +259,7 @@
     /* =========================================================================================================
        VISTAS NUEVAS (se muestran con mostrar(vista); cada una arma su pantalla la primera vez)
        ========================================================================================================= */
-    const vistas = { estadisticas: $('vistaEstadisticas'), album: $('vistaAlbum'), ideas: $('vistaIdeas') };
+    const vistas = { estadisticas: $('vistaEstadisticas'), album: $('vistaAlbum'), ideas: $('vistaIdeas'), logros: $('vistaLogros') };   // [v3.5] + logros
     let actual = null, timerVista = null;
     const vacioMsg = (ic, txt) => h('div', { class: 'vacio' }, icono(ic), h('p', { text: txt }));
     const cabecera = (ic, titulo, sub) => h('div', { class: 'tarjeta calv__cab xv__cab' }, icono(ic), h('h2', { class: 'calv__titulo', text: titulo }), h('p', { class: 'calv__sub', text: sub }));
@@ -342,14 +344,6 @@
       rec.push(recFila('local_fire_department', 'Racha de días entrando los dos', `${r.rachaJuntos.mejor} ${r.rachaJuntos.mejor === 1 ? 'día' : 'días'}${r.rachaJuntos.actual ? ` · ahora ${r.rachaJuntos.actual}` : ''}`));
       ['M', 'xB'].forEach((q) => { if (r.mayorTiempoDia[q]) rec.push(recFila('schedule', `${nombreDe(q)}: más tiempo en la app en un día`, `${fmtTiempo(r.mayorTiempoDia[q].seg)} · ${fmtFecha(r.mayorTiempoDia[q].f)}`, q)); });
       ['M', 'xB'].forEach((q) => { if (r.masEntradasDia[q]) rec.push(recFila('login', `${nombreDe(q)}: más entradas en un día`, `${r.masEntradasDia[q].n} · ${fmtFecha(r.masEntradasDia[q].f)}`, q)); });
-      let nl = 0;
-      const logro = (l) => h('li', { class: 'xs-logro' + (l.logrado ? ' xs-logro--si' : ''), title: l.desc, style: idx(nl++, 14) },
-        h('span', { class: 'xs-logro__ic' }, icono(l.logrado ? l.icono : 'lock', l.logrado)),
-        h('span', { class: 'xs-logro__tit', text: l.titulo }), h('span', { class: 'xs-logro__desc', text: l.desc }),
-        h('span', { class: 'xs-logro__riel', 'aria-hidden': 'true' }, h('span', { class: 'xs-logro__barra', style: `--v:${(l.actual / l.meta).toFixed(4)}` })),
-        h('span', { class: 'xs-logro__num', text: l.meta >= 3600 ? `${fmtTiempo(l.actual)} / ${fmtTiempo(l.meta)}` : `${l.actual} / ${l.meta}` }));
-      const hechos = d.logros.filter((l) => l.logrado).length;
-
       E.cuerpo.classList.toggle('xs--anim', E.animar); E.anim = E.animar; E.animar = false; E.contar = [];   // E.anim: esta pasada anima (barras que crecen y números que suben)
       E.cuerpo.replaceChildren(
         seccion('favorite', 'Likes',
@@ -375,10 +369,10 @@
           columnas('Minutos por ' + (d.porDia ? 'día' : 'mes'), 'bar_chart', d.serie, 'min', { porDia: d.porDia, fmt: (n) => `${n} min` }),
           h('p', { class: 'xs-veredicto' + (quienMas ? ` xs-veredicto--${quienMas}` : '') }, icono(quienMas ? 'emoji_events' : 'hourglass_empty', true),
             h('span', { text: quienMas ? `${nombreDe(quienMas)} pasa más tiempo en la app${ratio >= 1.1 ? ` (${String(ratio).replace('.', ',')} veces más)` : ''}.` : 'Todavía no hay tiempo suficiente para comparar.' }))),
-        seccion('military_tech', 'Récords y logros',
+        seccion('military_tech', 'Récords',
           h('ul', { class: 'xs-recs' }, rec),
-          h('h4', { class: 'xs-sub', text: `Logros (${hechos} de ${d.logros.length})` }),
-          h('ul', { class: 'xs-logros' }, d.logros.map(logro))));
+          /* [v3.5] los logros ya no están acá: ahora son individuales y tienen su propia pantalla */
+          h('button', { class: 'btn btn--fantasma btn--bloque', type: 'button', onclick: () => { L.de = quien(); M.ir('logros'); } }, icono('emoji_events'), 'Ver mis logros')));
       E.contar.forEach(([el, v, fmt], i) => contar(el, v, fmt, 800 + (i % 4) * 100));   // [v3.4.1] los números suben desde 0 (solo cuando se abre o cambia de período)
       E.contar = []; E.anim = false;
     }
@@ -512,6 +506,7 @@
     function sortearIdea() {
       if (sorteando) return;
       const pend = I.ideas.filter((x) => !x.hecha);
+      if (pend.length) evento('sorteo');   // [v3.5] logro "Al azar": usar Sortear una idea (solo cuenta si había ideas para sortear)
       if (!pend.length) { I.sorteo.replaceChildren(h('div', { class: 'tarjeta idea-res idea-res--vacio' }, icono('lightbulb'), h('p', { text: 'No hay ideas pendientes para sortear. ¡Anotá alguna arriba!' }))); return; }
       sorteando = true;
       const elegida = pend[Math.floor(Math.random() * pend.length)], texto = h('p', { class: 'idea-res__texto' }, h('span', { class: 'idea-res__tic', text: '…' }));
@@ -533,10 +528,148 @@
     function mostrarIdeas() { armarIdeas(); I.vistos.clear(); pintarIdeas(true); cargarIdeas(); programarRefresco(cargarIdeas, 12000); }
 
     /* ---------- Entrada / salida de las vistas ---------- */
+
+    /* =========================================================================================================
+       LOGROS  [NUEVO v3.5]
+       Qué hace:
+       - Pantalla "Logros": los logros de este año de una persona (los propios o los de la otra), desbloqueados primero, con barra de avance y fecha. Los logros OCULTOS
+         se ven como "Logro oculto" (sin nombre ni qué hay que hacer) hasta que se desbloquean; ahí aparecen con su nombre y su descripción.
+       - Contenedor de progreso y racha para el perfil (cajaLogros / insigniaRacha): se actualizan solos cuando llegan datos nuevos.
+       - Aviso estilo trofeo: cuando el servidor desbloquea un logro, arriba aparece un círculo que baja, se estira mostrando el nombre y la descripción, y se
+         esconde. Suena con el volumen de las notificaciones (/sounds/logro.mp3). Si se desbloquean varios, salen uno tras otro.
+       Los logros los decide el servidor: acá solo se pregunta (después de cada acción y cada minuto) y se muestra lo nuevo.
+       ========================================================================================================= */
+    const L = { de: '', datos: { M: null, xB: null }, pedido: { M: 0, xB: 0 }, armada: false, cab: null, selector: null, resumen: null, cuerpo: null, firma: '', animar: true,
+      vivos: [], cola: [], mostrando: false, tRevisar: 0, tPoll: 0, eventos: new Set() };
+    const fmtLogro = (l, n) => (l.meta >= 3600 ? fmtTiempo(n) : String(n));
+
+    async function cargarLogros(de) {
+      if (!quien() || (de !== 'M' && de !== 'xB')) return null;
+      L.pedido[de] = Date.now();
+      try {
+        const r = await api('/logros?de=' + de);
+        if (!quien()) return null;
+        L.datos[de] = r;
+        if (de === quien() && r.nuevos && r.nuevos.length) encolarTrofeos(r.nuevos);
+        refrescarVivos(); if (actual === 'logros') pintarLogros();
+        return r;
+      } catch (e) { return null; }
+    }
+    /* Después de cualquier cosa que haga la persona: se pregunta (con una pequeña espera para juntar varias acciones seguidas) si desbloqueó algo */
+    function revisarLogros() { clearTimeout(L.tRevisar); L.tRevisar = setTimeout(() => { if (quien()) cargarLogros(quien()); }, 700); }
+    /* Eventos que solo pasan en el navegador (tema claro, abrir Novedades, sortear): se avisan una sola vez por sesión */
+    async function evento(nombre) {
+      if (!quien() || L.eventos.has(nombre)) return;
+      L.eventos.add(nombre);
+      try { await api('/logros', { metodo: 'POST', cuerpo: { evento: nombre } }); } catch (e) { L.eventos.delete(nombre); }
+      revisarLogros();
+    }
+
+    /* ----- Contenedores del perfil ----- */
+    function pintarVivo(v) {
+      const d = L.datos[v.q];
+      if (v.tipo === 'racha') {
+        v.num.textContent = d ? String(d.racha) : '–'; v.txt.textContent = d && d.racha === 1 ? 'día' : 'días';
+        v.el.classList.toggle('perfil__racha--cero', !!d && !d.racha); v.el.title = d ? `Racha: ${d.racha} ${d.racha === 1 ? 'día' : 'días'} seguidos entrando a la app` : 'Racha de días seguidos';
+      } else {
+        v.tit.textContent = (v.q === quien() ? 'Tus logros ' : 'Logros ') + (d ? d.anio : new Date().getFullYear());
+        v.barra.style.setProperty('--v', d ? (d.hechos / d.total).toFixed(4) : '0'); v.num.textContent = d ? `${d.hechos} de ${d.total}` : '– de –';
+      }
+    }
+    /* (los elementos de la lista se limpian acá y no al crearlos: al crearlos todavía no están en la página y se descartarían por error) */
+    function refrescarVivos() { L.vivos = L.vivos.filter((v) => v.el.isConnected); L.vivos.forEach(pintarVivo); }
+    /* Si no hay datos del perfil que se está mirando (o son viejos) se piden */
+    function asegurarDatos(q) { if (!L.datos[q] || Date.now() - L.pedido[q] > 20000) cargarLogros(q); }
+    /* Contenedor con la barra de logros de este perfil: tocarlo (en cualquier lado) abre la pantalla de logros de esa persona */
+    function cajaLogros(q) {
+      const tit = h('span', { class: 'perfil__logros-tit' }), num = h('span', { class: 'perfil__logros-num' }), barra = h('span', { class: 'perfil__logros-barra' });
+      const el = h('button', { class: 'perfil__logros', type: 'button', 'aria-label': q === quien() ? 'Ver mis logros' : `Ver los logros de ${nombreDe(q)}`, onclick: () => { L.de = q; M.ir('logros'); } },
+        h('span', { class: 'perfil__logros-ic' }, icono('emoji_events', true)),
+        h('span', { class: 'perfil__logros-datos' }, tit, h('span', { class: 'perfil__logros-riel', 'aria-hidden': 'true' }, barra)),
+        num, icono('chevron_right'));
+      const v = { el, q, tipo: 'logros', tit, num, barra }; L.vivos.push(v); pintarVivo(v); asegurarDatos(q);
+      return el;
+    }
+    /* Insignia de racha (fuego + días seguidos) para la esquina del nombre del perfil */
+    function insigniaRacha(q) {
+      const num = h('b', { class: 'perfil__racha-num' }), txt = h('span', { class: 'perfil__racha-txt' });
+      const el = h('span', { class: 'perfil__racha', role: 'status' }, icono('local_fire_department', true), num, txt);
+      const v = { el, q, tipo: 'racha', num, txt }; L.vivos.push(v); pintarVivo(v); asegurarDatos(q);
+      return el;
+    }
+
+    /* ----- Pantalla "Logros" ----- */
+    function armarLogros() {
+      if (L.armada) return; L.armada = true;
+      L.cab = cabecera('emoji_events', 'Logros', '');
+      L.selector = h('div', { class: 'segmento xs-periodo', role: 'radiogroup', 'aria-label': 'Logros de' }, ['M', 'xB'].map((q) =>
+        h('button', { class: 'segmento__btn', type: 'button', role: 'radio', 'data-q': q, text: nombreDe(q), onclick: () => { L.de = q; L.firma = ''; L.animar = true; marcarLogros(); pintarLogros(); cargarLogros(q); } })));
+      L.resumen = h('div', { class: 'tarjeta lg-resumen' });
+      L.cuerpo = h('div', { class: 'lg-cuerpo' });
+      vistas.logros.replaceChildren(L.cab, h('div', { class: 'xs-selector' }, L.selector), L.resumen, L.cuerpo);
+    }
+    function marcarLogros() { L.selector.querySelectorAll('.segmento__btn').forEach((b) => { const a = b.dataset.q === L.de; b.classList.toggle('segmento__btn--activo', a); b.setAttribute('aria-checked', String(a)); }); }
+    function pintarLogros() {
+      const d = L.datos[L.de]; if (!d) { L.resumen.replaceChildren(); L.cuerpo.replaceChildren(vacioMsg('hourglass_empty', 'Cargando logros…')); L.firma = ''; return; }
+      const firma = JSON.stringify([L.de, d.anio, d.logros]); if (firma === L.firma) return; L.firma = firma;
+      const mio = L.de === quien(), anim = L.animar; L.animar = false;
+      L.cab.querySelector('.calv__titulo').textContent = mio ? `Mis logros ${d.anio}` : `Logros de ${nombreDe(L.de)} ${d.anio}`;
+      L.cab.querySelector('.calv__sub').textContent = 'Se reinician todos los 1 de enero. Los logros ocultos se revelan al desbloquearlos.';
+      const num = h('strong', { class: 'lg-resumen__num', text: String(d.hechos) });
+      if (anim) contar(num, d.hechos, String, 900);
+      L.resumen.className = 'tarjeta lg-resumen' + (anim ? ' lg--anim' : '');
+      L.resumen.replaceChildren(icono('emoji_events', true), h('div', { class: 'lg-resumen__datos' }, h('div', { class: 'lg-resumen__linea' }, num, h('span', { text: ` de ${d.total} logros` })),
+        h('span', { class: 'perfil__logros-riel lg-resumen__riel', 'aria-hidden': 'true' }, h('span', { class: 'perfil__logros-barra', style: `--v:${(d.hechos / d.total).toFixed(4)}` }))));
+      let n = 0;
+      const carta = (l) => h('li', { class: 'xs-logro lg-logro' + (l.logrado ? ' xs-logro--si' : '') + (l.oculto && !l.logrado ? ' lg-logro--oculto' : ''), style: idx(n++, 14) },
+        h('span', { class: 'xs-logro__ic' }, icono(l.logrado ? l.icono : l.oculto ? 'visibility_off' : 'lock', l.logrado)),
+        h('span', { class: 'xs-logro__tit', text: l.titulo }), h('span', { class: 'xs-logro__desc', text: l.desc }),
+        l.barra ? h('span', { class: 'xs-logro__riel', 'aria-hidden': 'true' }, h('span', { class: 'xs-logro__barra', style: `--v:${(l.actual / l.meta).toFixed(4)}` })) : null,
+        l.barra ? h('span', { class: 'xs-logro__num', text: `${fmtLogro(l, l.actual)} / ${fmtLogro(l, l.meta)}` }) : null,
+        l.logrado ? h('span', { class: 'lg-logro__fecha' }, l.oculto ? icono('visibility_off') : null, h('span', { text: `${l.oculto ? 'Era oculto · ' : ''}${fmtFecha(aLocal(l.fecha))}` })) : null);
+      const hechos = d.logros.filter((l) => l.logrado).sort((a, b) => b.fecha - a.fecha);
+      const faltan = d.logros.filter((l) => !l.logrado && !l.oculto), ocultos = d.logros.filter((l) => !l.logrado && l.oculto);
+      L.cuerpo.className = 'lg-cuerpo' + (anim ? ' xs--anim' : '');
+      L.cuerpo.replaceChildren(
+        hechos.length ? h('h4', { class: 'xs-sub', text: `Desbloqueados (${hechos.length})` }) : null, hechos.length ? h('ul', { class: 'xs-logros lg-lista' }, hechos.map(carta)) : null,
+        h('h4', { class: 'xs-sub', text: `Por desbloquear (${faltan.length + ocultos.length})` }), h('ul', { class: 'xs-logros lg-lista' }, [...faltan, ...ocultos].map(carta)));
+    }
+    function mostrarLogros() {
+      armarLogros(); if (!L.de) L.de = quien(); L.animar = true; L.firma = '';
+      marcarLogros(); pintarLogros(); cargarLogros(L.de);
+      programarRefresco(() => cargarLogros(L.de), 15000);
+    }
+
+    /* ----- Aviso estilo trofeo ----- */
+    function encolarTrofeos(lista) { L.cola.push(...lista); if (!L.mostrando) siguienteTrofeo(); }
+    function siguienteTrofeo() {
+      const l = L.cola.shift();
+      if (!l || !quien()) { L.mostrando = false; return; }
+      L.mostrando = true;
+      const texto = h('span', { class: 'trofeo__texto' }, h('strong', { class: 'trofeo__nombre', text: l.titulo }), h('span', { class: 'trofeo__desc', text: l.desc }));
+      const pildora = h('div', { class: 'trofeo__pildora' }, h('span', { class: 'trofeo__icono' }, icono(l.icono, true)), texto);
+      const el = h('div', { class: 'trofeo', role: 'status', 'aria-live': 'polite' }, pildora);
+      document.body.append(el);
+      /* ancho al que se estira: se mide el texto ya con su ancho natural para que el estirado no cambie el salto de línea */
+      pildora.style.setProperty('--trofeo-ancho', `${Math.ceil(texto.offsetWidth) + 56 + 14 + 22}px`);
+      M.sonar('logro');
+      const timers = []; const en = (ms, fn) => timers.push(setTimeout(fn, ms));
+      let cerrado = false;
+      const cerrar = () => {
+        if (cerrado) return; cerrado = true; timers.forEach(clearTimeout);
+        el.classList.remove('trofeo--abre'); el.classList.add('trofeo--cierra');
+        setTimeout(() => { el.classList.add('trofeo--sale'); setTimeout(() => { el.remove(); setTimeout(siguienteTrofeo, 250); }, 450); }, 550);
+      };
+      pildora.addEventListener('click', cerrar);
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('trofeo--entra')));
+      en(650, () => el.classList.add('trofeo--abre'));
+      en(650 + 700 + 4600, cerrar);
+    }
+
     function mostrar(v) {
       actual = v;
       Object.entries(vistas).forEach(([k, el]) => { el.hidden = k !== v; });
-      if (v === 'estadisticas') mostrarEstadisticas(); else if (v === 'album') mostrarAlbum(); else if (v === 'ideas') mostrarIdeas();
+      if (v === 'estadisticas') mostrarEstadisticas(); else if (v === 'album') mostrarAlbum(); else if (v === 'ideas') mostrarIdeas(); else if (v === 'logros') mostrarLogros();
       window.scrollTo({ top: 0 });
     }
     function ocultar() { actual = null; clearInterval(timerVista); Object.values(vistas).forEach((el) => { el.hidden = true; }); }
@@ -546,12 +679,20 @@
       /* Un publicación del muro o las fechas del calendario cambiaron: se actualizan los avisos de arriba */
       alCambiarPosts() { pintarHoy(); if (actual === 'album') pintarAlbum(); },
       alCambiarDias() { pintarBanner(); },
-      alIniciarSesion() { Uso.iniciar(); programarCumple(); pintarBanner(); pintarHoy(); },
+      alIniciarSesion() {
+        Uso.iniciar(); programarCumple(); pintarBanner(); pintarHoy();
+        L.datos = { M: null, xB: null }; L.eventos.clear(); L.cola.length = 0; cargarLogros(quien());                                  // [v3.5] logros de esta sesión
+        clearInterval(L.tPoll); L.tPoll = setInterval(() => { if (document.visibilityState === 'visible') cargarLogros(quien()); }, 60000);   // y se revisan cada minuto (racha, horas en la app…)
+      },
       alCerrarSesion() {
-        Uso.parar(); ocultar(); E.datos = null; E.firma = ''; I.ideas = []; I.cargada = false; I.vistos.clear(); I.firma = ''; A.firma = ''; cumpleMostrado = false;
+        Uso.parar(); ocultar(); clearInterval(L.tPoll); clearTimeout(L.tRevisar); L.datos = { M: null, xB: null }; L.cola.length = 0; L.mostrando = false; L.firma = ''; L.de = ''; L.vivos = [];   // [v3.5]
+        document.querySelectorAll('.trofeo').forEach((x) => x.remove());
+        E.datos = null; E.firma = ''; I.ideas = []; I.cargada = false; I.vistos.clear(); I.firma = ''; A.firma = ''; cumpleMostrado = false;
         if (caja) { caja.hidden = true; caja.replaceChildren(); caja._firma = ''; } if (cajaHoy) { cajaHoy.hidden = true; cajaHoy._firma = ''; }
         document.querySelectorAll('.cumple').forEach((x) => x.remove());
       },
+      /* [v3.5] logros: contenedor y racha del perfil, avisos de eventos del navegador y revisión después de cada acción */
+      cajaLogros, insigniaRacha, evento, revisarLogros,
       nuevaIdea() { if (I.campo) { I.campo.focus(); I.campo.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
       LIM_FIJADAS,
     };
