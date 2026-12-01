@@ -6,12 +6,13 @@
    - comentarios: escritos y respuestas
    - ediciones: veces que editó (solo cuenta desde la v3.4: antes no se guardaba quién editaba)
    - uso: veces que entró a la app (entrada nueva = tras 30 min sin usarla), promedio por día con uso, tiempo con la app a la vista y quién pasa más
-   - records: de toda la historia (no dependen del período). [v3.5] Los logros pasaron a /api/logros
+   - records: [v3.7.0] SOLO DEL MES ACTUAL (no dependen del período): quién hizo más en cada cosa; se vacían cada mes. [v3.5] Los logros pasaron a /api/logros
    - serie: valores por día (semana / mes) o por mes (año / todo) para los gráficos de barras enfrentadas
    Cómo se ubica en el tiempo: los corazones no guardan fecha, así que se cuentan por la fecha de la publicación; todo lo demás usa su propia fecha. Fechas de Argentina (UTC-3).
    Para qué sirve: la pantalla "Estadísticas" de la app.
    ============================================================ */
 import { json, bd, hoyAR } from '../_lib/comun.js';
+import { calcularRecords } from '../_lib/records.js';   // [v3.7.0] los récords ahora son del mes y se calculan en _lib/records.js
 
 const DIA = 86400000, QS = ['M', 'xB'];
 const par = () => ({ M: 0, xB: 0 });
@@ -22,18 +23,6 @@ function fechasEntre(desde, hasta) {
   const r = []; const fin = Date.parse(hasta + 'T00:00:00Z');
   for (let t = Date.parse(desde + 'T00:00:00Z'); t <= fin; t += DIA) r.push(new Date(t).toISOString().slice(0, 10));
   return r;
-}
-/* Racha más larga (y la actual) de días seguidos de un conjunto de fechas */
-function rachas(set, hoy) {
-  const fechas = [...set].sort(); let mejor = 0, corrida = 0, prev = null;
-  for (const f of fechas) {
-    corrida = prev && Date.parse(f + 'T00:00:00Z') - Date.parse(prev + 'T00:00:00Z') === DIA ? corrida + 1 : 1;
-    if (corrida > mejor) mejor = corrida; prev = f;
-  }
-  /* la racha actual sigue viva si el último día fue hoy o ayer */
-  let actual = 0, f = set.has(hoy) ? hoy : hoyAR(Date.parse(hoy + 'T12:00:00Z') - DIA + 3 * 3600000);
-  while (set.has(f)) { actual++; f = new Date(Date.parse(f + 'T00:00:00Z') - DIA).toISOString().slice(0, 10); }
-  return { mejor, actual };
 }
 
 export async function onRequestGet({ request, env }) {
@@ -94,23 +83,9 @@ export async function onRequestGet({ request, env }) {
   for (const q of QS) uso.promedioEntradas[q] = uso.diasConUso[q] ? Math.round((uso.entradas[q] / uso.diasConUso[q]) * 10) / 10 : 0;
   uso.masTiempo = uso.segundos.M === uso.segundos.xB ? '' : uso.segundos.M > uso.segundos.xB ? 'M' : 'xB';
 
-  /* Récords e historial (de toda la historia) */
-  const records = { diaMasPubs: { M: null, xB: null }, postMasLikes: null, postMasComentado: null, rachaJuntos: { mejor: 0, actual: 0 }, rachaPropia: { M: 0, xB: 0 }, mayorTiempoDia: { M: null, xB: null }, masEntradasDia: { M: null, xB: null } };
-  for (const q of QS) {
-    const porF = {}; posts.filter((p) => p.autor === q).forEach((p) => { porF[p.f] = (porF[p.f] || 0) + 1; });
-    const m = Object.entries(porF).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1))[0]; if (m) records.diaMasPubs[q] = { f: m[0], n: m[1] };
-    const mt = usos.filter((u) => u.quien === q).sort((a, b) => b.segundos - a.segundos)[0]; if (mt && mt.segundos > 0) records.mayorTiempoDia[q] = { f: mt.fecha, seg: mt.segundos };
-    const me = usos.filter((u) => u.quien === q).sort((a, b) => b.entradas - a.entradas)[0]; if (me && me.entradas > 0) records.masEntradasDia[q] = { f: me.fecha, n: me.entradas };
-    records.rachaPropia[q] = rachas(new Set(usos.filter((u) => u.quien === q && u.entradas > 0).map((u) => u.fecha)), hoy).mejor;
-  }
-  const nComs = (p) => (p.datos.comentarios || []).filter((c) => !c.borrado).length;
-  const resumen = (p, n) => ({ id: p.id, titulo: p.titulo, tipo: p.tipo, autor: p.autor, n });
-  const topL = [...posts].sort((a, b) => (b.datos.corazones || []).length - (a.datos.corazones || []).length)[0];
-  if (topL && (topL.datos.corazones || []).length) records.postMasLikes = resumen(topL, topL.datos.corazones.length);
-  const topC = [...posts].sort((a, b) => nComs(b) - nComs(a))[0];
-  if (topC && nComs(topC)) records.postMasComentado = resumen(topC, nComs(topC));
-  const dM = new Set(usos.filter((u) => u.quien === 'M' && u.entradas > 0).map((u) => u.fecha)), juntos = new Set(usos.filter((u) => u.quien === 'xB' && u.entradas > 0 && dM.has(u.fecha)).map((u) => u.fecha));
-  records.rachaJuntos = rachas(juntos, hoy);
+  /* [v3.7.0] Récords DEL MES: solo cuenta lo del mes actual y muestra quién hizo más en cada cosa; el día 1 empiezan todos de cero (ver _lib/records.js) */
+  const records = calcularRecords(posts, usos, hoy);
+  /* La racha "de los dos" ya no se usa para nada más: sigue disponible dentro de records.rachaJuntos (mejor y actual, solo del mes) */
 
   /* [v3.5] Los logros ya no se calculan acá: ahora son individuales y viven en /api/logros (se reinician cada año). */
 

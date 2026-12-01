@@ -8,6 +8,15 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v3.7.0] Entrada nueva: récords del mes y aviso de logro con totales.
+    version: '3.7.0', fecha: '2026-12-01', titulo: 'Récords del mes',
+    resumen: 'Los récords ahora son del mes: muestran quién hizo más en cada cosa y arrancan de cero cada mes.',
+    items: [
+      { t: 'nuevo', texto: 'Récords del mes: una fila por cosa con quién hizo más (con su color, o gris si empatan). Se reinician el día 1 de cada mes.' },
+      { t: 'mejora', texto: 'El aviso de logro desbloqueado ahora muestra desbloqueados / totales (por ejemplo "12 / 45") en vez de los que faltan.' },
+    ],
+  },
+  {
     // [v3.6.0] Entrada nueva: 17 logros nuevos y los ocultos fuera del porcentaje.
     version: '3.6.0', fecha: '2026-11-30', titulo: 'Más logros',
     resumen: '17 logros nuevos, los logros ocultos ya no cuentan para el porcentaje y las rachas dicen "días de racha".',

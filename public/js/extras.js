@@ -338,12 +338,16 @@
       const r = d.records, rec = [];
       let nr = 0;
       const recFila = (ic, txt, valor, q) => h('li', { class: 'xs-rec' + (q ? ` xs-rec--${q}` : ''), style: idx(nr++) }, icono(ic, true), h('span', { class: 'xs-rec__txt', text: txt }), h('strong', { class: 'xs-rec__val', text: valor }));
-      ['M', 'xB'].forEach((q) => { if (r.diaMasPubs[q]) rec.push(recFila('edit_note', `${nombreDe(q)}: más publicaciones en un día`, `${r.diaMasPubs[q].n} · ${fmtFecha(r.diaMasPubs[q].f)}`, q)); });
-      if (r.postMasLikes) rec.push(recFila('favorite', `Publicación con más corazones («${(r.postMasLikes.titulo || TIPOS[r.postMasLikes.tipo][1]).replace(/[*_~`]/g, '').slice(0, 28)}»)`, `${r.postMasLikes.n} ♥ · ${nombreDe(r.postMasLikes.autor)}`, r.postMasLikes.autor));
-      if (r.postMasComentado) rec.push(recFila('forum', `Publicación más comentada («${(r.postMasComentado.titulo || TIPOS[r.postMasComentado.tipo][1]).replace(/[*_~`]/g, '').slice(0, 28)}»)`, `${r.postMasComentado.n} · ${nombreDe(r.postMasComentado.autor)}`, r.postMasComentado.autor));
-      rec.push(recFila('local_fire_department', 'Racha de días entrando los dos', `${r.rachaJuntos.mejor} ${r.rachaJuntos.mejor === 1 ? 'día' : 'días'}${r.rachaJuntos.actual ? ` · ahora ${r.rachaJuntos.actual}` : ''}`));
-      ['M', 'xB'].forEach((q) => { if (r.mayorTiempoDia[q]) rec.push(recFila('schedule', `${nombreDe(q)}: más tiempo en la app en un día`, `${fmtTiempo(r.mayorTiempoDia[q].seg)} · ${fmtFecha(r.mayorTiempoDia[q].f)}`, q)); });
-      ['M', 'xB'].forEach((q) => { if (r.masEntradasDia[q]) rec.push(recFila('login', `${nombreDe(q)}: más entradas en un día`, `${r.masEntradasDia[q].n} · ${fmtFecha(r.masEntradasDia[q].f)}`, q)); });
+      /* [v3.7.0] Récords DEL MES: una fila por cosa mostrando QUIÉN hizo más (con su color; si empatan queda gris). Se vacían solos cada mes (el servidor solo cuenta el mes actual). */
+      const ganador = (x) => (x.empate ? 'Empate' : nombreDe(x.q));
+      const tit = (p, def) => (p.titulo || TIPOS[p.tipo][1]).replace(/[*_~`]/g, '').slice(0, 28) || def;
+      if (r.diaMasPubs) rec.push(recFila('edit_note', 'Más publicaciones en un día', `${ganador(r.diaMasPubs)} · ${r.diaMasPubs.n} · ${fmtFecha(r.diaMasPubs.f)}`, r.diaMasPubs.q));
+      if (r.postMasLikes) rec.push(recFila('favorite', `Publicación con más corazones («${tit(r.postMasLikes, '')}»)`, `${nombreDe(r.postMasLikes.autor)} · ${r.postMasLikes.n} ♥`, r.postMasLikes.autor));
+      if (r.postMasComentado) rec.push(recFila('forum', `Publicación más comentada («${tit(r.postMasComentado, '')}»)`, `${nombreDe(r.postMasComentado.autor)} · ${r.postMasComentado.n}`, r.postMasComentado.autor));
+      if (r.mayorTiempoDia) rec.push(recFila('schedule', 'Más tiempo en la app en un día', `${ganador(r.mayorTiempoDia)} · ${fmtTiempo(r.mayorTiempoDia.seg)} · ${fmtFecha(r.mayorTiempoDia.f)}`, r.mayorTiempoDia.q));
+      if (r.masEntradasDia) rec.push(recFila('login', 'Más entradas en un día', `${ganador(r.masEntradasDia)} · ${r.masEntradasDia.n} · ${fmtFecha(r.masEntradasDia.f)}`, r.masEntradasDia.q));
+      if (r.rachaJuntos.mejor) rec.push(recFila('local_fire_department', 'Racha de días entrando los dos', `${r.rachaJuntos.mejor} ${r.rachaJuntos.mejor === 1 ? 'día' : 'días'}${r.rachaJuntos.actual ? ` · ahora ${r.rachaJuntos.actual}` : ''}`));
+      const mesRec = MESES_LARGOS[Number(String(r.mes).slice(5, 7)) - 1] || '';   // nombre del mes de los récords ("Diciembre")
       E.cuerpo.classList.toggle('xs--anim', E.animar); E.anim = E.animar; E.animar = false; E.contar = [];   // E.anim: esta pasada anima (barras que crecen y números que suben)
       E.cuerpo.replaceChildren(
         seccion('favorite', 'Likes',
@@ -369,8 +373,9 @@
           columnas('Minutos por ' + (d.porDia ? 'día' : 'mes'), 'bar_chart', d.serie, 'min', { porDia: d.porDia, fmt: (n) => `${n} min` }),
           h('p', { class: 'xs-veredicto' + (quienMas ? ` xs-veredicto--${quienMas}` : '') }, icono(quienMas ? 'emoji_events' : 'hourglass_empty', true),
             h('span', { text: quienMas ? `${nombreDe(quienMas)} pasa más tiempo en la app${ratio >= 1.1 ? ` (${String(ratio).replace('.', ',')} veces más)` : ''}.` : 'Todavía no hay tiempo suficiente para comparar.' }))),
-        seccion('military_tech', 'Récords',
-          h('ul', { class: 'xs-recs' }, rec),
+        seccion('military_tech', `Récords de ${mesRec.toLowerCase()}`,
+          rec.length ? h('ul', { class: 'xs-recs' }, rec) : h('p', { class: 'xs-par__nota', text: 'Todavía no hay récords este mes: ¡a conseguirlos!' }),
+          h('p', { class: 'xs-par__nota', text: 'Los récords son del mes y se reinician el día 1 de cada mes: gana quien haga más en cada cosa.' }),
           /* [v3.5] los logros ya no están acá: ahora son individuales y tienen su propia pantalla */
           h('button', { class: 'btn btn--fantasma btn--bloque', type: 'button', onclick: () => { L.de = quien(); M.ir('logros'); } }, icono('emoji_events'), 'Ver mis logros')));
       E.contar.forEach(([el, v, fmt], i) => contar(el, v, fmt, 800 + (i % 4) * 100));   // [v3.4.1] los números suben desde 0 (solo cuando se abre o cambia de período)
@@ -537,7 +542,7 @@
        - Contenedor de progreso y racha para el perfil (cajaLogros / insigniaRacha): se actualizan solos cuando llegan datos nuevos.
        - Aviso de logro desbloqueado (v3.5.1, del color de quien lo ve): baja desde arriba un cuadradito redondeado con un trofeo → se abre a todo el ancho y dice
          "Logro desbloqueado" → el trofeo cambia por el ícono del logro y el texto por su nombre y descripción (3,5 s) → se cierra, vuelve el trofeo y muestra
-         "desbloqueados / faltantes" → todo sube y desaparece. Suena /sounds/logro.mp3. Si se desbloquean varios, se muestran uno tras otro en la misma caja.
+         "desbloqueados / totales" → todo sube y desaparece. Suena /sounds/logro.mp3. Si se desbloquean varios, se muestran uno tras otro en la misma caja.
        Los logros los decide el servidor: acá solo se pregunta (después de cada acción y cada minuto) y se muestra lo nuevo.
        ========================================================================================================= */
     const L = { de: '', datos: { M: null, xB: null }, pedido: { M: 0, xB: 0 }, armada: false, cab: null, selector: null, resumen: null, cuerpo: null, firma: '', animar: true,
@@ -654,17 +659,18 @@
 
     /* ----- Aviso de logro desbloqueado (del color de quien lo ve) -----
        Fases (atributo data-fase, el CSS hace los movimientos): entra (baja el cuadradito con el trofeo) → abre (se estira a todo el ancho: "Logro desbloqueado") →
-       info (ícono y texto del logro, 3,5 s; si hay más logros en espera se cambian en la misma caja) → cuenta (se cierra, vuelve el trofeo y "desbloqueados / faltantes")
+       info (ícono y texto del logro, 3,5 s; si hay más logros en espera se cambian en la misma caja) → cuenta (se cierra, vuelve el trofeo y "desbloqueados / totales")
        → sale (sube y desaparece). Tocarlo lo salta. */
     const T_ABRE = 650, T_AVISO = 1700, T_INFO = 3500, T_CUENTA = 2300;     // ms: cuándo se abre, cuánto se ve "Logro desbloqueado", cuánto cada logro y cuánto el contador
-    function encolarTrofeos(lista, r) { L.cola.push(...lista); if (r) L.conteo = { hechos: r.hechos, faltan: Math.max(0, r.total - r.hechos) }; if (!L.mostrando) siguienteTrofeo(); }
+    // [v3.7.0] el aviso muestra desbloqueados / TOTALES (antes mostraba los que faltaban)
+    function encolarTrofeos(lista, r) { L.cola.push(...lista); if (r) L.conteo = { hechos: r.hechos, total: r.total }; if (!L.mostrando) siguienteTrofeo(); }
     function siguienteTrofeo() {
       if (!quien() || !L.cola.length) { L.mostrando = false; return; }
       L.mostrando = true;
       const icLogro = h('span', { class: 'trofeo__ic trofeo__ic--logro' }, icono('emoji_events', true));
       const nombre = h('strong', { class: 'trofeo__nombre' }), desc = h('span', { class: 'trofeo__desc' });
       const cuentaNum = h('strong', { class: 'trofeo__cuenta-num' });
-      const cuentaIn = h('span', { class: 'trofeo__cuenta-in' }, cuentaNum, h('span', { class: 'trofeo__cuenta-txt', text: 'desbloqueados / faltantes' }));
+      const cuentaIn = h('span', { class: 'trofeo__cuenta-in' }, cuentaNum, h('span', { class: 'trofeo__cuenta-txt', text: 'desbloqueados / totales' }));
       const el = h('div', { class: 'trofeo', role: 'status', 'aria-live': 'polite', 'data-fase': '' },
         h('div', { class: 'trofeo__caja' },
           h('span', { class: 'trofeo__icono' }, h('span', { class: 'trofeo__ic trofeo__ic--trofeo' }, icono('emoji_events', true)), icLogro),
@@ -677,8 +683,8 @@
         icLogro.replaceChildren(icono(l.icono, true)); nombre.textContent = l.titulo; desc.textContent = l.desc;
         el.classList.remove('trofeo--pulso'); void el.offsetWidth; el.classList.add('trofeo--pulso');
       };
-      const c = L.conteo || { hechos: 0, faltan: 0 };
-      cuentaNum.textContent = `${c.hechos} / ${c.faltan}`;
+      const c = L.conteo || { hechos: 0, total: 0 };
+      cuentaNum.textContent = `${c.hechos} / ${c.total}`;   // [v3.7.0] desbloqueados / totales
       document.body.append(el);
       /* ancho del cuadro compacto del contador: ícono + texto medido (se mide acá porque el texto está tapado y no cambia de tamaño) */
       el.style.setProperty('--trofeo-ancho-cuenta', `${Math.ceil(cuentaIn.getBoundingClientRect().width) + 4 + 48 + 12 + 20}px`);

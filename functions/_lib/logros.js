@@ -13,6 +13,7 @@
    Para qué sirve: la pantalla "Logros", el contenedor del perfil y el aviso estilo trofeo.
    ============================================================ */
 import { hoyAR } from './comun.js';
+import { recordsPorPersona } from './records.js';   // [v3.7.0] los récords ahora son del mes (ver records.js)
 
 const DIA = 86400000;
 
@@ -113,23 +114,6 @@ function textoDe(p) {
   return [p.titulo, p.texto, ...(d.items || []).map((i) => i && i.t), ...(d.opciones || []).map((o) => o && o.t)].filter(Boolean).join('\n');
 }
 
-/* [v3.6.0] Cuántas filas de "Récords" (Estadísticas) tiene cada persona: más publicaciones en un día, más tiempo en la app en un día, más entradas en un día
-   y las publicaciones con más corazones / más comentada (de quien las subió). Misma regla que api/estadisticas.js (ahí la racha de los dos no es de nadie). */
-function filasDeRecords(posts, usos) {
-  const n = { M: 0, xB: 0 };
-  for (const q of ['M', 'xB']) {
-    if (posts.some((p) => p.autor === q)) n[q]++;                                        // día con más publicaciones
-    if (usos.some((u) => u.quien === q && u.segundos > 0)) n[q]++;                       // más tiempo en un día
-    if (usos.some((u) => u.quien === q && u.entradas > 0)) n[q]++;                       // más entradas en un día
-  }
-  const nComs = (p) => (p.datos.comentarios || []).filter((c) => !c.borrado).length;
-  const topL = [...posts].sort((a, b) => (b.datos.corazones || []).length - (a.datos.corazones || []).length)[0];
-  if (topL && (topL.datos.corazones || []).length) n[topL.autor]++;
-  const topC = [...posts].sort((a, b) => nComs(b) - nComs(a))[0];
-  if (topC && nComs(topC)) n[topC.autor]++;
-  return n;
-}
-
 /* Calcula cuánto lleva cada logro de esta persona en el año actual → { id: actual } */
 async function progreso(db, quien, anio) {
   /* [v3.5.1] Desde cuándo cuenta lo que se hizo: el 1 de enero de este año o, si es más tarde, el momento en que se reiniciaron todos los logros a 0 (meta "logros_reinicio") */
@@ -192,8 +176,8 @@ async function progreso(db, quien, anio) {
       || (d.items || []).some((i) => i && i.por === otra) || (d.opciones || []).some((o) => (o.votos || []).includes(otra));
   };
   r.visto = mios.some((p) => ahora - p.creado > 7 * DIA && !toco(p)) ? 1 : 0;
-  /* ez: cuántas filas de la sección "Récords" de Estadísticas son tuyas (tu color) frente a las de tu pareja; se desbloquea si tenés más */
-  const cuenta = filasDeRecords(posts, usosTodos);
+  /* ez: cuántos récords DEL MES (sección "Récords" de Estadísticas) tenés frente a los de tu pareja; se desbloquea si tenés más (empates no cuentan) */
+  const cuenta = recordsPorPersona(posts.map((p) => ({ ...p, f: hoyAR(p.creado) })), usosTodos, hoyAR());
   r.ez = cuenta[quien] > cuenta[otra] ? 1 : 0;
   return r;
 }
