@@ -8,6 +8,32 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v3.9.0] Entrada nueva: salidas fluidas en las animaciones, confeti optimizado y cuadrado dorado de Completista.
+    version: '3.9.0', fecha: '2026-12-02', titulo: 'Animaciones que se van con estilo',
+    resumen: 'Las animaciones grandes ahora se despiden con una salida fluida, el confeti es más liviano en celulares lentos y Completista tiene su cuadrado dorado.',
+    items: [
+      { t: 'mejora', texto: 'El ojo, la corona del mes, la llama que se apaga, Completista y las animaciones de cumpleaños ya no desaparecen de golpe: se cierran, se desvanecen o se recogen con una salida suave.' },
+      { t: 'mejora', texto: 'El confeti se adapta al celular: en equipos lentos usa menos piezas y menos efectos, y se ajusta solo si nota que se está trabando.' },
+      { t: 'mejora', texto: 'En "Completista" el fondo ya no se pone todo dorado: el logro crece dentro de un cuadrado dorado en el centro de la pantalla.' },
+    ],
+  },
+  {
+    // [v3.8.0] Entrada nueva: animaciones, coronas, récords nuevos y logros renombrados.
+    version: '3.8.0', fecha: '2026-12-02', titulo: 'Animaciones, coronas y logros dorados',
+    resumen: 'Animaciones nuevas (ojo, corona del mes, llama que se apaga, Completista), coronas por mes ganado y logros con nombres y metas nuevas.',
+    items: [
+      { t: 'nuevo', texto: 'Al descubrir un logro oculto aparece un ojo que se abre y, después, el aviso de siempre con confeti del color de quien lo consiguió. La otra persona recibe una notificación, sin saber cuál fue.' },
+      { t: 'nuevo', texto: 'Al terminar el mes, quien tuvo más récords gana una corona: animación con confeti, corona del color de esa persona en su perfil y un récord nuevo, "Más coronas".' },
+      { t: 'nuevo', texto: 'Si entras después de haber perdido la racha, la llama se esfuma y se apaga.' },
+      { t: 'nuevo', texto: 'Con el 100 % de los logros (sin contar los ocultos) el contenedor se vuelve dorado y brillante. Al conseguir "Completista" todo se llena de oro y confeti amarillo.' },
+      { t: 'mejora', texto: 'Los récords del mes ahora son 9: más publicaciones, planes hechos, días agregados al calendario, fotos, likes dados, tiempo en la app, entradas, comentarios y días de racha.' },
+      { t: 'mejora', texto: 'Logros con nombres, descripciones y metas nuevas (por ejemplo "Nuestro Libro" ahora pide 30 publicaciones). Las descripciones usan el imperativo: "Publica", "Borra", "Obtén".' },
+      { t: 'mejora', texto: 'SixSeven también se desbloquea con "six seven", "sixseven", "seis siete" y variantes parecidas.' },
+      { t: 'mejora', texto: 'En computadora el aviso de logro mide la mitad del ancho de la pantalla; si los dos dan me gusta, la foto de M queda a la izquierda de la de xB; los planes confirmados que ya pasaron dejan de verse en verde.' },
+      { t: 'mejora', texto: 'Si intentas cerrar o recargar la página con cambios sin guardar, el navegador pide confirmación.' },
+    ],
+  },
+  {
     // [v3.7.0] Entrada nueva: récords del mes y aviso de logro con totales.
     version: '3.7.0', fecha: '2026-12-01', titulo: 'Récords del mes',
     resumen: 'Los récords ahora son del mes: muestran quién hizo más en cada cosa y arrancan de cero cada mes.',

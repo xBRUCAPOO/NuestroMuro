@@ -130,7 +130,7 @@
         h('p', { class: 'cumple__tap', text: 'Toca para cerrar' }));
       document.body.append(el);
       let cerrado = false;
-      const cerrar = () => { if (cerrado) return; cerrado = true; clearTimeout(t); document.removeEventListener('keydown', tecla, true); el.classList.add('cumple--sale'); setTimeout(() => el.remove(), 520); };
+      const cerrar = () => { if (cerrado) return; cerrado = true; clearTimeout(t); document.removeEventListener('keydown', tecla, true); el.classList.add('cumple--sale'); setTimeout(() => el.remove(), 720); };   // [v3.9.0] la salida dura 700 ms (antes solo se desvanecía)
       const tecla = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar(); } };
       document.addEventListener('keydown', tecla, true);
       const t = setTimeout(cerrar, 6000);
@@ -338,15 +338,20 @@
       const r = d.records, rec = [];
       let nr = 0;
       const recFila = (ic, txt, valor, q) => h('li', { class: 'xs-rec' + (q ? ` xs-rec--${q}` : ''), style: idx(nr++) }, icono(ic, true), h('span', { class: 'xs-rec__txt', text: txt }), h('strong', { class: 'xs-rec__val', text: valor }));
-      /* [v3.7.0] Récords DEL MES: una fila por cosa mostrando QUIÉN hizo más (con su color; si empatan queda gris). Se vacían solos cada mes (el servidor solo cuenta el mes actual). */
-      const ganador = (x) => (x.empate ? 'Empate' : nombreDe(x.q));
-      const tit = (p, def) => (p.titulo || TIPOS[p.tipo][1]).replace(/[*_~`]/g, '').slice(0, 28) || def;
-      if (r.diaMasPubs) rec.push(recFila('edit_note', 'Más publicaciones en un día', `${ganador(r.diaMasPubs)} · ${r.diaMasPubs.n} · ${fmtFecha(r.diaMasPubs.f)}`, r.diaMasPubs.q));
-      if (r.postMasLikes) rec.push(recFila('favorite', `Publicación con más corazones («${tit(r.postMasLikes, '')}»)`, `${nombreDe(r.postMasLikes.autor)} · ${r.postMasLikes.n} ♥`, r.postMasLikes.autor));
-      if (r.postMasComentado) rec.push(recFila('forum', `Publicación más comentada («${tit(r.postMasComentado, '')}»)`, `${nombreDe(r.postMasComentado.autor)} · ${r.postMasComentado.n}`, r.postMasComentado.autor));
-      if (r.mayorTiempoDia) rec.push(recFila('schedule', 'Más tiempo en la app en un día', `${ganador(r.mayorTiempoDia)} · ${fmtTiempo(r.mayorTiempoDia.seg)} · ${fmtFecha(r.mayorTiempoDia.f)}`, r.mayorTiempoDia.q));
-      if (r.masEntradasDia) rec.push(recFila('login', 'Más entradas en un día', `${ganador(r.masEntradasDia)} · ${r.masEntradasDia.n} · ${fmtFecha(r.masEntradasDia.f)}`, r.masEntradasDia.q));
-      if (r.rachaJuntos.mejor) rec.push(recFila('local_fire_department', 'Racha de días entrando los dos', `${r.rachaJuntos.mejor} ${r.rachaJuntos.mejor === 1 ? 'día' : 'días'}${r.rachaJuntos.actual ? ` · ahora ${r.rachaJuntos.actual}` : ''}`));
+      /* [v3.8.0] Récords DEL MES (9) + "Más coronas": una fila por cosa mostrando QUIÉN hizo más (con su color; si empatan queda gris y dice "Empate"),
+         con cuánto hizo cada uno. Se vacían solos cada mes (el servidor solo cuenta el mes actual); "Más coronas" es el total de meses ganados (no se reinicia). */
+      const REC = { pubs: ['Más publicaciones', 'edit_note', String], planes: ['Más planes hechos', 'event', String], dias: ['Más días agregados al calendario', 'edit_calendar', String],
+        fotos: ['Más fotos publicadas', 'photo_camera', String], likes: ['Más likes dados', 'favorite', String], tiempo: ['Más tiempo en la app', 'schedule', fmtTiempo],
+        entradas: ['Más entradas', 'login', String], coms: ['Más comentarios hechos', 'forum', String], racha: ['Más días de Racha', 'local_fire_department', (n) => `${n} ${n === 1 ? 'día' : 'días'}`] };
+      (r.filas || []).forEach((x) => {
+        const c = REC[x.id]; if (!c) return;
+        const alto = Math.max(x.M, x.xB), bajo = Math.min(x.M, x.xB);
+        rec.push(recFila(c[1], c[0], x.empate ? `Empate · ${c[2](alto)}` : `${nombreDe(x.q)} · ${c[2](alto)} (${nombreDe(x.q === 'M' ? 'xB' : 'M')}: ${c[2](bajo)})`, x.q));
+      });
+      if (r.coronas && (r.coronas.M || r.coronas.xB)) {
+        const q = r.coronas.M === r.coronas.xB ? null : r.coronas.M > r.coronas.xB ? 'M' : 'xB', alto = Math.max(r.coronas.M, r.coronas.xB), bajo = Math.min(r.coronas.M, r.coronas.xB);
+        rec.push(recFila('crown', 'Más coronas', q ? `${nombreDe(q)} · ${alto} (${nombreDe(q === 'M' ? 'xB' : 'M')}: ${bajo})` : `Empate · ${alto}`, q));
+      }
       const mesRec = MESES_LARGOS[Number(String(r.mes).slice(5, 7)) - 1] || '';   // nombre del mes de los récords ("Diciembre")
       E.cuerpo.classList.toggle('xs--anim', E.animar); E.anim = E.animar; E.animar = false; E.contar = [];   // E.anim: esta pasada anima (barras que crecen y números que suben)
       E.cuerpo.replaceChildren(
@@ -375,7 +380,7 @@
             h('span', { text: quienMas ? `${nombreDe(quienMas)} pasa más tiempo en la app${ratio >= 1.1 ? ` (${String(ratio).replace('.', ',')} veces más)` : ''}.` : 'Todavía no hay tiempo suficiente para comparar.' }))),
         seccion('military_tech', `Récords de ${mesRec.toLowerCase()}`,
           rec.length ? h('ul', { class: 'xs-recs' }, rec) : h('p', { class: 'xs-par__nota', text: 'Todavía no hay récords este mes: ¡a conseguirlos!' }),
-          h('p', { class: 'xs-par__nota', text: 'Los récords son del mes y se reinician el día 1 de cada mes: gana quien haga más en cada cosa.' }),
+          h('p', { class: 'xs-par__nota', text: 'Los récords son del mes y se reinician el día 1 de cada mes: gana quien haga más en cada cosa. Al terminar el mes, quien tuvo más récords gana una corona.' }),
           /* [v3.5] los logros ya no están acá: ahora son individuales y tienen su propia pantalla */
           h('button', { class: 'btn btn--fantasma btn--bloque', type: 'button', onclick: () => { L.de = quien(); M.ir('logros'); } }, icono('emoji_events'), 'Ver mis logros')));
       E.contar.forEach(([el, v, fmt], i) => contar(el, v, fmt, 800 + (i % 4) * 100));   // [v3.4.1] los números suben desde 0 (solo cuando se abre o cambia de período)
@@ -548,6 +553,22 @@
     const L = { de: '', datos: { M: null, xB: null }, pedido: { M: 0, xB: 0 }, armada: false, cab: null, selector: null, resumen: null, cuerpo: null, firma: '', animar: true,
       vivos: [], cola: [], conteo: null, mostrando: false, tRevisar: 0, tPoll: 0, eventos: new Set() };
     const fmtLogro = (l, n) => (l.meta >= 3600 ? fmtTiempo(n) : String(n));
+    /* [v3.8.0] Coronas: C.datos = { total: {M, xB}, ultima: { mes, quien } | null, aviso, resumen } (lo que devuelve GET /api/coronas) */
+    const C = { datos: null, pedido: 0 };
+    const nombreMes = (m) => MESES_LARGOS[Number(String(m).slice(5, 7)) - 1] || '';   // "2026-11" → "Noviembre"
+    async function cargarCoronas() {
+      if (!quien()) return;
+      C.pedido = Date.now();
+      try {
+        const r = await api('/coronas'); if (!quien()) return;
+        C.datos = r; refrescarVivos();
+        /* Si ganaste el mes que terminó y todavía no lo festejaste: animación con corona y confeti (una sola vez) */
+        if (r.aviso && window.Anim) {
+          const mes = r.aviso; api('/coronas', { metodo: 'POST', cuerpo: { mes } }).catch(() => {});   // se marca como visto ya, para que no vuelva a salir
+          window.Anim.ganador({ mes: nombreMes(mes), otro: nombreDe(quien() === 'M' ? 'xB' : 'M'), mios: r.resumen ? r.resumen.mios : 0, suyos: r.resumen ? r.resumen.suyos : 0 });
+        }
+      } catch (e) { /* se reintenta en la próxima revisión */ }
+    }
 
     async function cargarLogros(de) {
       if (!quien() || (de !== 'M' && de !== 'xB')) return null;
@@ -556,6 +577,7 @@
         const r = await api('/logros?de=' + de);
         if (!quien()) return null;
         L.datos[de] = r;
+        if (de === quien() && r.rachaPerdida && window.Anim) window.Anim.llama(r.rachaPerdida.dias);   // [v3.8.0] entró después de perder la racha: la llama se apaga
         if (de === quien() && r.nuevos && r.nuevos.length) encolarTrofeos(r.nuevos, r);
         refrescarVivos(); if (actual === 'logros') pintarLogros();
         return r;
@@ -577,9 +599,14 @@
       if (v.tipo === 'racha') {
         v.num.textContent = d ? String(d.racha) : '–'; v.txt.textContent = d && d.racha === 1 ? 'día' : 'días';
         v.el.classList.toggle('perfil__racha--cero', !!d && !d.racha); v.el.title = d ? `Racha: ${d.racha} ${d.racha === 1 ? 'día' : 'días'} seguidos entrando a la app` : 'Racha de días seguidos';
+      } else if (v.tipo === 'corona') {
+        /* [v3.8.0] corona del color de quien ganó el último mes terminado (hasta que se defina el mes siguiente) */
+        const u = C.datos && C.datos.ultima, gana = !!u && u.quien === v.q;
+        v.el.hidden = !gana; v.el.title = gana ? `Ganó ${nombreMes(u.mes).toLowerCase()}: tuvo más récords del mes` : '';
       } else {
         v.tit.textContent = (v.q === quien() ? 'Tus logros ' : 'Logros ') + (d ? d.anio : new Date().getFullYear());
         v.barra.style.setProperty('--v', d ? (d.hechos / d.total).toFixed(4) : '0'); v.num.textContent = d ? `${d.hechos} de ${d.total}` : '– de –';
+        v.el.classList.toggle('lg-dorado', !!d && d.total > 0 && d.hechos >= d.total);   // [v3.8.0] 100 % de los logros (sin contar los ocultos): contenedor dorado
       }
     }
     /* (los elementos de la lista se limpian acá y no al crearlos: al crearlos todavía no están en la página y se descartarían por error) */
@@ -594,6 +621,12 @@
         h('span', { class: 'perfil__logros-datos' }, tit, h('span', { class: 'perfil__logros-riel', 'aria-hidden': 'true' }, barra)),
         num, icono('chevron_right'));
       const v = { el, q, tipo: 'logros', tit, num, barra }; L.vivos.push(v); pintarVivo(v); asegurarDatos(q);
+      return el;
+    }
+    /* [v3.8.0] Corona junto al nombre del perfil: solo se ve en quien ganó el último mes (ver pintarVivo › 'corona') */
+    function coronaPerfil(q) {
+      const el = h('span', { class: 'corona-perfil', 'data-q': q, role: 'img', 'aria-label': 'Ganó el último mes', hidden: true }, icono('crown', true));
+      const v = { el, q, tipo: 'corona' }; L.vivos.push(v); pintarVivo(v); if (!C.datos || Date.now() - C.pedido > 20000) cargarCoronas();
       return el;
     }
     /* Insignia de racha (fuego + días seguidos) para la esquina del nombre del perfil */
@@ -624,7 +657,7 @@
       const num = h('strong', { class: 'lg-resumen__num', text: String(d.hechos) });
       if (anim) contar(num, d.hechos, String, 900);
       vistas.logros.dataset.quien = L.de;                                                  // [v3.5.1] el CSS pinta la pantalla del color de la persona de quien son los logros
-      L.resumen.className = 'tarjeta lg-resumen' + (anim ? ' lg--anim' : '');
+      L.resumen.className = 'tarjeta lg-resumen' + (anim ? ' lg--anim' : '') + (d.total > 0 && d.hechos >= d.total ? ' lg-dorado' : '');   // [v3.8.0] dorado al llegar al 100 %
       L.resumen.replaceChildren(icono('emoji_events', true), h('div', { class: 'lg-resumen__datos' }, h('div', { class: 'lg-resumen__linea' }, num, h('span', { text: ` de ${d.total} logros` })),
         h('span', { class: 'perfil__logros-riel lg-resumen__riel', 'aria-hidden': 'true' }, h('span', { class: 'perfil__logros-barra', style: `--v:${(d.hechos / d.total).toFixed(4)}` }))));
       let n = 0;
@@ -664,9 +697,14 @@
     const T_ABRE = 650, T_AVISO = 1700, T_INFO = 3500, T_CUENTA = 2300;     // ms: cuándo se abre, cuánto se ve "Logro desbloqueado", cuánto cada logro y cuánto el contador
     // [v3.7.0] el aviso muestra desbloqueados / TOTALES (antes mostraba los que faltaban)
     function encolarTrofeos(lista, r) { L.cola.push(...lista); if (r) L.conteo = { hechos: r.hechos, total: r.total }; if (!L.mostrando) siguienteTrofeo(); }
+    /* [v3.8.0] Antes de mostrar el aviso: si el logro es OCULTO sale primero la animación del ojo; además se espera a que terminen otras animaciones de pantalla completa */
     function siguienteTrofeo() {
       if (!quien() || !L.cola.length) { L.mostrando = false; return; }
       L.mostrando = true;
+      const A = window.Anim, previa = A ? (L.cola[0].oculto ? A.ojo() : Promise.resolve()).then(() => A.libre()) : Promise.resolve();
+      previa.then(() => { if (!quien() || !L.cola.length) { L.mostrando = false; return; } mostrarTrofeo(); });
+    }
+    function mostrarTrofeo() {
       const icLogro = h('span', { class: 'trofeo__ic trofeo__ic--logro' }, icono('emoji_events', true));
       const nombre = h('strong', { class: 'trofeo__nombre' }), desc = h('span', { class: 'trofeo__desc' });
       const cuentaNum = h('strong', { class: 'trofeo__cuenta-num' });
@@ -690,19 +728,28 @@
       el.style.setProperty('--trofeo-ancho-cuenta', `${Math.ceil(cuentaIn.getBoundingClientRect().width) + 4 + 48 + 12 + 20}px`);
       M.sonar('logro');
       const timers = []; const en = (ms, fn) => { timers.push(setTimeout(fn, ms)); };
-      let cerrado = false;
+      let cerrado = false, completando = false, mostrados = 0;
       const salir = () => {
         if (cerrado) return; cerrado = true; timers.forEach(clearTimeout); fase('sale');
         setTimeout(() => { el.remove(); setTimeout(siguienteTrofeo, 250); }, 600);
       };
       const mostrarCuenta = () => { timers.forEach(clearTimeout); fase('cuenta'); en(T_CUENTA, salir); };
       const revelar = () => {              // muestra el siguiente logro en espera; cuando no quedan, pasa al contador
-        const l = L.cola.shift();
+        const l = L.cola[0];
         if (!l) return mostrarCuenta();
+        if (l.oculto && mostrados > 0) return mostrarCuenta();   // [v3.8.0] un logro oculto va en su propio aviso (precedido por la animación del ojo)
+        L.cola.shift(); mostrados++;
         fase('info'); mostrarLogro(l);
-        en(T_INFO, () => { if (L.cola.length) { M.sonar('logro'); revelar(); } else mostrarCuenta(); });
+        if (l.oculto && window.Anim) window.Anim.confetiOculto();   // [v3.8.0] logro oculto: confeti del color de quien lo desbloqueó
+        if (l.id === 'completista' && window.Anim && window.Anim.nivel() !== 'ninguna') {
+          /* [v3.8.0] Completista: el aviso se frena en el nombre, se cierra horizontalmente y todo se vuelve dorado con confeti amarillo (ver animaciones.js) */
+          completando = true; timers.forEach(clearTimeout);
+          window.Anim.completista({ el, logro: l }).catch(() => {}).then(() => { completando = false; salir(); });
+          return;
+        }
+        en(T_INFO, () => { if (L.cola.length && !L.cola[0].oculto) { M.sonar('logro'); revelar(); } else mostrarCuenta(); });   // si lo que sigue es un oculto, primero se cierra este aviso
       };
-      el.querySelector('.trofeo__caja').addEventListener('click', () => { if (el.dataset.fase === 'cuenta' || el.dataset.fase === 'sale') salir(); else { L.cola.length = 0; mostrarCuenta(); } });
+      el.querySelector('.trofeo__caja').addEventListener('click', () => { if (completando) return; if (el.dataset.fase === 'cuenta' || el.dataset.fase === 'sale') salir(); else { L.cola.length = 0; mostrarCuenta(); } });
       requestAnimationFrame(() => requestAnimationFrame(() => fase('entra')));
       en(T_ABRE, () => fase('abre'));
       en(T_ABRE + T_AVISO, revelar);
@@ -723,18 +770,18 @@
       alCambiarDias() { pintarBanner(); },
       alIniciarSesion() {
         Uso.iniciar(); programarCumple(); pintarBanner(); pintarHoy();
-        L.datos = { M: null, xB: null }; L.eventos.clear(); L.cola.length = 0; cargarLogros(quien());                                  // [v3.5] logros de esta sesión
-        clearInterval(L.tPoll); L.tPoll = setInterval(() => { if (document.visibilityState === 'visible') cargarLogros(quien()); }, 60000);   // y se revisan cada minuto (racha, horas en la app…)
+        L.datos = { M: null, xB: null }; L.eventos.clear(); L.cola.length = 0; C.datos = null; cargarLogros(quien()); cargarCoronas();                                  // [v3.5] logros de esta sesión
+        clearInterval(L.tPoll); L.tPoll = setInterval(() => { if (document.visibilityState === 'visible') { cargarLogros(quien()); cargarCoronas(); } }, 60000);   // y se revisan cada minuto (racha, horas en la app…)
       },
       alCerrarSesion() {
         Uso.parar(); ocultar(); clearInterval(L.tPoll); clearTimeout(L.tRevisar); L.datos = { M: null, xB: null }; L.cola.length = 0; L.mostrando = false; L.firma = ''; L.de = ''; L.vivos = [];   // [v3.5]
         document.querySelectorAll('.trofeo').forEach((x) => x.remove());
-        E.datos = null; E.firma = ''; I.ideas = []; I.cargada = false; I.vistos.clear(); I.firma = ''; A.firma = ''; cumpleMostrado = false;
+        C.datos = null; E.datos = null; E.firma = ''; I.ideas = []; I.cargada = false; I.vistos.clear(); I.firma = ''; A.firma = ''; cumpleMostrado = false;
         if (caja) { caja.hidden = true; caja.replaceChildren(); caja._firma = ''; } if (cajaHoy) { cajaHoy.hidden = true; cajaHoy._firma = ''; }
         document.querySelectorAll('.cumple').forEach((x) => x.remove());
       },
       /* [v3.5] logros: contenedor y racha del perfil, avisos de eventos del navegador y revisión después de cada acción */
-      cajaLogros, insigniaRacha, evento, revisarLogros,
+      cajaLogros, insigniaRacha, coronaPerfil, evento, revisarLogros,
       nuevaIdea() { if (I.campo) { I.campo.focus(); I.campo.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
       LIM_FIJADAS,
     };
