@@ -82,7 +82,7 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
   if (cambio) await notificar({ env, request, waitUntil }, db, { de: data.quien, tipo: 'editar', post_id: params.id, texto: `${data.quien} editó ${refPost(aPost(nueva), otraPersona(data.quien))}` });
   /* [v3.6.0] Si lo edita la OTRA persona (post compartido) cuenta como interacción con la publicación: logro "Visto" de quien la subió (se guarda solo la primera vez) */
   if (fila.autor !== data.quien) await db.prepare('INSERT OR IGNORE INTO post_toques (post_id, quien, t) VALUES (?, ?, ?)').bind(params.id, data.quien, Date.now()).run();
-  await revisar(db, data.quien);   // [v3.5] editar puede dar logros (Trabajo en equipo al activar el interruptor, SixSeven si se agrega un 67…)
+  await revisar(db, data.quien, { env, request, waitUntil });   // [v3.5] editar puede dar logros (Trabajo en equipo al activar el interruptor, SixSeven si se agrega un 67…)
   return json({ post: aPost(nueva) });
 }
 

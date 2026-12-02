@@ -13,49 +13,50 @@
    Para qué sirve: la pantalla "Logros", el contenedor del perfil y el aviso estilo trofeo.
    ============================================================ */
 import { hoyAR } from './comun.js';
-import { recordsPorPersona } from './records.js';   // [v3.7.0] los récords ahora son del mes (ver records.js)
+import { recordsPorPersona, cargarDatosRecords } from './records.js';   // [v3.7.0] los récords ahora son del mes (ver records.js) · [v3.8.0] ahora son 9 y salen de cargarDatosRecords
+import { notificar } from './notificar.js';   // [v3.8.0] aviso al otro cuando se desbloquea un logro OCULTO (sin decir cuál)
 
 const DIA = 86400000;
 
 /* [v3.5] Catálogo. oculto = no se ve ni el nombre ni qué hay que hacer hasta desbloquearlo. barra = muestra "actual / meta".
    Los de la primera parte son los que antes eran los "logros de pareja" de Estadísticas: ahora son individuales y se reinician cada año. */
 export const CATALOGO = [
-  { id: 'primera', icono: 'flag', titulo: 'Primera vez?', desc: 'Postear algo en el muro por primera vez', meta: 1 },
-  { id: 'segunda', icono: 'looks_two', titulo: 'No, no es mi primera vez', desc: 'Postear algo en el muro por segunda vez', meta: 2 },
-  { id: 'compulsivo', icono: 'bolt', titulo: 'Publicador compulsivo', desc: 'Añadir 3 posts en un día', meta: 3 },
-  { id: 'arrepentimiento', icono: 'undo', titulo: 'Arrepentimiento', desc: 'Publicar algo y borrarlo en menos de 1 hora', meta: 1 },
-  { id: 'basura', icono: 'delete', titulo: 'Basura', desc: 'Borrar algo', meta: 1 },
-  { id: 'ego', icono: 'face', titulo: 'Egocéntrico', desc: 'Darle corazón a tu propio post', meta: 1 },
-  { id: 'esquizo', icono: 'psychology_alt', titulo: 'Esquizofrenia', desc: 'Responder a tu propio comentario', meta: 1 },
-  { id: 'equipo', icono: 'handshake', titulo: 'Trabajo en equipo', desc: 'Publicar un post que puedan editar los 2', meta: 1 },
-  { id: 'importante', icono: 'keep', titulo: 'Soy más importante', desc: 'Fijar un post', meta: 1 },
-  { id: 'quitese', icono: 'front_hand', titulo: 'Quítese', desc: 'Marcar como completado un elemento de una lista que no era para ti', meta: 1 },
-  { id: 'planeador', icono: 'edit_calendar', titulo: 'Planeador', desc: 'Agregar tu primer día al calendario', meta: 1 },
-  { id: 'azar', icono: 'casino', titulo: 'Al azar', desc: 'Usar "Sortear una idea" por primera vez', meta: 1 },
-  { id: 'flashbang', icono: 'flash_on', titulo: 'FLASHBANG', desc: 'Poner el tema en "Claro"', meta: 1 },
-  { id: 'novedades', icono: 'newspaper', titulo: 'En serio alguien lee esto?', desc: 'Abrir el panel de "Novedades"', meta: 1 },
-  { id: 'sixseven', icono: 'pin', titulo: 'SixSeven', desc: 'Publicar algo que contenga un "67"', meta: 1, oculto: true },
-  { id: 'dedo', icono: 'waving_hand', titulo: 'Yo también te quiero', desc: 'Publicar algo que contenga un "🖕"', meta: 1, oculto: true },
+  { id: 'primera', icono: 'flag', titulo: 'Primera vez?', desc: 'Publica por primera vez en el muro', meta: 1 },
+  { id: 'segunda', icono: 'looks_two', titulo: 'No, no es mi primera vez', desc: 'Haz tu segunda publicación', meta: 2 },
+  { id: 'compulsivo', icono: 'bolt', titulo: 'Publicador compulsivo', desc: 'Publica 3 posts en un solo día', meta: 3 },
+  { id: 'arrepentimiento', icono: 'undo', titulo: 'Arrepentimiento', desc: 'Publica algo y bórralo antes de 1 hora', meta: 1 },
+  { id: 'basura', icono: 'delete', titulo: 'Basura', desc: 'Borra algo', meta: 1 },
+  { id: 'ego', icono: 'face', titulo: 'Egocéntrico', desc: 'Dale un corazón a tu propio post', meta: 1 },
+  { id: 'esquizo', icono: 'psychology_alt', titulo: 'Esquizofrenia', desc: 'Responde tu propio comentario', meta: 1 },
+  { id: 'equipo', icono: 'handshake', titulo: 'Trabajo en equipo', desc: 'Publica un post que puedan editar los 2', meta: 1 },
+  { id: 'importante', icono: 'keep', titulo: 'Soy más importante', desc: 'Fija un post', meta: 1 },
+  { id: 'quitese', icono: 'front_hand', titulo: 'Quítese', desc: 'Marca como completado un elemento de una lista que no era para ti', meta: 1 },
+  { id: 'planeador', icono: 'edit_calendar', titulo: 'Planeador', desc: 'Agrega tu primer día al calendario', meta: 1 },
+  { id: 'azar', icono: 'casino', titulo: 'Al azar', desc: 'Usa "Sortear una idea" por primera vez', meta: 1 },
+  { id: 'flashbang', icono: 'flash_on', titulo: 'FLASHBANG', desc: 'Pon el tema en "Claro"', meta: 1 },
+  { id: 'novedades', icono: 'newspaper', titulo: 'En serio alguien lee esto?', desc: 'Abre el panel de "Novedades"', meta: 1 },
+  { id: 'sixseven', icono: 'pin', titulo: 'SixSeven', desc: 'Publica algo que contenga un "67"', meta: 1, oculto: true },
+  { id: 'dedo', icono: 'waving_hand', titulo: 'Yo también te quiero', desc: 'Publica algo que contenga un "🖕"', meta: 1, oculto: true },
   /* --- los que antes eran de pareja (ahora cuentan solo lo tuyo de este año) --- */
-  { id: 'pub10', icono: 'library_books', titulo: 'Muro con vida', desc: 'Subir 10 publicaciones', meta: 10, barra: true },
-  { id: 'pub100', icono: 'auto_stories', titulo: 'Libro nuestro', desc: 'Subir 100 publicaciones', meta: 100, barra: true },
-  { id: 'like25', icono: 'favorite', titulo: 'Corazones al aire', desc: 'Dar 25 corazones', meta: 25, barra: true },
-  { id: 'like100', icono: 'volunteer_activism', titulo: 'Lluvia de corazones', desc: 'Dar 100 corazones', meta: 100, barra: true },
-  { id: 'com25', icono: 'forum', titulo: 'Charla larga', desc: 'Escribir 25 comentarios', meta: 25, barra: true },
-  { id: 'com100', icono: 'chat', titulo: 'Sobremesa infinita', desc: 'Escribir 100 comentarios', meta: 100, barra: true },
-  { id: 'foto10', icono: 'photo_camera', titulo: 'Álbum en marcha', desc: 'Subir 10 fotos', meta: 10, barra: true },
-  { id: 'plan5', icono: 'event', titulo: 'Planificador', desc: 'Crear 5 planes', meta: 5, barra: true },
-  { id: 'lista3', icono: 'checklist', titulo: 'Todo tachado', desc: 'Completar 3 de tus listas', meta: 3, barra: true },
-  { id: 'comp3', icono: 'group', titulo: 'Manos a la obra juntos', desc: 'Subir 3 publicaciones compartidas', meta: 3, barra: true },
+  { id: 'pub10', icono: 'library_books', titulo: 'Muro con vida', desc: 'Sube 10 publicaciones', meta: 10, barra: true },
+  { id: 'pub100', icono: 'auto_stories', titulo: 'Nuestro Libro', desc: 'Sube 30 publicaciones', meta: 30, barra: true },
+  { id: 'like25', icono: 'favorite', titulo: 'I like it', desc: 'Da 15 corazones', meta: 15, barra: true },
+  { id: 'like100', icono: 'volunteer_activism', titulo: 'I LOVE IT', desc: 'Da 50 corazones', meta: 50, barra: true },
+  { id: 'com25', icono: 'forum', titulo: 'Hablador', desc: 'Escribe 25 comentarios', meta: 25, barra: true },
+  { id: 'com100', icono: 'chat', titulo: 'Comentarista', desc: 'Escribe 50 comentarios', meta: 50, barra: true },
+  { id: 'foto10', icono: 'photo_camera', titulo: 'Fotitos', desc: 'Sube 10 fotos', meta: 10, barra: true },
+  { id: 'plan5', icono: 'event', titulo: 'Planificador', desc: 'Crea 5 planes', meta: 5, barra: true },
+  { id: 'lista3', icono: 'checklist', titulo: 'Todo tachado', desc: 'Completa 3 listas', meta: 3, barra: true },
+  { id: 'comp3', icono: 'group', titulo: 'Lo haremos... Juntos...', desc: 'Sube 3 publicaciones compartidas', meta: 3, barra: true },
   /* [v3.6.0] las descripciones de racha ahora dicen "días de racha" (antes "entrar X días seguidos") */
-  { id: 'racha3', icono: 'local_fire_department', titulo: 'Tres días seguidos', desc: 'Obtén 3 días de racha', meta: 3, barra: true },
+  { id: 'racha3', icono: 'local_fire_department', titulo: 'En Racha', desc: 'Obtén 3 días de racha', meta: 3, barra: true },
   { id: 'racha7', icono: 'whatshot', titulo: 'Semana completa', desc: 'Obtén 7 días de racha', meta: 7, barra: true },
-  { id: 'racha30', icono: 'military_tech', titulo: 'Mes inseparable', desc: 'Obtén 30 días de racha', meta: 30, barra: true },
-  { id: 'racha100', icono: 'diamond', titulo: 'Dedicado', desc: 'Obtén 100 días de racha', meta: 100, barra: true },
-  { id: 'horas10', icono: 'schedule', titulo: 'Mucho tiempo acá', desc: 'Pasar 10 horas en la app', meta: 36000, barra: true },
+  { id: 'racha30', icono: 'military_tech', titulo: 'Mes On Fire', desc: 'Obtén 30 días de racha', meta: 30, barra: true },
+  { id: 'racha100', icono: 'diamond', titulo: 'SUPER HOT', desc: 'Obtén 50 días de racha', meta: 50, barra: true },
+  { id: 'horas10', icono: 'schedule', titulo: 'Dedicado', desc: 'Pasa 10 horas en la app', meta: 36000, barra: true },
   /* --- [v3.6.0] logros nuevos --- */
   { id: 'categorista', icono: 'category', titulo: 'Categorista', desc: 'Crea una nueva categoría por primera vez', meta: 1 },
-  { id: 'personalizando', icono: 'badge', titulo: 'Personalizando', desc: 'Edita la descripción de tu perfil', meta: 1 },
+  { id: 'personalizando', icono: 'badge', titulo: 'Sobre mí', desc: 'Edita la descripción de tu perfil', meta: 1 },
   { id: 'anotar', icono: 'post_add', titulo: 'Lo puedo anotar?', desc: 'Agrega un post a algún perfil', meta: 1 },
   { id: 'conteston', icono: 'reply', titulo: 'Contestón', desc: 'Responde a un comentario', meta: 1 },
   { id: 'notas', icono: 'sticky_note_2', titulo: 'Notas', desc: 'Postea una nota por primera vez', meta: 1 },
@@ -68,7 +69,7 @@ export const CATALOGO = [
   { id: 'hocico', icono: 'notifications_off', titulo: 'Cállese el hocico', desc: 'Limpia la bandeja de notificaciones', meta: 1 },
   { id: 'ez', icono: 'leaderboard', titulo: 'ez', desc: 'Ten más récords que tu pareja', meta: 1 },
   { id: 'spamer', icono: 'touch_app', titulo: 'Spamer', desc: 'Marca y desmarca repetidas veces un elemento de una lista', meta: 1 },
-  { id: 'visto', icono: 'visibility_off', titulo: 'Visto', desc: 'Un post tuyo estuvo más de 1 semana sin que tu pareja interactúe con él', meta: 1 },
+  { id: 'visto', icono: 'visibility_off', titulo: 'Visto ✓✓', desc: 'Un post tuyo estuvo más de 1 semana sin que tu pareja interactúe con él', meta: 1 },
   /* Completista: se desbloquea al tener todos los demás logros que NO son ocultos (su "meta" se calcula sola: ver metaDe) */
   { id: 'completista', icono: 'workspace_premium', titulo: 'Completista', desc: 'Desbloquea todos los logros (sin contar los ocultos)', meta: 1, barra: true },
 ];
@@ -87,10 +88,12 @@ export const anioDe = (ahora = Date.now()) => Number(hoyAR(ahora).slice(0, 4));
 
 /* ---------- Escritura ---------- */
 /* Desbloquea un logro de este año (si ya estaba, no hace nada). silencioso = no hay aviso (avisado = 1). Devuelve true si era nuevo. */
-export async function otorgar(db, quien, id, silencioso = false) {
+export async function otorgar(db, quien, id, silencioso = false, ctx = null) {
   if (!POR_ID.has(id)) return false;
   const r = await db.prepare('INSERT OR IGNORE INTO logros (quien, id, anio, creado, avisado) VALUES (?, ?, ?, ?, ?)').bind(quien, id, anioDe(), Date.now(), silencioso ? 1 : 0).run();
-  return !!(r.meta && r.meta.changes === 1);
+  const nuevo = !!(r.meta && r.meta.changes === 1);
+  if (nuevo && !silencioso && POR_ID.get(id).oculto) await avisarOculto(db, quien, ctx);   // [v3.8.0]
+  return nuevo;
 }
 
 /* Racha más larga de un conjunto de fechas "AAAA-MM-DD" */
@@ -108,6 +111,36 @@ export async function rachaActual(db, quien) {
   return n;
 }
 
+/* [v3.8.0] SixSeven: además de "67" vale "six seven", "sixseven", "six-seven", "six 7", "6 seven", "seis siete", "s1x s3v3n"… (sin importar mayúsculas, tildes ni separadores).
+   (?<!\d) / (?!\d) evitan que "16 7" o "6 70" cuenten como "6 7" suelto. */
+const RE_SIXSEVEN = /(?<!\d)(?:six|s[i1]x|6|seis)[\s_.\-·]*(?:seven|s[e3]v[e3]n|7|siete)(?!\d)/;
+export const esSixSeven = (t) => { const x = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return x.includes('67') || RE_SIXSEVEN.test(x); };
+
+/* [v3.8.0] Cuando alguien desbloquea un logro OCULTO la otra persona recibe un aviso, pero NO se le dice cuál (ni nombre, ni descripción, ni pista).
+   ctx (opcional) permite mandar también el aviso al celular. Nunca debe romper lo que la persona estaba haciendo. */
+async function avisarOculto(db, quien, ctx) {
+  try { await notificar(ctx || {}, db, { de: quien, tipo: 'oculto', texto: `${quien} descubrió un logro oculto`, clave: `oculto:${quien}:${Date.now()}` }); } catch (e) { /* sin aviso */ }
+}
+
+/* [v3.8.0] Racha PERDIDA: si ayer no entró (la racha ya no está viva) y antes de eso había una racha de MIN_RACHA_PERDIDA días o más, devuelve { dias, fin } (fin = último
+   día de esa racha); si no, null. Se devuelve una sola vez por racha (marca "racha_perdida_vista_<quien>") para mostrar la animación de la llama que se apaga.
+   La primera vez que se mira (instalar esta versión) solo se avisa si la racha terminó hace 3 días o menos, para no festejar rachas viejas. */
+const MIN_RACHA_PERDIDA = 2;
+async function rachaPerdida(db, quien) {
+  const { results } = await db.prepare('SELECT fecha FROM uso_dia WHERE quien = ? AND entradas > 0').bind(quien).all();
+  const set = new Set(results.map((r) => r.fecha)), hoy = hoyAR(), dia = (f, n) => new Date(Date.parse(f + 'T00:00:00Z') + n * DIA).toISOString().slice(0, 10);
+  const ayer = dia(hoy, -1);
+  if (set.has(ayer)) return null;                                               // la racha sigue viva
+  const fin = [...set].filter((f) => f < ayer).sort().pop(); if (!fin) return null;   // último día con entrada antes de ayer
+  let dias = 0, f = fin; while (set.has(f)) { dias++; f = dia(f, -1); }
+  if (dias < MIN_RACHA_PERDIDA) return null;
+  const clave = `racha_perdida_vista_${quien}`, vista = await db.prepare('SELECT valor FROM meta WHERE clave = ?').bind(clave).first();
+  if (vista && vista.valor >= fin) return null;                                   // ya se mostró
+  await db.prepare('INSERT INTO meta (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor').bind(clave, fin).run();
+  if (!vista && fin < dia(hoy, -3)) return null;                                  // primera vez y la racha es vieja: se marca como vista sin avisar
+  return { dias, fin };
+}
+
 /* Texto "publicado" de una publicación (título, texto, elementos de lista y opciones de encuesta; no cuenta el link ni la foto) */
 function textoDe(p) {
   const d = p.datos || {};
@@ -120,7 +153,7 @@ async function progreso(db, quien, anio) {
   const rein = await db.prepare(`SELECT valor FROM meta WHERE clave = 'logros_reinicio'`).first();
   const desde = Math.max(Date.parse(`${anio}-01-01T03:00:00Z`), Number(rein && rein.valor) || 0), fechaDesde = hoyAR(desde);
   const otra = quien === 'M' ? 'xB' : 'M';
-  const [{ results: filas }, { results: usosTodos }, dias, cats, perfil, anotadas, { results: toques }] = await Promise.all([
+  const [{ results: filas }, { results: usosTodos }, dias, cats, perfil, anotadas, { results: toques }, { results: diasTodos }] = await Promise.all([
     db.prepare('SELECT id, autor, tipo, titulo, texto, datos, creado FROM posts').all(),
     db.prepare('SELECT quien, fecha, entradas, segundos FROM uso_dia').all(),   // [v3.6.0] de las dos personas (para comparar récords en "ez")
     db.prepare('SELECT COUNT(*) AS n FROM dias_importantes WHERE autor = ? AND grupo IS NULL AND creado >= ?').bind(quien, desde).first(),
@@ -128,6 +161,7 @@ async function progreso(db, quien, anio) {
     db.prepare('SELECT actualizado FROM perfiles WHERE quien = ?').bind(quien).first(),                                         // [v3.6.0] Personalizando
     db.prepare('SELECT COUNT(*) AS n FROM perfil_entradas WHERE autor = ? AND creado >= ?').bind(quien, desde).first(),        // [v3.6.0] Lo puedo anotar?
     db.prepare('SELECT post_id, t FROM post_toques WHERE quien = ?').bind(otra).all(),                                           // [v3.6.0] Visto: cuándo interactuó la otra persona
+    db.prepare('SELECT autor, creado FROM dias_importantes WHERE grupo IS NULL AND autor IS NOT NULL').all(),                    // [v3.8.0] récord "Más días agregados al calendario"
   ]);
   const usos = usosTodos.filter((u) => u.quien === quien);
   const enAnio = (t) => t >= desde && Number(hoyAR(t).slice(0, 4)) === anio;   // "en el período que cuenta" (nombre viejo): desde el inicio del año / el reinicio
@@ -146,7 +180,7 @@ async function progreso(db, quien, anio) {
   r.equipo = mios.some((p) => p.datos.compartido) ? 1 : 0;
   r.quitese = posts.some((p) => enAnio(p.creado) && (p.datos.items || []).some((i) => i && i.hecho && i.por === quien && i.para && i.para !== quien)) ? 1 : 0;
   r.planeador = Math.min(dias.n, 1);
-  r.sixseven = textos.some(contiene('67')) ? 1 : 0;
+  r.sixseven = textos.some(esSixSeven) ? 1 : 0;   // [v3.8.0] también "six seven", "sixseven"… (ver esSixSeven)
   r.dedo = textos.some(contiene('\u{1F595}')) ? 1 : 0;
   r.pub10 = r.pub100 = mios.length;
   r.like25 = r.like100 = posts.filter((p) => enAnio(p.creado) && (p.datos.corazones || []).includes(quien)).length;   // los corazones no guardan fecha: cuentan por la fecha de la publicación
@@ -176,15 +210,15 @@ async function progreso(db, quien, anio) {
       || (d.items || []).some((i) => i && i.por === otra) || (d.opciones || []).some((o) => (o.votos || []).includes(otra));
   };
   r.visto = mios.some((p) => ahora - p.creado > 7 * DIA && !toco(p)) ? 1 : 0;
-  /* ez: cuántos récords DEL MES (sección "Récords" de Estadísticas) tenés frente a los de tu pareja; se desbloquea si tenés más (empates no cuentan) */
-  const cuenta = recordsPorPersona(posts.map((p) => ({ ...p, f: hoyAR(p.creado) })), usosTodos, hoyAR());
+  /* ez: cuántos récords DEL MES (sección "Récords" de Estadísticas, ahora 9) tenés frente a los de tu pareja; se desbloquea si tenés más (empates no cuentan) */
+  const cuenta = recordsPorPersona({ posts: posts.map((p) => ({ ...p, f: hoyAR(p.creado) })), usos: usosTodos, dias: diasTodos }, hoyAR());
   r.ez = cuenta[quien] > cuenta[otra] ? 1 : 0;
   return r;
 }
 
 /* Desbloquea lo que esta persona ya cumplió este año. La PRIMERA vez que se evalúa a una persona (al instalar esta versión) lo que ya tenía hecho se
    desbloquea en silencio (sin aviso ni sonido); de ahí en adelante cada logro nuevo avisa. */
-export async function evaluar(db, quien) {
+export async function evaluar(db, quien, ctx = null) {
   const anio = anioDe();
   const marca = await db.prepare(`INSERT INTO meta (clave, valor) VALUES (?, '1') ON CONFLICT(clave) DO NOTHING`).bind(`logros_base_${quien}`).run();
   const silencioso = !!(marca.meta && marca.meta.changes === 1);
@@ -199,11 +233,13 @@ export async function evaluar(db, quien) {
   prog.completista = PIDE_COMPLETISTA.filter((l) => juntados.has(l.id)).length;
   if (!tiene.has('completista') && prog.completista >= PIDE_COMPLETISTA.length) nuevos.push('completista');
   if (nuevos.length) await db.batch(nuevos.map((id) => db.prepare('INSERT OR IGNORE INTO logros (quien, id, anio, creado, avisado) VALUES (?, ?, ?, ?, ?)').bind(quien, id, anio, Date.now(), silencioso || (silencioso36 && NUEVOS_36.includes(id)) ? 1 : 0)));
+  /* [v3.8.0] Si entre lo recién ganado hay un logro oculto (y no fue en silencio), la otra persona recibe el aviso genérico */
+  if (nuevos.some((id) => POR_ID.get(id).oculto && !silencioso)) await avisarOculto(db, quien, ctx);
   return prog;
 }
 /* Atajo para los endpoints: evalúa sin frenar ni romper la acción de la persona si algo falla */
-export async function revisar(db, quien) { try { await evaluar(db, quien); } catch (e) { /* un logro nunca debe frenar lo que la persona hizo */ } }
-export async function otorgarSeguro(db, quien, id) { try { return await otorgar(db, quien, id); } catch (e) { return false; } }
+export async function revisar(db, quien, ctx = null) { try { await evaluar(db, quien, ctx); } catch (e) { /* un logro nunca debe frenar lo que la persona hizo */ } }
+export async function otorgarSeguro(db, quien, id, ctx = null) { try { return await otorgar(db, quien, id, false, ctx); } catch (e) { return false; } }
 
 /* ---------- Lectura ---------- */
 /* Lo que devuelve GET /api/logros: los logros de "de" este año. Si "de" es quien pregunta (yo) además se evalúa y se devuelven (una sola vez) los recién desbloqueados. */
@@ -214,7 +250,8 @@ export async function leerLogros(db, de, yo) {
   const hechos = new Map(results.map((r) => [r.id, r]));
   const logros = CATALOGO.map((l) => {
     const h = hechos.get(l.id), logrado = !!h;
-    if (l.oculto && !logrado) return { id: l.id, oculto: true, logrado: false, icono: 'help', titulo: 'Logro oculto', desc: 'Se revela cuando lo desbloquees' };   // oculto: ni el nombre ni qué hay que hacer
+    /* [v3.8.0] Un logro oculto solo lo ve quien lo desbloqueó: en el perfil de la otra persona sigue tapado aunque ella ya lo tenga (no se filtra nada) */
+    if (l.oculto && (!logrado || !mio)) return { id: l.id, oculto: true, logrado: false, icono: 'help', titulo: 'Logro oculto', desc: 'Se revela cuando lo desbloquees' };   // oculto: ni el nombre ni qué hay que hacer
     const meta = metaDe(l);
     const actual = logrado ? meta : Math.min(l.id === 'completista' ? PIDE_COMPLETISTA.filter((x) => hechos.has(x.id)).length : prog[l.id] || 0, meta);
     return { id: l.id, icono: l.icono, titulo: l.titulo, desc: l.desc, oculto: !!l.oculto, barra: !!l.barra, logrado, actual, meta, fecha: logrado ? h.creado : null };
@@ -225,5 +262,6 @@ export async function leerLogros(db, de, yo) {
     if (nuevos.length) await db.prepare(`UPDATE logros SET avisado = 1 WHERE quien = ? AND anio = ? AND avisado = 0`).bind(de, anio).run();   // se avisa una sola vez (no se repite en otro dispositivo)
   }
   /* [v3.6.0] hechos / total NO cuentan los logros ocultos (ni los desbloqueados ni los que faltan): esa es la cuenta del porcentaje y del aviso */
-  return { anio, de, racha: await rachaActual(db, de), hechos: logros.filter((l) => l.logrado && !l.oculto).length, total: CUENTAN.length, logros, nuevos };
+  const perdida = mio ? await rachaPerdida(db, de).catch(() => null) : null;   // [v3.8.0] solo para quien mira lo suyo
+  return { anio, de, racha: await rachaActual(db, de), rachaPerdida: perdida, hechos: logros.filter((l) => l.logrado && !l.oculto).length, total: CUENTAN.length, logros, nuevos };
 }

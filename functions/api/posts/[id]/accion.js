@@ -138,7 +138,7 @@ export async function onRequestPost({ request, env, data, params, waitUntil }) {
   if (c.accion === 'borrar_comentario') await otorgarSeguro(db, yo, 'basura');
   /* [v3.6.0] Cualquier acción sobre una publicación de la OTRA persona (corazón, comentario, casilla, voto, fijar…) cuenta como interacción: logro "Visto" de su autor (solo se guarda la primera) */
   if (p.autor !== yo) await db.prepare('INSERT OR IGNORE INTO post_toques (post_id, quien, t) VALUES (?, ?, ?)').bind(p.id, yo, Date.now()).run();
-  await revisar(db, yo);
+  await revisar(db, yo, { env, request, waitUntil });
   if (aviso) await notificar({ env, request, waitUntil }, db, { de: yo, post_id: p.id, ...aviso });   // v2.5: avisa a la otra persona
   const nueva = await db.prepare(`SELECT ${COLUMNAS} FROM posts WHERE id = ?`).bind(params.id).first();
   if (c.accion === 'dia' && p.tipo === 'plan') { try { await sincronizarPlan(db, aPost(nueva)); } catch (e) { /* el calendario no debe frenar el cambio */ } }   // v3.0

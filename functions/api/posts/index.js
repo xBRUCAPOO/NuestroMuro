@@ -73,6 +73,6 @@ export async function onRequestPost({ request, env, data, waitUntil }) {
   const nuevo = aPost(fila);
   if (tipo === 'plan') { try { await sincronizarPlan(db, nuevo); } catch (e) { /* el calendario no debe frenar la publicación */ } }   // v3.0: un día importante por cada fecha del plan
   await notificar({ env, request, waitUntil }, db, { de: data.quien, tipo: 'post', post_id: id, texto: `${data.quien} publicó ${articuloTipo(tipo)}${tituloDe(nuevo) ? ': ' + tituloDe(nuevo) : ''}` });
-  await revisar(db, data.quien);   // [v3.5] logros que se pueden ganar al publicar (Primera vez?, Publicador compulsivo, SixSeven, Trabajo en equipo…)
+  await revisar(db, data.quien, { env, request, waitUntil });   // [v3.5] logros que se pueden ganar al publicar (Primera vez?, Publicador compulsivo, SixSeven, Trabajo en equipo…)
   return json({ post: nuevo }, 201);
 }

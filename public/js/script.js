@@ -184,9 +184,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const q = quien === 'xB' ? 'xB' : 'M';   // solo existen dos identidades (el servidor ya lo valida)
     return h('span', { class: `avatar avatar--${q}` + (clase ? ' ' + clase : ''), title: q }, h('img', { src: `/img/avatar-${q}.png`, alt: q, decoding: 'async', draggable: 'false' }));
   };
-  /* NUEVO v2.10: cuando aparecen las fotos de las dos personas juntas (corazones, votos…), la de M va SIEMPRE a la derecha de la de xB, sin importar quién lo hizo primero.
-     Devuelve una copia de la lista con xB antes que M. */
-  const fotosOrdenadas = (lista) => [...lista].sort((a, b) => (a === 'M') - (b === 'M'));
+  /* NUEVO v2.10 · CAMBIADO v3.8.0: cuando aparecen las fotos de las dos personas juntas (corazones, votos…), la de M va SIEMPRE a la IZQUIERDA de la de xB
+     (antes iba a la derecha), sin importar quién lo hizo primero. Devuelve una copia de la lista con M antes que xB. */
+  const fotosOrdenadas = (lista) => [...lista].sort((a, b) => (b === 'M') - (a === 'M'));
   const normalizar = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();   // minúsculas y sin tildes
   const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -286,6 +286,18 @@ document.addEventListener('DOMContentLoaded', () => {
     cerrandoConAviso = true;
     try { if (await permitirSalida(el)) cerrarModal(el); } finally { cerrandoConAviso = false; }
   }
+  /* [v3.8.0] Aviso del NAVEGADOR al recargar, cerrar la pestaña o irse de la página con progreso sin guardar (el navegador solo muestra su mensaje genérico).
+     Cuenta como "sin guardar": una ventana abierta con cambios (publicación, fecha, categoría, entrada de perfil), un comentario escrito y sin enviar,
+     la frase del perfil a medio editar y las acciones que el servidor todavía no confirmó (pendientes). */
+  function hayProgresoSinGuardar() {
+    if (!yo) return false;
+    if ([...document.querySelectorAll('.modal-fondo:not([hidden])')].some((m) => haySinGuardar(m.id))) return true;
+    if ([...document.querySelectorAll('textarea.comentar__campo')].some((t) => t.value.trim())) return true;
+    const frase = document.querySelector('.perfil__frase-caja--edita textarea');
+    if (frase && frase.value.trim() !== (perfVista.frases[perfilVer] || '')) return true;
+    return pendientes.length > 0 || perfPend.length > 0;
+  }
+  window.addEventListener('beforeunload', (e) => { if (hayProgresoSinGuardar()) { e.preventDefault(); e.returnValue = ''; } });
   /* Botón "atrás": el navegador ya quitó el paso del historial; si hay cambios y la persona decide quedarse, se vuelve a poner */
   window.addEventListener('popstate', async () => {
     if (ignorarPop > 0) { ignorarPop--; if (ignorarPop === 0) vaciarPasosPendientes(); return; }   // [v3.2.1] al terminar el retroceso se agregan los pasos que estaban esperando
@@ -1162,7 +1174,8 @@ document.addEventListener('DOMContentLoaded', () => {
         icono(est.icono, dia.e === 'seguro' || dia.e === 'ideal'), h('span', { class: 'dia__fecha', text: etiquetaDia(dia.f) }), h('span', { class: 'dia__estado', text: est.nombre }));
     })));
     if (!seguro && dias.length) partes.push(h('span', { class: 'progreso__texto', text: 'Toca un día para cambiar su estado: posible, ideal, descartado o seguro.' }));
-    return h('div', { class: 'plan' }, partes);
+    /* [v3.8.0] Si el día seguro ya pasó, el plan deja de verse en verde: la clase plan--paso apaga el color "seguro" (grises) en el estado y en el botón del día */
+    return h('div', { class: 'plan' + (seguro && seguro.f < hoy ? ' plan--paso' : '') }, partes);
   }
   /* Tarjeta de link con vista previa (imagen, sitio, título y descripción del sitio si se pudieron leer) */
   function tarjetaEnlace(p, vista, ic) {
@@ -1427,7 +1440,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let primeraCargaAvisos = true;           // la primera vez no se muestran emergentes (serían los viejos pendientes)
   let resaltarAvisos = new Set();          // ids no leídos al abrir el panel (se ven resaltados aunque ya se marquen como leídos)
   const tituloBase = document.title;
-  const ICONO_AVISO = { fecha: 'calendar_month', novedad: 'campaign', post: 'add_circle', corazon: 'favorite', comentario: 'chat_bubble', voto: 'ballot', tarea: 'check_circle', dia: 'event', editar: 'edit', borrar: 'delete', categoria: 'label' };
+  const ICONO_AVISO = { fecha: 'calendar_month', novedad: 'campaign', post: 'add_circle', corazon: 'favorite', comentario: 'chat_bubble', voto: 'ballot', tarea: 'check_circle', dia: 'event', editar: 'edit', borrar: 'delete', categoria: 'label', oculto: 'visibility' };   // [v3.8.0] oculto: alguien descubrió un logro oculto
 
   /* Contador de la campanita, número en el título de la pestaña y globito en el icono de la app (si el navegador lo permite) */
   function pintarContador() {
@@ -2666,7 +2679,7 @@ document.addEventListener('DOMContentLoaded', () => {
       extras ? extras.cajaLogros(q) : null,
       h('header', { class: 'perfil__cab' },
         avatar(q, 'avatar--perfil'),
-        h('div', { class: 'perfil__datos' }, h('h2', { class: 'perfil__nombre' }, nombre, h('span', { class: 'perfil__id', text: q })), fraseCaja),
+        h('div', { class: 'perfil__datos' }, h('h2', { class: 'perfil__nombre' }, nombre, h('span', { class: 'perfil__id', text: q }), extras ? extras.coronaPerfil(q) : null), fraseCaja),   // [v3.8.0] corona de quien ganó el último mes
         /* Cerrar sesión: solo en el perfil propio (antes estaba en la foto de la barra) */
         mio ? h('button', { class: 'btn btn--peligro perfil__salir', type: 'button', onclick: cerrarSesion }, icono('logout'), h('span', { text: 'Cerrar sesión' })) : null,
         /* [v3.5] Racha de días seguidos entrando, fijada a la derecha del todo a la altura del nombre */

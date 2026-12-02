@@ -111,6 +111,9 @@ const TABLAS = [
   /* [v3.6.0] post_toques: la PRIMERA vez que la otra persona interactuó con una publicación (corazón, comentario, tildar, votar, editar…). Una fila por
      publicación y persona (no se pisa). Para qué sirve: el logro "Visto" (un post tuyo estuvo más de 1 semana sin que tu pareja interactúe con él). */
   `CREATE TABLE IF NOT EXISTS post_toques (post_id TEXT NOT NULL, quien TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (post_id, quien))`,
+  /* [v3.8.0] coronas: quién ganó cada MES ya terminado (gana quien tuvo más récords del mes; quien = '' si empataron o nadie hizo nada). Una fila por mes ("AAAA-MM");
+     se llena sola al cerrar el mes (ver records.js › cerrarMeses). Para qué sirve: la animación de felicitación, la corona del perfil y el récord "Más coronas". */
+  `CREATE TABLE IF NOT EXISTS coronas (mes TEXT PRIMARY KEY, quien TEXT NOT NULL DEFAULT '')`,
 ];
 let preparada = null;   // promesa: la preparación corre una sola vez por instancia del servidor
 

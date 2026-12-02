@@ -12,7 +12,7 @@
    Para qué sirve: la pantalla "Estadísticas" de la app.
    ============================================================ */
 import { json, bd, hoyAR } from '../_lib/comun.js';
-import { calcularRecords } from '../_lib/records.js';   // [v3.7.0] los récords ahora son del mes y se calculan en _lib/records.js
+import { calcularRecords, cargarDatosRecords, cerrarMeses } from '../_lib/records.js';   // [v3.7.0] los récords son del mes y se calculan en _lib/records.js · [v3.8.0] 9 récords + coronas
 
 const DIA = 86400000, QS = ['M', 'xB'];
 const par = () => ({ M: 0, xB: 0 });
@@ -84,8 +84,11 @@ export async function onRequestGet({ request, env }) {
   uso.masTiempo = uso.segundos.M === uso.segundos.xB ? '' : uso.segundos.M > uso.segundos.xB ? 'M' : 'xB';
 
   /* [v3.7.0] Récords DEL MES: solo cuenta lo del mes actual y muestra quién hizo más en cada cosa; el día 1 empiezan todos de cero (ver _lib/records.js) */
-  const records = calcularRecords(posts, usos, hoy);
-  /* La racha "de los dos" ya no se usa para nada más: sigue disponible dentro de records.rachaJuntos (mejor y actual, solo del mes) */
+  /* [v3.8.0] Ahora son 9 récords (más publicaciones, planes, días del calendario, fotos, likes, tiempo, entradas, comentarios y racha) con lo que hizo cada uno,
+     más "Más coronas" (meses ganados en total; se cierran los meses terminados acá mismo si hace falta) */
+  const datosRec = await cargarDatosRecords(db);
+  const records = calcularRecords(datosRec, hoy);
+  records.coronas = (await cerrarMeses(db, hoy, datosRec)).total;
 
   /* [v3.5] Los logros ya no se calculan acá: ahora son individuales y viven en /api/logros (se reinician cada año). */
 
