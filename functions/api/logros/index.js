@@ -4,7 +4,7 @@
    - GET: devuelve los logros de este año de la persona pedida ("de"; si no se manda, los de quien tiene la sesión) con su avance, la racha de días
      seguidos entrando y cuántos lleva. Si se piden los propios, también desbloquea lo que ya se cumplió y devuelve en "nuevos" (una sola vez) los
      que se acaban de conseguir, para mostrar el aviso estilo trofeo. Los logros ocultos que todavía no se tienen salen tapados.
-   - POST { evento }: avisa algo que solo pasa en el navegador: "tema_claro" (FLASHBANG), "novedades" (abrió el panel) o "sorteo" (usó Sortear una idea).
+   - POST { evento }: avisa algo que solo pasa en el navegador: "tema_claro" (FLASHBANG), "novedades" (abrió el panel), "widgets" (abrió el apartado de Widgets, v4.5.0) o "sorteo" (usó Sortear una idea).
    Para qué sirve: pantalla Logros, contenedor del perfil y aviso de logro desbloqueado.
    ============================================================ */
 import { json, bd } from '../../_lib/comun.js';

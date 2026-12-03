@@ -7,6 +7,7 @@
 import { json, bd, COLUMNAS, aPost, limpiar, urlValida, construirDatos, vistaPrevia, idsCategoriasValidos } from '../../_lib/comun.js';
 import { notificar, refPost, otraPersona } from '../../_lib/notificar.js';   // v2.5: avisos
 import { sincronizarPlan, borrarDiasDePlan } from '../../_lib/fechas.js';   // v3.0: días del calendario ligados al plan
+import { validarImagenes } from '../../_lib/perfiles.js';   // [v4.4.0] imágenes de los planes
 import { LIMITES } from '../../_lib/config.js';
 import { revisar, otorgarSeguro } from '../../_lib/logros.js';   // [v3.5] logros
 
@@ -57,6 +58,18 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
 
   /* NUEVO v2.2: los comentarios nunca se pierden al editar (las listas se reconstruyen desde cero, así que se copian aparte) */
   if (previo.datos.comentarios) r.datos.comentarios = previo.datos.comentarios;
+  /* [v4.4.0] Imágenes del plan: c.imagenes = { quitar: [ids], nuevas: [{ id, imagen, w, h }] } (como mucho 4 en total). Si no se manda, se conservan las que ya tenía */
+  let imgsQuitar = [], imgsNuevas = [], imgsFinal = Array.isArray(previo.datos.imgs) ? previo.datos.imgs : [];
+  if (previo.tipo === 'plan' && c.imagenes && typeof c.imagenes === 'object') {
+    imgsQuitar = (Array.isArray(c.imagenes.quitar) ? c.imagenes.quitar : []).filter((x) => imgsFinal.some((i) => i.id === x));
+    const quedan = imgsFinal.filter((i) => !imgsQuitar.includes(i.id));
+    const v = validarImagenes(c.imagenes.nuevas, Math.max(0, 4 - quedan.length));
+    if (v.error) return json({ error: v.error }, 400);
+    imgsNuevas = v.imgs; const usados = new Set(quedan.map((i) => i.id));
+    for (const i of imgsNuevas) { if (usados.has(i.id) || await db.prepare('SELECT 1 AS x FROM plan_imagenes WHERE id = ?').bind(i.id).first()) i.id = crypto.randomUUID(); usados.add(i.id); }
+    imgsFinal = [...quedan, ...imgsNuevas.map((i) => ({ id: i.id, w: i.w, h: i.h }))];
+  }
+  if (previo.tipo === 'plan') { if (imgsFinal.length) r.datos.imgs = imgsFinal; else delete r.datos.imgs; }
   if (previo.datos.fijado) r.datos.fijado = previo.datos.fijado;                            // [v3.4] editar no desfija la publicación (las listas se reconstruyen desde cero)
 
   /* NUEVO v2.1: "editado". Solo se marca si de verdad cambió algo del contenido (título, texto, link, elementos de la lista o
@@ -67,15 +80,18 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
   /* v2.3: en un plan también cuenta como edición cambiar las fechas, la hora o el lugar (cambiar el estado de un día NO cuenta) */
   const planDe = (d) => JSON.stringify([(d.dias || []).map((x) => x.f), d.hora || '', d.lugar || '']);
   const mismoPlan = previo.tipo !== 'plan' || planDe(previo.datos) === planDe(r.datos);
-  const cambio = titulo !== previo.titulo || texto !== previo.texto || url !== previo.url || !mismoItems || !mismasCats || !mismoPlan;
+  const cambio = imgsQuitar.length > 0 || imgsNuevas.length > 0 || titulo !== previo.titulo || texto !== previo.texto || url !== previo.url || !mismoItems || !mismasCats || !mismoPlan;
   r.datos.editado = cambio ? ahora : (previo.datos.editado || 0);
   /* [v3.4] "editores": cuántas veces editó cada persona esta publicación (cambios reales de contenido). Para qué sirve: la estadística "Ediciones" (solo cuenta desde esta versión) */
   const editores = { ...(previo.datos.editores || {}) };
   if (cambio) editores[data.quien] = (Number(editores[data.quien]) || 0) + 1;
   if (Object.keys(editores).length) r.datos.editores = editores;
 
-  await db.prepare('UPDATE posts SET titulo = ?, texto = ?, url = ?, datos = ?, actualizado = ? WHERE id = ?')
-    .bind(titulo || null, texto || null, url, JSON.stringify(r.datos), ahora, params.id).run();
+  await db.batch([
+    db.prepare('UPDATE posts SET titulo = ?, texto = ?, url = ?, datos = ?, actualizado = ? WHERE id = ?').bind(titulo || null, texto || null, url, JSON.stringify(r.datos), ahora, params.id),
+    ...imgsQuitar.map((x) => db.prepare('DELETE FROM plan_imagenes WHERE id = ? AND post_id = ?').bind(x, params.id)),
+    ...imgsNuevas.map((i) => db.prepare('INSERT INTO plan_imagenes (id, post_id, orden, imagen, w, h) VALUES (?, ?, ?, ?, ?, ?)').bind(i.id, params.id, imgsFinal.findIndex((x) => x.id === i.id), i.imagen, i.w, i.h)),
+  ]);
   const nueva = await db.prepare(`SELECT ${COLUMNAS} FROM posts WHERE id = ?`).bind(params.id).first();
   if (previo.tipo === 'plan') { try { await sincronizarPlan(db, aPost(nueva)); } catch (e) { /* el calendario no debe frenar la edición */ } }   // v3.0: fechas/título/estado cambiados → se actualizan sus días
   /* NUEVO v2.5: aviso "M editó su link «título»" (solo si de verdad cambió el contenido, igual que la marca "editado") */
@@ -89,7 +105,7 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
 export async function onRequestDelete({ request, env, data, params, waitUntil }) {
   const { fila, db, respuesta } = await propia(env, params.id, data.quien);
   if (respuesta) return respuesta;
-  await db.prepare('DELETE FROM posts WHERE id = ?').bind(params.id).run();
+  await db.batch([db.prepare('DELETE FROM posts WHERE id = ?').bind(params.id), db.prepare('DELETE FROM plan_imagenes WHERE post_id = ?').bind(params.id)]);   // [v4.4.0] + imágenes del plan
   /* [v3.5] logros: "Basura" por borrar algo y "Arrepentimiento" si la publicación tenía menos de 1 hora (solo la puede borrar quien la subió) */
   await otorgarSeguro(db, data.quien, 'basura');
   if (Date.now() - fila.creado < 3600000) await otorgarSeguro(db, data.quien, 'arrepentimiento');

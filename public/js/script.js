@@ -703,7 +703,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (c.tipo === 'encuesta') { datos.opciones = c.datos.opciones.map((t) => ({ t, votos: [] })); if (c.datos.limite) datos.limite = c.datos.limite; }
     else if (c.tipo === 'foto') { datos.w = c.datos.w; datos.h = c.datos.h; }
     else if (c.tipo === 'link') datos.vista = {};                                          // la vista previa del sitio llega cuando responde el servidor
-    else if (c.tipo === 'plan') Object.assign(datos, planLocal({}, c.datos));
+    else if (c.tipo === 'plan') { Object.assign(datos, planLocal({}, c.datos)); if (Array.isArray(c.imagenes) && c.imagenes.length) datos.imgs = c.imagenes.map((i) => ({ id: i.id, w: i.w, h: i.h })); }   // [v4.4.0] + imágenes del plan
     if (c.compartido) datos.compartido = true;                                              // [v3.3] los 2 pueden editarla
     return { id: op.id, autor: op.quien, tipo: c.tipo, titulo: c.titulo || '', texto: c.texto || '', url: c.url || '', datos, imagen: c.tipo === 'foto', creado: op.t, actualizado: op.t };
   }
@@ -716,10 +716,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (p.tipo === 'lista' && c.datos && c.datos.items) d.items = c.datos.items.map(itemLocal);
     if ((p.tipo === 'lista' || p.tipo === 'encuesta') && c.datos && 'limite' in c.datos) { if (c.datos.limite) d.limite = c.datos.limite; else delete d.limite; }   // v3.0: fecha límite
     if (p.tipo === 'plan' && c.datos) Object.assign(d, planLocal(p.datos, c.datos));
+    if (p.tipo === 'plan' && c.imagenes && !Array.isArray(c.imagenes)) {                 // [v4.4.0] imágenes quitadas y añadidas
+      const quedan = (p.datos.imgs || []).filter((i) => !c.imagenes.quitar.includes(i.id));
+      const todas = [...quedan, ...c.imagenes.nuevas.map((i) => ({ id: i.id, w: i.w, h: i.h }))]; if (todas.length) d.imgs = todas; else delete d.imgs;
+    }
     if (c.categorias !== undefined) d.categorias = c.categorias.filter((id) => cats.some((x) => x.id === id));
     if (c.compartido !== undefined) { if (c.compartido) d.compartido = true; else delete d.compartido; }   // [v3.3] solo quien la subió cambia esto (el servidor lo comprueba)
     const cambio = q.titulo !== p.titulo || q.texto !== p.texto || q.url !== p.url || JSON.stringify(d.items || null) !== JSON.stringify(p.datos.items || null)
-      || JSON.stringify(d.categorias || []) !== JSON.stringify(p.datos.categorias || []) || (p.tipo === 'plan' && claveDePlan(d) !== claveDePlan(p.datos));
+      || JSON.stringify(d.categorias || []) !== JSON.stringify(p.datos.categorias || []) || (p.tipo === 'plan' && (claveDePlan(d) !== claveDePlan(p.datos) || JSON.stringify(d.imgs || []) !== JSON.stringify(p.datos.imgs || [])));
     if (cambio) d.editado = op.t;
     return q;
   }
@@ -1205,6 +1209,15 @@ document.addEventListener('DOMContentLoaded', () => {
       return h('button', { class: `dia dia--${dia.e}` + (dia.f < hoy ? ' dia--pasado' : ''), type: 'button', title: ayuda, 'aria-label': `${etiquetaDia(dia.f)}: ${est.nombre.toLowerCase()}. ${ayuda}`, onclick: () => tocarDia(p, dia.f) },   // v2.6: cambio instantáneo, se guarda al dejar de tocar
         icono(est.icono, dia.e === 'seguro' || dia.e === 'ideal'), h('span', { class: 'dia__fecha', text: etiquetaDia(dia.f) }), h('span', { class: 'dia__estado', text: est.nombre }));
     })));
+    /* [v4.4.0] Imágenes del plan: una grilla de 1 a 4 miniaturas; tocar una la abre en grande (visor) */
+    if (Array.isArray(d.imgs) && d.imgs.length) {
+      partes.push(h('div', { class: `plan__imgs plan__imgs--${Math.min(d.imgs.length, 4)}` }, d.imgs.map((i) => {
+        const src = fotosLocales.get(i.id) || `/api/planes/imagen/${i.id}`;
+        const img = h('img', { class: 'plan__img', src, alt: `Imagen del plan ${p.titulo || ''}`.trim(), loading: 'lazy', decoding: 'async', draggable: 'false' });
+        if (d.imgs.length === 1 && i.w && i.h) img.style.aspectRatio = `${i.w} / ${i.h}`;   // reserva el alto: el muro no "salta" al cargar
+        return h('button', { class: 'plan__img-btn', type: 'button', 'aria-label': 'Ver la imagen en grande', onclick: () => abrirVisor(src, p.titulo || 'Imagen del plan') }, img);
+      })));
+    }
     if (!seguro && dias.length) partes.push(h('span', { class: 'progreso__texto', text: 'Toca un día para cambiar su estado: posible, ideal, descartado o seguro.' }));
     /* [v3.8.0] Si el día seguro ya pasó, el plan deja de verse en verde: la clase plan--paso apaga el color "seguro" (grises) en el estado y en el botón del día */
     return h('div', { class: 'plan' + (seguro && seguro.f < hoy ? ' plan--paso' : '') }, partes);
@@ -1813,7 +1826,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('nuevoTitulo').textContent = 'Nueva publicación'; $('textoPublicar').textContent = 'Publicar';
     $('tiposNuevo').hidden = false;
     formDias = { dias: [], antes: {} }; formDiasTocados = false; mesCalendario = primerDiaDelMes(new Date());   // v2.3: plan nuevo sin días elegidos, calendario en el mes actual
-    elegirTipo('nota');
+    elegirTipo('nota'); reiniciarPlanImgs(null);                         // [v4.4.0] sin imágenes de plan al empezar
     catsElegidas = new Set(); pintarCatsComposer(); reiniciarVistaTexto();   // v2.1: sin categoría y sin vista previa al empezar
     ponerAvisoPlan();                                                    // [v4.0.0] el aviso del plan empieza en "1 día antes"
     ponerCompartido(false, true);                                        // [v3.3] el interruptor "los 2 pueden editar" empieza APAGADO
@@ -1828,7 +1841,7 @@ document.addEventListener('DOMContentLoaded', () => {
     /* v2.3: al editar un plan se cargan sus días, hora y lugar (el calendario abre en el primer día del plan) */
     formDias = p.tipo === 'plan' ? clonarDias(p.datos) : { dias: [], antes: {} }; formDiasTocados = false;   // v2.6: con el tipo que tiene cada día
     mesCalendario = primerDiaDelMes(formDias.dias.length ? aFecha(formDias.dias[0].f) : new Date());
-    elegirTipo(p.tipo);
+    elegirTipo(p.tipo); reiniciarPlanImgs(p);                            // [v4.4.0] las imágenes que ya tiene el plan
     if (p.tipo === 'plan' && $('planHora')) { $('planHora').value = p.datos.hora || ''; $('planLugar').value = p.datos.lugar || ''; ponerAvisoPlan(p.datos.aviso); }   // [v4.0.0] + aviso
     $('nuevoTituloCampo').value = p.titulo; $('nuevoTexto').value = p.texto; $('nuevoUrl').value = p.url;
     if (p.tipo === 'lista') { $('filasItems').replaceChildren(); (p.datos.items || []).forEach((i) => agregarFila(i.t, i.hecho, i.para, i.por)); }
@@ -2458,6 +2471,35 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ----- Enviar el formulario (publicar o guardar cambios) ----- */
   /* Agrega https:// si la persona escribió una dirección sin esquema (ej. youtube.com/...) */
   const arreglarUrl = (u) => { u = u.trim(); return u && !/^https?:\/\//i.test(u) ? 'https://' + u : u; };
+  /* ----- [v4.4.0] IMÁGENES DE LOS PLANES (hasta 4) -----
+     Qué hace: el formulario de un plan permite añadir imágenes; cada una pasa por el editor (recortar, dibujar, texto) y se comprime. Al editar se pueden quitar o añadir más.
+     planImgs = [{ id, w, h, nuevo?, dataUrl? }]: las que ya estaban guardadas (sin dataUrl) y las nuevas (con dataUrl). planQuitar = ids guardados que se sacaron.
+     Para qué sirve: acompañar un plan con fotos (el lugar, una reserva, una idea…). */
+  const LIM_PLAN_IMGS = 4;
+  let planImgs = [], planQuitar = [], planProcesando = 0;
+  const srcPlanImg = (i) => i.dataUrl || fotosLocales.get(i.id) || `/api/planes/imagen/${i.id}`;
+  function pintarPlanImgs() {
+    $('planImgs').replaceChildren(...planImgs.map((i) => h('div', { class: 'ent-img' },
+      h('img', { src: srcPlanImg(i), alt: '', draggable: 'false' }),
+      h('button', { class: 'btn-icono ent-img__quitar', type: 'button', 'aria-label': 'Quitar imagen', title: 'Quitar', onclick: () => { if (!i.nuevo) planQuitar.push(i.id); planImgs = planImgs.filter((x) => x !== i); pintarPlanImgs(); } }, icono('close')))));
+    $('btnPlanImg').hidden = planImgs.length >= LIM_PLAN_IMGS;
+    $('planTextoImg').textContent = planProcesando ? 'Procesando imágenes…' : (planImgs.length ? 'Añadir otra imagen' : 'Añadir imágenes');
+    $('btnPublicar') && ($('btnPublicar').disabled = planProcesando > 0);   // no se publica hasta que terminen de achicarse
+  }
+  function reiniciarPlanImgs(p) { planImgs = p && p.datos && Array.isArray(p.datos.imgs) ? p.datos.imgs.map((i) => ({ id: i.id, w: i.w, h: i.h })) : []; planQuitar = []; pintarPlanImgs(); }
+  $('planInputImg').addEventListener('change', async () => {
+    const elegidos = [...$('planInputImg').files].slice(0, Math.max(0, LIM_PLAN_IMGS - planImgs.length)); $('planInputImg').value = '';
+    if (!elegidos.length) return void ($('errorNuevo').textContent = `Máximo ${LIM_PLAN_IMGS} imágenes por plan.`);
+    const archivos = [];
+    for (let k = 0; k < elegidos.length; k++) { const ed = await window.EditorImagen.abrir(elegidos[k], elegidos.length > 1 ? { contador: `${k + 1} de ${elegidos.length}` } : {}); if (ed) archivos.push(ed); }
+    if (!archivos.length) return;
+    $('errorNuevo').textContent = ''; planProcesando += archivos.length; pintarPlanImgs();
+    for (const a of archivos) {
+      try { const f = await comprimirFoto(a); if (planImgs.length < LIM_PLAN_IMGS) planImgs.push({ id: uuid(), w: f.w, h: f.h, nuevo: true, dataUrl: f.dataUrl }); }
+      catch (e) { $('errorNuevo').textContent = e.message || 'No se pudo leer una de las imágenes.'; }
+      finally { planProcesando--; pintarPlanImgs(); }
+    }
+  });
   formNuevo.addEventListener('submit', async (e) => {
     e.preventDefault();
     const error = $('errorNuevo'); error.textContent = '';
@@ -2481,6 +2523,11 @@ document.addEventListener('DOMContentLoaded', () => {
       /* v2.6: al crear se mandan los días con su tipo; al editar solo si se tocó el calendario (si no, solo las fechas y se conservan los tipos guardados) */
       const diasEnviar = !editando || formDiasTocados ? formDias.dias.map((x) => ({ f: x.f, e: x.e })) : formDias.dias.map((x) => x.f);
       cuerpo.datos = { dias: diasEnviar, antes: formDias.antes, hora: $('planHora') ? $('planHora').value : '', lugar: $('planLugar') ? $('planLugar').value.trim() : '', aviso: leerAvisoPlan() };   // [v4.0.0] + aviso (días antes; null = sin aviso)
+      /* [v4.4.0] imágenes: al crear se mandan todas; al editar solo lo que cambió (las que se quitaron y las nuevas) */
+      const nuevasImgs = planImgs.filter((i) => i.nuevo).map((i) => ({ id: i.id, imagen: i.dataUrl, w: i.w, h: i.h }));
+      if (!editando && nuevasImgs.length) cuerpo.imagenes = nuevasImgs;
+      else if (editando && (planQuitar.length || nuevasImgs.length)) cuerpo.imagenes = { quitar: [...planQuitar], nuevas: nuevasImgs };
+      nuevasImgs.forEach((i) => fotosLocales.set(i.id, i.imagen));      // se ven ya mismo con la copia local
     }
     if (tipo === 'link') {
       cuerpo.url = arreglarUrl($('nuevoUrl').value);
@@ -2527,6 +2574,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if ($('planHora')) { $('planHora').value = c.datos.hora || ''; $('planLugar').value = c.datos.lugar || ''; ponerAvisoPlan(c.datos.aviso); }   // [v4.0.0] + aviso
       if (formDias.dias.length) mesCalendario = primerDiaDelMes(aFecha(formDias.dias[0].f));
       pintarCalendario();
+      if (Array.isArray(c.imagenes)) { planImgs = c.imagenes.map((i) => ({ id: i.id, w: i.w, h: i.h, nuevo: true, dataUrl: i.imagen })); planQuitar = []; pintarPlanImgs(); }   // [v4.4.0]
     }
     if (c.tipo === 'foto' && op.form.foto) { foto = op.form.foto; $('fotoPrevia').src = foto.dataUrl; $('fotoPrevia').hidden = false; $('textoFoto').textContent = 'Cambiar foto'; }
     catsElegidas = new Set(c.categorias || []); pintarCatsComposer(); actualizarVistaTexto();
@@ -2536,7 +2584,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* v3.0: "foto" del contenido de cada formulario (para saber si hay cambios sin guardar; ver permitirSalida) */
   instantaneas.modalNuevo = () => JSON.stringify([
     $('nuevoTituloCampo').value, $('nuevoTexto').value, $('nuevoUrl').value, [...$('filasItems').querySelectorAll('textarea')].map((i) => i.value),
-    $('planHora') ? $('planHora').value : '', $('planLugar') ? $('planLugar').value : '', $('planAviso') ? $('planAviso').value : '', formDias, foto ? foto.dataUrl.length : 0, [...catsElegidas].sort(),
+    $('planHora') ? $('planHora').value : '', $('planLugar') ? $('planLugar').value : '', $('planAviso') ? $('planAviso').value : '', formDias, foto ? foto.dataUrl.length : 0, planImgs.map((i) => i.id), planQuitar, [...catsElegidas].sort(),
     [...$('filasItems').children].map((f) => f._para || ''), $('listaLimite') ? $('listaLimite').value : '', $('switchCompartido').getAttribute('aria-checked')]);   // [v3.3] + interruptor
   instantaneas.modalCategoria = () => JSON.stringify([$('catNombre').value, iconoCat]);
   instantaneas.modalEntrada = () => JSON.stringify([$('entTituloCampo').value, $('entTexto').value, entIcono, entImgs.map((i) => i.id)]);
@@ -2681,7 +2729,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }) : null;
   if (widgets) {
     if (cal) cal.alCambiarDias(widgets.refrescar);
-    $('btnWidgets').addEventListener('click', () => { cerrarAjustes(); widgets.abrirPanel(); });   // Ajustes → Widgets abre la ventana para elegirlos
+    $('btnWidgets').addEventListener('click', () => { cerrarAjustes(); widgets.abrirPanel(); logroEvento('widgets'); });   // [v4.5.0] logro "Widgetable?": entrar al apartado de Widgets   // Ajustes → Widgets abre la ventana para elegirlos
   } else $('btnWidgets').hidden = true;
   /* [v3.4] Accesos rápidos de la portada: Estadísticas, Álbum y ¿Qué hacemos hoy? */
   document.querySelectorAll('[data-ir-vista]').forEach((b) => b.addEventListener('click', () => mostrarVista(b.dataset.irVista)));

@@ -8,6 +8,22 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.5.0] Entrada nueva: imágenes en los planes, foto rasgada, vista previa del álbum, editor en Deudas y logro Widgetable?.
+    version: '4.5.0', fecha: '2026-12-03', titulo: 'Imágenes en los planes y fotos que se rasgan',
+    resumen: 'Los planes ahora pueden llevar hasta 4 imágenes, al agregar una foto al álbum se ve una vista previa, y borrar una foto la rasga de verdad. Nuevo logro: Widgetable?',
+    items: [
+      { t: 'nuevo', texto: 'Planes con imágenes: se pueden añadir hasta 4 (cada una pasa por el editor) y, al editar el plan, cambiarlas o quitarlas. Tocar una imagen la abre en grande.' },
+      { t: 'nuevo', texto: 'Álbum: al elegir y recortar una foto aparece una vista previa donde se le pone título, día y descripción, con el botón "Añadir al Álbum" debajo. Si se cierra sin añadir, la foto se descarta.' },
+      { t: 'nuevo', texto: 'Logro "Widgetable?": entra al apartado de Widgets.' },
+      { t: 'mejora', texto: 'Al borrar una foto del álbum ya no se corta limpia: se sacude, se rasga por una línea irregular y cada mitad se vuelve a rasgar mientras los pedazos salen disparados.' },
+      { t: 'mejora', texto: 'Las imágenes que se suben (por ejemplo en Deudas) siempre pasan por el editor para recortarlas o dibujarles antes de guardarlas.' },
+      { t: 'mejora', texto: 'Las animaciones de aparición (logros, listas, fotos…) ya no tardan varios segundos en aparecer si se baja rápido hasta el final.' },
+      { t: 'arreglo', texto: 'Widgets: la fila de "Días juntos" se veía rota (texto enorme que se salía de la pantalla).' },
+      { t: 'arreglo', texto: 'En los planes, el botón de la hora cortaba "Sin hora" con "…".' },
+      { t: 'arreglo', texto: 'La fecha de la tarjeta de una foto del álbum no se actualizaba al cambiarle el día.' }
+    ]
+  },
+  {
     // [v4.4.0] Entrada nueva: widgets en la portada, selectores propios (sin menús del celular), animaciones que esperan a verse y barras más fluidas.
     version: '4.4.0', fecha: '2026-12-03', titulo: 'Widgets, selectores propios y animaciones más fluidas',
     resumen: 'Nuevo apartado Widgets en Ajustes con resúmenes para la portada. Las fechas, horas y listas desplegables ahora son de la aplicación (ya no se abren los menús del celular), y las animaciones esperan a que el objeto se vea.',

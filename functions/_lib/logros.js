@@ -35,6 +35,7 @@ export const CATALOGO = [
   { id: 'azar', icono: 'casino', titulo: 'Al azar', desc: 'Usa "Sortear una idea" por primera vez', meta: 1 },
   { id: 'flashbang', icono: 'flash_on', titulo: 'FLASHBANG', desc: 'Pon el tema en "Claro"', meta: 1 },
   { id: 'novedades', icono: 'newspaper', titulo: 'En serio alguien lee esto?', desc: 'Abre el panel de "Novedades"', meta: 1 },
+  { id: 'widgetable', icono: 'widgets', titulo: 'Widgetable?', desc: 'Entra al apartado de Widgets', meta: 1 },   // [v4.5.0] se desbloquea al abrir Ajustes → Widgets
   { id: 'sixseven', icono: 'pin', titulo: 'SixSeven', desc: 'Publica algo que contenga un "67"', meta: 1, oculto: true },
   { id: 'dedo', icono: 'waving_hand', titulo: 'Yo también te quiero', desc: 'Publica algo que contenga un "🖕"', meta: 1, oculto: true },
   /* --- los que antes eran de pareja (ahora cuentan solo lo tuyo de este año) --- */
@@ -89,7 +90,7 @@ const PIDE_COMPLETISTA = CUENTAN.filter((l) => l.id !== 'completista');
 const metaDe = (l) => (l.id === 'completista' ? PIDE_COMPLETISTA.length : l.meta);
 const POR_ID = new Map(CATALOGO.map((l) => [l.id, l]));
 /* Los que solo se desbloquean por algo que pasó (no hay forma de verlo en lo guardado); el navegador puede avisar estos eventos: */
-export const EVENTOS_CLIENTE = { tema_claro: 'flashbang', novedades: 'novedades', sorteo: 'azar', spamer: 'spamer' };   // [v3.6.0] spamer: lo detecta el navegador (marcar/desmarcar rápido no llega al servidor)
+export const EVENTOS_CLIENTE = { tema_claro: 'flashbang', novedades: 'novedades', widgets: 'widgetable', sorteo: 'azar', spamer: 'spamer' };   // [v3.6.0] spamer: lo detecta el navegador (marcar/desmarcar rápido no llega al servidor)
 
 export const anioDe = (ahora = Date.now()) => Number(hoyAR(ahora).slice(0, 4));
 

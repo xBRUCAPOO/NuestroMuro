@@ -533,13 +533,13 @@ textarea.campo__entrada { resize: vertical; min-height: 96px; }
 }
 
 /* ---------- Entrada de pantalla: los bloques suben en cascada ---------- */
-.contenedor > * { animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+.contenedor > * { animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(min(var(--i, 0), 8) * 60ms); }
 .contenedor > :nth-child(2) { --i: 1; }
 .contenedor > :nth-child(3) { --i: 2; }
 .contenedor > :nth-child(n+4) { --i: 3; }
 .appbar::after { animation: extender var(--mov-lento) var(--ease-salida) backwards; }   /* la línea de la barra se extiende */
 /* Publicaciones: entran en cascada (script.js le pone --i y la clase .entra solo a las que acaban de aparecer) */
-.post.entra { animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 50ms); }
+.post.entra { animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(min(var(--i, 0), 8) * 50ms); }
 .post.sale { animation: post-sale var(--mov-medio) var(--ease-entrada) forwards; }
 .fab:not([hidden]) { animation: pop var(--mov-lento) var(--ease-rebote) 300ms backwards; }
 
@@ -804,7 +804,7 @@ textarea.comentar__campo { flex: 1; min-width: 0; min-height: 38px; max-height: 
 .cal-dia .material-symbols-rounded { position: absolute; top: 1px; right: 1px; font-size: 13px; color: var(--e); }
 .dias-elegidos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .dias-elegidos .chip .material-symbols-rounded:last-child { font-size: 16px; }
-.plan-extra { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr); gap: 10px; margin-top: 6px; }
+.plan-extra { display: grid; grid-template-columns: minmax(0, 158px) minmax(0, 1fr);   /* [v4.5.0] 158px (antes 120): el botón de hora de la app necesita más lugar que el campo nativo y cortaba "Sin hora" con "…" */ gap: 10px; margin-top: 6px; }
 @media (max-width: 380px) { .plan-extra { grid-template-columns: 1fr; } }
 
 /* ============================================================
@@ -937,7 +937,7 @@ body[data-vista="perfiles"] [data-solo-muro] { display: none !important; }   /* 
 /* Entrada de perfil (v2.8.1): tarjeta con el color del PERFIL donde está (azul en el de M, rojo en el de xB; quien la escribió se ve en el pie). Arriba el ícono de
    color + el título (tipografía de los títulos del muro), sin cuadro gris; abajo el texto dentro de una caja más oscura */
 .entrada { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px; background: color-mix(in srgb, var(--c) 7%, var(--color-tarjeta)); border: 1.5px solid color-mix(in srgb, var(--c) 78%, transparent); border-radius: var(--radio-md); box-shadow: var(--sombra-tarjeta); }
-.entrada.entra { animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 50ms); }
+.entrada.entra { animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(min(var(--i, 0), 8) * 50ms); }
 .entrada.sale { animation: post-sale var(--mov-medio) var(--ease-entrada) forwards; }
 .entrada__cab { display: flex; align-items: center; gap: 10px; }
 .entrada__cab > .material-symbols-rounded { font-size: 30px; color: var(--c-texto); flex-shrink: 0; }   /* el logo, con el color del perfil */
@@ -1035,7 +1035,7 @@ body[data-vista="perfiles"] { overflow-x: clip; }
 .entrada--espera { opacity: 0; }
 /* v2.10.1: curva más suave (la anterior, tipo expo, recorría casi todo el camino en los primeros milisegundos y luego "se arrastraba": se veía trabado),
    sin giro y con will-change para que el navegador la pase a la tarjeta gráfica. Cada tarjeta lleva su propio retraso (--i) y empieza cuando ELLA se ve. */
-.entrada.entra-izq, .entrada.entra-der { will-change: transform, opacity; animation-duration: 820ms; animation-timing-function: cubic-bezier(.22, .72, .28, 1); animation-fill-mode: backwards; animation-delay: calc(var(--i, 0) * 180ms); }
+.entrada.entra-izq, .entrada.entra-der { will-change: transform, opacity; animation-duration: 820ms; animation-timing-function: cubic-bezier(.22, .72, .28, 1); animation-fill-mode: backwards; animation-delay: calc(min(var(--i, 0), 8) * 180ms); }
 .entrada.entra-izq { animation-name: entra-izq; }
 .entrada.entra-der { animation-name: entra-der; }
 @keyframes entra-izq { from { opacity: 0; transform: translate3d(-105vw, 0, 0); } 35% { opacity: 1; } }
@@ -1375,8 +1375,8 @@ body.con-barra-acoplada .modal { padding-bottom: calc(18px + 64px + env(safe-are
 .calv__pestanas .segmento__btn--activo, #animOpciones .segmento__btn--activo, .calv__filtros .chip--activo { animation: pestana-activa var(--mov-medio) var(--ease-rebote); }
 .calv__interruptor-bola { transition: transform var(--mov-medio) var(--ease-rebote), background var(--mov-rapido) var(--ease-suave); }
 /* Lista de fechas y detalle de un día */
-.calv__lista--entra .calv__fila { animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
-.calv__tarjeta-dia--entra { animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(80ms + var(--i, 0) * 70ms); }
+.calv__lista--entra .calv__fila { animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(min(var(--i, 0), 8) * 35ms); }
+.calv__tarjeta-dia--entra { animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(80ms + min(var(--i, 0), 8) * 70ms); }
 .dia-flota { transform-origin: top left; animation: pop var(--mov-medio) var(--ease-rebote) backwards; }
 /* [v3.2] la ventanita del día se puede tocar (abre el detalle completo) */
 .dia-flota--toca { cursor: pointer; }
@@ -1688,7 +1688,7 @@ body[data-vista="estadisticas"] .fab, body[data-vista="album"] .fab, body[data-v
 .alb__cuenta { text-align: center; font-family: var(--fuente-hud); font-size: 13px; color: var(--color-texto-suave); }
 .alb__mes-tit { font-family: var(--fuente-titulo); font-size: 16px; margin-bottom: 6px; }
 .alb__grilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.alb__foto { position: relative; display: block; aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: var(--radio-sm); background: var(--color-esqueleto); border-bottom: 3px solid var(--color-gris); animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
+.alb__foto { position: relative; display: block; aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: var(--radio-sm); background: var(--color-esqueleto); border-bottom: 3px solid var(--color-gris); animation: entrar var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(min(var(--i, 0), 8) * 25ms); }
 .alb__foto--M { border-bottom-color: var(--color-m-vivo); } .alb__foto--xB { border-bottom-color: var(--color-xb); }
 .alb__foto img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--mov-medio) var(--ease-salida); }
 .alb__foto:hover img { transform: scale(1.06); }
@@ -1789,11 +1789,11 @@ html[data-anim="reducidas"] .xs--anim .xs-fila__barra, html[data-anim="reducidas
 .acceso-rapido:hover { transform: translateY(-3px); box-shadow: var(--sombra-acento); }
 .acceso-rapido:hover .material-symbols-rounded { animation: nuevo-salto 600ms var(--ease-suave); }
 .acceso-rapido:active { transform: scale(.95); }
-.banner__fila { position: relative; overflow: hidden; animation: nuevo-entra-izq 460ms var(--ease-rebote) backwards; animation-delay: calc(var(--i, 0) * 90ms); transition: transform var(--mov-medio) var(--ease-rebote), border-color var(--mov-rapido) var(--ease-suave); }
-.banner__fila:not(.banner__fila--chica) { animation: nuevo-entra-izq 460ms var(--ease-rebote) backwards, nuevo-brillo 2.8s ease-in-out 1.2s infinite; animation-delay: calc(var(--i, 0) * 90ms), 1.2s; }
+.banner__fila { position: relative; overflow: hidden; animation: nuevo-entra-izq 460ms var(--ease-rebote) backwards; animation-delay: calc(min(var(--i, 0), 8) * 90ms); transition: transform var(--mov-medio) var(--ease-rebote), border-color var(--mov-rapido) var(--ease-suave); }
+.banner__fila:not(.banner__fila--chica) { animation: nuevo-entra-izq 460ms var(--ease-rebote) backwards, nuevo-brillo 2.8s ease-in-out 1.2s infinite; animation-delay: calc(min(var(--i, 0), 8) * 90ms), 1.2s; }
 .banner__fila:hover { transform: translateX(4px); }
 .banner__fila:active { transform: scale(.98); }
-.banner__icono { animation: nuevo-pop 520ms var(--ease-rebote) backwards; animation-delay: calc(var(--i, 0) * 90ms + 180ms); }
+.banner__icono { animation: nuevo-pop 520ms var(--ease-rebote) backwards; animation-delay: calc(min(var(--i, 0), 8) * 90ms + 180ms); }
 .banner__fila > .material-symbols-rounded:last-child { transition: transform var(--mov-medio) var(--ease-rebote); }
 .banner__fila:hover > .material-symbols-rounded:last-child { transform: translateX(4px); }
 .banner__cerrar { animation: nuevo-pop 400ms var(--ease-rebote) 300ms backwards; transition: transform var(--mov-rapido) var(--ease-suave), background-color var(--mov-rapido) var(--ease-suave); }
@@ -1801,7 +1801,7 @@ html[data-anim="reducidas"] .xs--anim .xs-fila__barra, html[data-anim="reducidas
 .banner__mas { animation: aparecer var(--mov-medio) var(--ease-suave) 400ms backwards; }
 .hoy { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; }
 .hoy__cab .material-symbols-rounded { animation: nuevo-pop 520ms var(--ease-rebote) 200ms backwards; }
-.hoy__fila { position: relative; overflow: hidden; animation: nuevo-entra-izq 420ms var(--ease-salida) backwards; animation-delay: calc(150ms + var(--i, 0) * 80ms); transition: background-color var(--mov-rapido) var(--ease-suave), transform var(--mov-medio) var(--ease-rebote); }
+.hoy__fila { position: relative; overflow: hidden; animation: nuevo-entra-izq 420ms var(--ease-salida) backwards; animation-delay: calc(150ms + min(var(--i, 0), 8) * 80ms); transition: background-color var(--mov-rapido) var(--ease-suave), transform var(--mov-medio) var(--ease-rebote); }
 .hoy__fila--toca:hover { transform: translateX(4px); }
 
 /* ----- Publicaciones fijadas ----- */
@@ -1814,10 +1814,10 @@ html[data-anim="reducidas"] .xs--anim .xs-fila__barra, html[data-anim="reducidas
 .xs-hito:nth-child(2) { animation-delay: 110ms; }
 .xs-hito > .material-symbols-rounded { animation: nuevo-pop 640ms var(--ease-rebote) 260ms backwards; }
 .xs-hito--pareja > .material-symbols-rounded { animation: nuevo-pop 640ms var(--ease-rebote) 260ms backwards, nuevo-latido 2.2s ease-in-out 1.3s infinite; }
-.xs--anim .xs-rec, .xs--anim .xs-tipo { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(300ms + var(--i, 0) * 45ms); }
+.xs--anim .xs-rec, .xs--anim .xs-tipo { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(300ms + min(var(--i, 0), 8) * 45ms); }
 .xs--anim .xs-veredicto { animation: nuevo-entra-izq 520ms var(--ease-rebote) 500ms backwards; }
 .xs--anim .xs-veredicto .material-symbols-rounded { animation: nuevo-salto 900ms var(--ease-suave) 1s 2; }
-.xs--anim .xs-tipo__n { animation: nuevo-pop 400ms var(--ease-rebote) backwards; animation-delay: calc(400ms + var(--i, 0) * 45ms); }
+.xs--anim .xs-tipo__n { animation: nuevo-pop 400ms var(--ease-rebote) backwards; animation-delay: calc(400ms + min(var(--i, 0), 8) * 45ms); }
 .xs-rec, .xs-tipo { transition: transform var(--mov-medio) var(--ease-rebote), border-color var(--mov-rapido) var(--ease-suave); }
 .xs-rec:hover, .xs-tipo:hover { transform: translateY(-2px); }
 .xs-fila__barra, .xs-col__barra { transition: width var(--mov-lento) var(--ease-salida), height var(--mov-lento) var(--ease-salida), filter var(--mov-rapido) var(--ease-suave); }
@@ -1829,13 +1829,13 @@ html[data-anim="reducidas"] .xs--anim .xs-fila__barra, html[data-anim="reducidas
 .alb__foto:active { transform: scale(.97); }
 .alb__foto img { opacity: 0; }
 .alb__foto[data-listo] img { opacity: 1; animation: nuevo-foto 520ms var(--ease-salida) backwards; }
-.alb__foto:not([data-listo]) { animation: entrar var(--mov-medio) var(--ease-salida) backwards, esqueleto-pulso var(--mov-esqueleto) ease-in-out infinite; animation-delay: calc(var(--i, 0) * 25ms), 0s; }
+.alb__foto:not([data-listo]) { animation: entrar var(--mov-medio) var(--ease-salida) backwards, esqueleto-pulso var(--mov-esqueleto) ease-in-out infinite; animation-delay: calc(min(var(--i, 0), 8) * 25ms), 0s; }
 .alb__mes-tit { animation: nuevo-entra-izq var(--mov-medio) var(--ease-salida) backwards; }
 .alb__cuenta { animation: aparecer var(--mov-lento) var(--ease-suave) backwards; }
 
 /* ----- ¿Qué hacemos hoy? ----- */
 .idea { transition: transform var(--mov-medio) var(--ease-rebote), border-color var(--mov-rapido) var(--ease-suave), background-color var(--mov-rapido) var(--ease-suave); }
-.idea--entra { animation: nuevo-entra-izq 440ms var(--ease-rebote) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+.idea--entra { animation: nuevo-entra-izq 440ms var(--ease-rebote) backwards; animation-delay: calc(min(var(--i, 0), 8) * 55ms); }
 .idea--sale { animation: nuevo-sale 280ms var(--ease-entrada) forwards; pointer-events: none; }
 .idea:hover { transform: translateX(3px); }
 .idea--pop .idea__check .material-symbols-rounded { animation: nuevo-pop 520ms var(--ease-rebote); }
@@ -1959,9 +1959,9 @@ html[data-anim="ninguna"] .cumple__centro::before, html[data-anim="ninguna"] .cu
   .lg-fila__ic { width: 56px; height: 56px; }
   .lg-fila__lado { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 12px; text-align: left; }
 }
-.lg--anim .lg-fila { animation: nuevo-entra-izq 440ms var(--ease-salida) backwards; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
-.lg--anim .lg-fila--si .lg-fila__ic { animation: nuevo-destello 800ms var(--ease-rebote) backwards; animation-delay: calc(300ms + var(--i, 0) * 45ms); }
-.lg--anim .lg-fila__barra { animation: xs-ancho 900ms var(--ease-salida) backwards; animation-delay: calc(300ms + var(--i, 0) * 45ms); }
+.lg--anim .lg-fila { animation: nuevo-entra-izq 440ms var(--ease-salida) backwards; animation-delay: calc(120ms + min(var(--i, 0), 8) * 45ms); }
+.lg--anim .lg-fila--si .lg-fila__ic { animation: nuevo-destello 800ms var(--ease-rebote) backwards; animation-delay: calc(300ms + min(var(--i, 0), 8) * 45ms); }
+.lg--anim .lg-fila__barra { animation: xs-ancho 900ms var(--ease-salida) backwards; animation-delay: calc(300ms + min(var(--i, 0), 8) * 45ms); }
 
 /* ----- Aviso de logro desbloqueado: cuadrado redondeado del color de quien tiene la sesión (fases por data-fase, ver extras.js) ----- */
 .trofeo { position: fixed; z-index: 200; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px); display: flex; justify-content: center; pointer-events: none; transform: translateY(-180%); }
@@ -2252,7 +2252,7 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
   background: radial-gradient(var(--pol-grano) 1px, transparent 1.4px) 0 0 / 6px 6px, linear-gradient(172deg, var(--pol-papel) 55%, var(--pol-papel-2));
   box-shadow: 0 1px 2px var(--pol-sombra-fina), 0 10px 22px var(--pol-sombra), inset 0 0 12px var(--pol-papel-borde);
   transform: rotate(var(--giro, 0deg)); transition: transform 360ms var(--ease-rebote), box-shadow 300ms var(--ease-suave);
-  animation: pol-entra 520ms var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+  animation: pol-entra 520ms var(--ease-salida) backwards; animation-delay: calc(min(var(--i, 0), 8) * 45ms); }
 .pol::before { content: ''; position: absolute; z-index: 2; top: -10px; left: 50%; width: 42%; height: 20px; transform: translateX(-50%) rotate(calc(var(--giro, 0deg) * -2)); background: var(--pol-cinta-m); opacity: 0.88; box-shadow: 0 1px 2px var(--pol-sombra-fina); }
 .pol--xB::before { background: var(--pol-cinta-xb); }
 /* [v4.3.0] El efecto al pasar el mouse solo existe donde hay mouse: en el celular se quedaba "pegado" y le costaba rendimiento */
@@ -2390,7 +2390,7 @@ body[data-vista="deudas"] #btnVolver { display: inline-flex; }
 .deu-vacia { list-style: none; }
 .deu-item { --p: var(--deu-m); --pt: var(--deu-m-texto); display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--color-tarjeta); border: 1px solid var(--color-gris); border-left: 4px solid var(--p); border-radius: var(--radio-md); }
 .deu-item--xB { --p: var(--deu-xb); --pt: var(--deu-xb-texto); }
-.deu-item--entra { animation: nuevo-entra-izq 440ms var(--ease-rebote) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+.deu-item--entra { animation: nuevo-entra-izq 440ms var(--ease-rebote) backwards; animation-delay: calc(min(var(--i, 0), 8) * 55ms); }
 .deu-item__cab { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; }
 .deu-item__ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--p) 18%, transparent); color: var(--pt); }
 .deu-item__info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -2457,19 +2457,43 @@ body[data-vista="deudas"] #btnVolver { display: inline-flex; }
    ============================================================================================================ */
 :root {
   --yo-claro: color-mix(in srgb, var(--yo) 30%, var(--color-blanco));   /* color CLARO (pastel) de quien tiene la sesión: fondo de los círculos con icono; el icono va en --yo (el fuerte) */
-  --pol-corte-luz: #FFFFFF;                                            /* brillo de la línea de corte al borrar una foto */
 }
-/* Borrar una foto: tiras que se separan y se desvanecen, con líneas de corte que pasan de lado a lado */
-.pol-cortes { position: absolute; inset: 0; pointer-events: none; }
-.pol-trozo { clip-path: inset(var(--recorte-arriba) 0 var(--recorte-abajo) 0); animation: pol-trozo var(--cortes-ms) var(--ease-suave) both; will-change: transform, opacity; box-shadow: none; }
-@keyframes pol-trozo {
-  0%, 62% { transform: none; opacity: 1; }
-  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+/* [v4.5.0] Borrar una foto: se RASGA a la fuerza (ver cortarPolaroid). Dos mitades se abren en V como arrancadas desde arriba tras unas sacudidas,
+   y cada mitad vuelve a rasgarse: un pedazo sale disparado hacia el costado y el otro cae girando. Bordes dentados con fibra blanca de papel arrancado. */
+:root { --pol-rasga-sombra: rgba(0, 0, 0, 0.38); }   /* sombra de los pedazos rasgados */
+.pol-rasga { position: absolute; inset: 0; pointer-events: none; }
+.pol-rasga__mitad { position: absolute; inset: 0; transform-origin: 50% 100%; filter: drop-shadow(0 2px 3px var(--pol-rasga-sombra));   /* la sombra va en la mitad (no en cada pedazo) para que no se marque una línea donde se tocan */ animation: pol-rasga-mitad var(--rasga-ms) var(--ease-suave) both; will-change: transform; }
+.pol-rasga__trozo { position: absolute; inset: 0; animation: pol-rasga-trozo var(--rasga-ms) linear both; will-change: transform, opacity; }
+.pol-rasga__c1, .pol-rasga__c2 { position: absolute; inset: 0; }
+.pol-fibras { position: absolute; inset: 0; }
+.pol-fibras svg { width: 100%; height: 100%; overflow: visible; }
+.pol-fibras polyline { fill: none; stroke: var(--pol-papel); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pol-fibra--1 { animation: pol-fibra-1 var(--rasga-ms) linear both; }
+.pol-fibra--2 { animation: pol-fibra-2 var(--rasga-ms) linear both; }
+/* Sacudón (se agarra y se tira) → se abre en V → sigue de largo */
+@keyframes pol-rasga-mitad {
+  0%   { transform: none; }
+  5%   { transform: translate(calc(var(--sac) * -1), 1px) rotate(-0.8deg); }
+  10%  { transform: translate(var(--sac), -2px) rotate(0.8deg); }
+  15%  { transform: translate(calc(var(--sac) * -1.2), 2px) rotate(-1deg); }
+  20%  { transform: translate(calc(var(--sac) * 1.2), -1px) rotate(1deg); }
+  26%  { transform: translate(calc(var(--sac) * -0.5), 0) rotate(-0.4deg); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
+  50%  { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); animation-timing-function: ease-in; }
+  100% { transform: translate(calc(var(--dx) * 1.5), calc(var(--dy) + 30px)) rotate(calc(var(--rot) * 1.4)); }
 }
-.pol-corte { position: absolute; left: -4%; right: -4%; top: var(--y); height: 3px; margin-top: -1.5px; border-radius: 3px; background: var(--pol-corte-luz); box-shadow: 0 0 8px var(--pol-corte-luz); transform: scaleX(0); transform-origin: left center; opacity: 0;
-  animation: pol-corte calc(var(--cortes-ms) * 0.28) var(--ease-salida) calc(var(--i) * var(--cortes-ms) * 0.13) both; }
-.pol-corte--der { transform-origin: right center; }
-@keyframes pol-corte { 0% { transform: scaleX(0); opacity: 1; } 55% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+/* Segundo rasgón: sacudida seca y los pedazos salen despedidos mientras se desvanecen */
+@keyframes pol-rasga-trozo {
+  0%, 46% { transform: none; opacity: 1; animation-timing-function: ease-out; }
+  54%  { transform: translate(calc(var(--tx) * 0.15), calc(var(--ty) * 0.08)) rotate(calc(var(--tr) * 0.2)); opacity: 1; animation-timing-function: ease-in; }
+  100% { transform: translate(var(--tx), var(--ty)) rotate(var(--tr)); opacity: 0; }
+}
+@keyframes pol-fibra-1 { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes pol-fibra-2 { 0%, 45% { opacity: 0; } 47%, 100% { opacity: 1; } }
+
+/* [v4.5.0] Vista previa al agregar una foto al álbum: igual que la foto abierta, con el botón "Añadir al Álbum" debajo (la foto se achica un poco para que todo entre en pantalla) */
+.pol-foco--previa .pol-foco__escena { width: min(90vw, 400px, calc((100dvh - 215px) * 0.76)); }
+.pol-anadir { opacity: 0; transform: translateY(10px); transition: opacity 360ms var(--ease-suave) 360ms, transform 360ms var(--ease-salida) 360ms; }
+.pol-foco--on .pol-anadir { opacity: 1; transform: none; }
 
 /* [v4.3.0] Flecha entre las dos personas: apunta a quien cobra y toma el color de quien debe (xB debe → ← roja; M debe → → azul). Sin elegir, gris */
 .deu-quien__flecha { --fc: var(--color-gris-claro); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--fc); background: color-mix(in srgb, var(--fc) 22%, transparent); transition: transform var(--mov-medio) var(--ease-rebote), color var(--mov-medio) var(--ease-suave), background-color var(--mov-medio) var(--ease-suave); }
@@ -2621,7 +2645,7 @@ img, a, button { -webkit-touch-callout: none; }
 .wg-accion:hover { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
 .wg-accion:active { transform: scale(.94); }
 /* animaciones: entra una sola vez (escalonada) y el texto se re-anima al pedir "otra" */
-.wg-entra { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+.wg-entra { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(min(var(--i, 0), 8) * 60ms); }
 .wg-cambio { animation: aparecer var(--mov-medio) var(--ease-suave); }
 html[data-anim="ninguna"] .wg-entra, html[data-anim="ninguna"] .wg-cambio { animation: none; }
 /* botón "Widgets" dentro del menú de Ajustes */
@@ -2643,3 +2667,19 @@ html[data-anim="ninguna"] .wg-entra, html[data-anim="ninguna"] .wg-cambio { anim
 .wg-fila__fecha { align-self: flex-start; margin-top: 6px; }
 .wg-nota { display: flex; align-items: flex-start; gap: 8px; }
 .wg-nota .material-symbols-rounded { flex: none; font-size: 18px; }
+
+/* =====================================================================================================
+   [v4.4.0] IMÁGENES DE LOS PLANES: grilla de 1 a 4 miniaturas dentro de la tarjeta del plan (tocar una la abre en el visor)
+   ===================================================================================================== */
+.plan__imgs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.plan__imgs--1 { grid-template-columns: minmax(0, 1fr); }
+.plan__imgs--3 .plan__img-btn:first-child { grid-column: 1 / -1; }
+.plan__img-btn { display: block; padding: 0; overflow: hidden; aspect-ratio: 4 / 3; background: var(--color-gris); border: 1px solid var(--color-gris); border-radius: var(--radio-md); cursor: zoom-in; transition: transform var(--mov-rapido) var(--ease-suave), border-color var(--mov-rapido) var(--ease-suave); }
+.plan__img-btn:hover { border-color: var(--yo, var(--color-acento)); }
+.plan__img-btn:active { transform: scale(.98); }
+.plan__img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.plan__imgs--1 .plan__img-btn { aspect-ratio: auto; max-height: 60dvh; }
+.plan__imgs--1 .plan__img { height: auto; max-height: 60dvh; }
+
+
+/* [v4.4.0] Las entradas escalonadas se topan en el 8.º objeto (min(--i, 8)): antes, bajar rápido a una lista larga (ej.: logros) hacía esperar 2-3 s a que aparecieran los de abajo */

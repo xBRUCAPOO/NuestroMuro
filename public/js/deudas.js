@@ -246,8 +246,10 @@
       $('deuInputImg').addEventListener('change', async (ev) => {
         const archivo = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!archivo) return;
         if (!/^image\//.test(archivo.type)) return void avisar('Elige una imagen.', 'error');
+        /* [v4.4.0] Toda imagen que se sube pasa antes por el editor (recortar, dibujar, texto); si se cancela, no se agrega */
+        const editada = window.EditorImagen ? await window.EditorImagen.abrir(archivo) : archivo; if (!editada) return;
         F.procesando++; $('deuTextoImg').textContent = 'Preparando la imagen…';
-        try { const f = await M.comprimir(archivo, { lado: 1280, maxChars: 900000 }); F.img = { dataUrl: f.dataUrl, w: f.w, h: f.h }; }
+        try { const f = await M.comprimir(editada, { lado: 1280, maxChars: 900000 }); F.img = { dataUrl: f.dataUrl, w: f.w, h: f.h }; }
         catch (e) { avisar(e.message || 'No se pudo preparar la imagen.', 'error'); }
         finally { F.procesando--; pintarImg(); }
       });

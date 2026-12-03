@@ -279,7 +279,8 @@
     const modal = $('modalWidgets'), lista = $('wgLista');
     let filaJuntosBtn = null;
     const fechaLinda = (f) => { if (!f) return 'Elegir el día'; const [a, m, d] = f.split('-').map(Number); return `${d} ${MESES_CORTOS[m - 1]} ${a}`; };
-    function pintarFilaJuntos() { if (filaJuntosBtn) filaJuntosBtn.querySelector('span').textContent = fechaLinda(W.cfg && W.cfg.juntos); }
+    /* [v4.4.0] ARREGLO: antes se escribía el texto en el PRIMER span (el del icono) y se veía "Elegir el día" gigante; ahora se escribe en el span de texto */
+    function pintarFilaJuntos() { if (filaJuntosBtn) filaJuntosBtn.querySelector('span:not(.material-symbols-rounded)').textContent = fechaLinda(W.cfg && W.cfg.juntos); }
     function fila(id, i) {
       const c = CATALOGO[id], on = W.cfg.on.includes(id);
       const sw = h('button', { class: 'interruptor', type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-label': c.nombre, onclick: () => alternar(id, sw) },

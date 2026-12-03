@@ -8,6 +8,7 @@
 import { json, bd, COLUMNAS, aPost, TIPOS, limpiar, urlValida, construirDatos, vistaPrevia, idsCategoriasValidos } from '../../_lib/comun.js';
 import { notificar, articuloTipo, tituloDe } from '../../_lib/notificar.js';   // v2.5: avisos
 import { sincronizarPlan } from '../../_lib/fechas.js';   // v3.0: días del calendario ligados al plan
+import { validarImagenes } from '../../_lib/perfiles.js';   // [v4.4.0] las imágenes de los planes se validan igual que las del perfil
 import { LIMITES } from '../../_lib/config.js';
 import { revisar } from '../../_lib/logros.js';   // [v3.5] logros: se revisan después de publicar
 
@@ -52,6 +53,9 @@ export async function onRequestPost({ request, env, data, waitUntil }) {
   const { datos, error } = construirDatos(tipo, c.datos);
   if (error) return json({ error }, 400);
   if (tipo === 'link') datos.vista = await vistaPrevia(url);   // título, descripción e imagen del sitio (si se pueden leer)
+  /* [v4.4.0] Un plan puede llevar hasta 4 imágenes (van en la tabla plan_imagenes; en datos.imgs quedan solo sus ids y medidas) */
+  let imgsPlan = [];
+  if (tipo === 'plan') { const v = validarImagenes(c.imagenes, 4); if (v.error) return json({ error: v.error }, 400); imgsPlan = v.imgs; }
 
   /* v2.7: el navegador publica al instante (sin esperar) y ya le puso un id a la publicación; se usa ese mismo id para que la tarjeta que ya se ve
      sea la definitiva (sin parpadeo al confirmarse). Si el id no tiene formato de UUID se genera uno. Si ya existía una publicación propia con ese
@@ -66,8 +70,15 @@ export async function onRequestPost({ request, env, data, waitUntil }) {
   /* NUEVO v2.1: categorías elegidas (solo se guardan las que existen). Van dentro de "datos"; vacío = "sin categoría" */
   datos.categorias = await idsCategoriasValidos(db, c.categorias);
   if (c.compartido === true) datos.compartido = true;   // [v3.3] "los 2 pueden editar": la otra persona también puede modificar esta publicación (borrarla sigue siendo solo de quien la subió)
-  await db.prepare('INSERT INTO posts (id, autor, tipo, titulo, texto, url, datos, imagen, creado, actualizado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, data.quien, tipo, titulo || null, texto || null, url, JSON.stringify(datos), imagen, ahora, ahora).run();
+  /* [v4.4.0] ids de imagen únicos (si el navegador propuso uno que ya existe se genera otro) y datos.imgs con sus medidas */
+  const usados = new Set();
+  for (const i of imgsPlan) { if (usados.has(i.id) || await db.prepare('SELECT 1 AS x FROM plan_imagenes WHERE id = ?').bind(i.id).first()) i.id = crypto.randomUUID(); usados.add(i.id); }
+  if (imgsPlan.length) datos.imgs = imgsPlan.map((i) => ({ id: i.id, w: i.w, h: i.h }));
+  await db.batch([
+    db.prepare('INSERT INTO posts (id, autor, tipo, titulo, texto, url, datos, imagen, creado, actualizado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, data.quien, tipo, titulo || null, texto || null, url, JSON.stringify(datos), imagen, ahora, ahora),
+    ...imgsPlan.map((i, k) => db.prepare('INSERT INTO plan_imagenes (id, post_id, orden, imagen, w, h) VALUES (?, ?, ?, ?, ?, ?)').bind(i.id, id, k, i.imagen, i.w, i.h)),
+  ]);
   const fila = await db.prepare(`SELECT ${COLUMNAS} FROM posts WHERE id = ?`).bind(id).first();
   /* NUEVO v2.5: aviso para la otra persona ("M publicó un link: «título»") */
   const nuevo = aPost(fila);

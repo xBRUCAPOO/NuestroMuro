@@ -126,6 +126,10 @@ const TABLAS = [
      (cualquiera de los dos puede anotar por los dos). deudas_img: la foto opcional de un movimiento (aparte del álbum: NO aparece en el Álbum). deudas_com: comentarios del historial. */
   `CREATE TABLE IF NOT EXISTS deudas_mov (id TEXT PRIMARY KEY, tipo TEXT NOT NULL, de TEXT NOT NULL, centavos INTEGER NOT NULL, delta INTEGER NOT NULL, titulo TEXT NOT NULL, descripcion TEXT NOT NULL DEFAULT '', registro TEXT NOT NULL, creado INTEGER NOT NULL, w INTEGER, h INTEGER)`,
   `CREATE TABLE IF NOT EXISTS deudas_img (mov_id TEXT PRIMARY KEY, imagen TEXT NOT NULL)`,
+  /* [v4.4.0] Imágenes de los planes (hasta 4 por plan). Una fila por imagen (así ninguna fila de D1 se pasa del tamaño máximo); se sirven por /api/planes/imagen/ID.
+     Los datos del plan (datos.imgs) guardan solo { id, w, h } de cada una. */
+  `CREATE TABLE IF NOT EXISTS plan_imagenes (id TEXT PRIMARY KEY, post_id TEXT NOT NULL, orden INTEGER NOT NULL, imagen TEXT NOT NULL, w INTEGER, h INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS idx_planimg_post ON plan_imagenes(post_id, orden)`,
   `CREATE TABLE IF NOT EXISTS deudas_com (id TEXT PRIMARY KEY, mov_id TEXT NOT NULL, autor TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_deudas_com_mov ON deudas_com (mov_id)`,
 ];

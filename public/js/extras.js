@@ -433,7 +433,7 @@
     /* Cuando termina de cargar la tipografía las medidas cambian: se vuelven a calcular los títulos que ya están en pantalla */
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { cacheTit.clear(); document.querySelectorAll('.pol__titulo, .pol-titulo').forEach((e) => e.style.setProperty('--esc', ajusteTitulo(e.value !== undefined ? e.value : e.textContent).esc)); });
     const quitarMarcas = (t) => String(t || '').replace(/[*_~`#>]/g, '').replace(/\s+/g, ' ').trim();
-    const notaDe = (k) => A.srv.notas[k] || { titulo: '', descripcion: '', fecha: '' };
+    const notaDe = (k) => (P && P.previa && P.k === k ? P.nota : A.srv.notas[k]) || { titulo: '', descripcion: '', fecha: '' };   // [v4.5.0] en la vista previa (foto aún sin agregar) el título / descripción / día son un borrador local
     /* [v4.2.0] Día de la foto: el que se le puso a mano o, si no, el día en que se subió (AAAA-MM-DD). Se ve abajo a la izquierda, en la parte blanca. */
     const fechaDeFoto = (f) => notaDe(f.k).fecha || aLocal(f.creado);
     /* Ángulo fijo de cada foto (de -3° a 3°, siempre el mismo para la misma foto) */
@@ -482,7 +482,8 @@
     function refrescarTarjeta(k) {
       const t = A.cuerpo && A.cuerpo.querySelector(`.pol[data-k="${CSS.escape(k)}"]`); if (!t) return;
       const f = fotosDelAlbum().find((x) => x.k === k), n = notaDe(k), titulo = n.titulo || (f ? f.pie : '');
-      const el = t.querySelector('.pol__titulo'); el.textContent = titulo; el.style.setProperty('--esc', ajusteTitulo(titulo).esc);   // [v4.4.0] letra del tamaño justo para que entre if (f) t.querySelector('.pol__fecha').textContent = fmtFecha(fechaDeFoto(f));   // [v4.2.0] + la fecha
+      const el = t.querySelector('.pol__titulo'); el.textContent = titulo; el.style.setProperty('--esc', ajusteTitulo(titulo).esc);   // [v4.4.0] letra del tamaño justo para que entre
+      if (f) t.querySelector('.pol__fecha').textContent = fmtFecha(fechaDeFoto(f));   // [v4.2.0] + la fecha (v4.5.0: estaba pegada al comentario de arriba y no se ejecutaba)
       t.querySelector('.pol__nota').hidden = !n.descripcion;
     }
     function pintarAlbum() {
@@ -508,33 +509,43 @@
       programarRefresco(() => { M.cargarPerfiles(); cargarAlbumServidor(); pintarAlbum(); }, 8000);
     }
 
-    /* Agrega fotos desde el álbum: para cada una abre el editor de imágenes directo en RECORTAR; se guarda el recorte y la foto original completa.
-       La foto aparece al instante (con lo que se ve en el teléfono) y se manda al servidor en segundo plano; si lo rechaza, desaparece con un aviso. */
+    /* Agrega fotos desde el álbum. Para cada una: 1) el editor de imágenes directo en RECORTAR; 2) [v4.5.0] una VISTA PREVIA de la foto (como se verá en el álbum) donde se puede poner
+       título, día y descripción, con el botón "Añadir al Álbum" debajo; recién ahí se guarda (la recortada y la original completa). Cerrar la vista previa descarta esa foto.
+       Al añadirla aparece al instante y se manda al servidor en segundo plano; si lo rechaza, desaparece con un aviso. */
     async function agregarFotos(archivos) {
       const lista = archivos.filter((a) => a.type.startsWith('image/')).slice(0, 10);
       if (!lista.length) return void M.avisar('Elige una imagen.', 'error');
       for (let k = 0; k < lista.length; k++) {
+        const cont = lista.length > 1 ? `${k + 1} de ${lista.length}` : '';
         let editada;
-        try { editada = await window.EditorImagen.abrir(lista[k], { modo: 'recortar', proporcion: '1:1', ...(lista.length > 1 ? { contador: `${k + 1} de ${lista.length}` } : {}) }); } catch (e) { editada = lista[k]; }
+        try { editada = await window.EditorImagen.abrir(lista[k], { modo: 'recortar', proporcion: '1:1', ...(cont ? { contador: cont } : {}) }); } catch (e) { editada = lista[k]; }
         if (!editada) continue;                                             // la canceló: se sigue con la próxima
         try {
           const [rec, ori] = await Promise.all([M.comprimir(editada, { lado: 1280, maxChars: 1000000 }), M.comprimir(lista[k], { lado: 1600, maxChars: 1100000 })]);
-          const id = M.uuid(), f = { id, autor: M.yo(), creado: Date.now(), w: rec.w, h: rec.h, recortada: true, _src: rec.dataUrl, _srcOrig: ori.dataUrl, _pend: true };
+          const id = M.uuid(), creado = Date.now();
+          /* Vista previa: espera a que se toque "Añadir al Álbum" (devuelve el borrador) o se descarte (null) */
+          const nota = await abrirPolaroid({ k: 'a' + id, id, propia: true, src: rec.dataUrl, srcOrig: ori.dataUrl, autor: M.yo(), creado, pie: '' }, null, true, true, cont);
+          if (!nota) continue;
+          const f = { id, autor: M.yo(), creado, w: rec.w, h: rec.h, recortada: true, _src: rec.dataUrl, _srcOrig: ori.dataUrl, _pend: true };
+          const tiene = nota.titulo || nota.descripcion || nota.fecha;
+          if (tiene) { A.srv.notas['a' + id] = { titulo: nota.titulo || '', descripcion: nota.descripcion || '', fecha: nota.fecha || '', por: M.yo(), t: Date.now() }; A.notasPend.add('a' + id); }
           A.srv.fotos.unshift(f); A.firma = ''; A.quieto = true; pintarAlbum();
           M.api('/album', { metodo: 'POST', cuerpo: { id, recorte: rec.dataUrl, original: ori.dataUrl, w: rec.w, h: rec.h } })
-            .then(() => { delete f._pend; })
-            .catch((e) => { A.srv.fotos = A.srv.fotos.filter((x) => x !== f); A.firma = ''; if (P && P.k === 'a' + id) cerrarPolaroid(); pintarAlbum(); M.avisar(e.message || 'No se pudo agregar la foto.', 'error'); });
-          if (k === lista.length - 1) setTimeout(() => { const ff = fotosDelAlbum().find((x) => x.k === 'a' + id); if (ff && actual === 'album') abrirPolaroid(ff, A.cuerpo.querySelector(`.pol[data-k="a${id}"]`), true); }, 400);   // la última queda abierta para ponerle título
+            .then(() => { delete f._pend; if (!tiene) return; return M.api('/album/nota', { metodo: 'POST', cuerpo: { k: 'a' + id, titulo: nota.titulo || '', descripcion: nota.descripcion || '', fecha: nota.fecha || '' } }).then(() => { A.notasPend.delete('a' + id); }).catch((e) => M.avisar(e.message || 'La foto se añadió, pero no se pudo guardar su título.', 'error')); })
+            .catch((e) => { A.srv.fotos = A.srv.fotos.filter((x) => x !== f); delete A.srv.notas['a' + id]; A.notasPend.delete('a' + id); A.firma = ''; if (P && P.k === 'a' + id) cerrarPolaroid(); pintarAlbum(); M.avisar(e.message || 'No se pudo agregar la foto.', 'error'); });
         } catch (e) { M.avisar(e.message || 'No se pudo agregar la foto.', 'error'); }
       }
     }
 
     /* ---- Foto en primer plano ---- */
     let P = null;   // foto abierta: { k, el, cerrando, … }
-    function abrirPolaroid(f, origen, nueva = false) {
-      if (P) return;
+    /* [v4.5.0] previa = true: la foto todavía NO está en el álbum. Se ve igual que una foto del álbum (título, día, descripción en el dorso) pero con un botón "Añadir al Álbum" debajo;
+       nada se sube hasta tocarlo, y cerrar la ventana la descarta. Devuelve una promesa que se cumple con true (se añadió) o false (se descartó). */
+    function abrirPolaroid(f, origen, nueva = false, previa = false, contador = '') {
+      if (P) return Promise.resolve(false);
       const k = factorAnim(), n0 = notaDe(f.k), yoMismo = M.yo(), giro = giroDe(f.k);
-      P = { k: f.k, cerrando: false };
+      P = { k: f.k, cerrando: false, previa, nota: { titulo: '', descripcion: '', fecha: '' }, fin: null };
+      const promesa = new Promise((ok) => { P.fin = ok; }), esPrevia = previa;
       const el = h('div', { class: 'modal-fondo pol-foco', id: 'modalPolaroid', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Foto del álbum' });
       /* [v4.3.0] El título es un cuadro de hasta DOS líneas: no deja escribir más cuando ya no entra en la parte blanca del marco (ver ajustarTitulo) */
       const titulo = h('textarea', { class: 'pol-titulo', rows: '1', maxlength: String(LIM_TIT_ALBUM), placeholder: f.pie || 'Escribe un título…', 'aria-label': 'Título de la foto', autocomplete: 'off', enterkeyhint: 'done', spellcheck: 'false' });
@@ -565,14 +576,17 @@
       const dorso = h('div', { class: 'pol-cara pol-dorso', inert: true }, h('p', { class: 'pol-dorso__tit' }, icono('edit_note'), h('span', { text: 'Descripción' })), desc,
         h('div', { class: 'pol-dorso__pie' }, h('span', { class: 'pol-dorso__firma', text: '' }), btnVolver));
       const card = h('div', { class: 'pol-card' }, frente, dorso), volando = h('div', { class: 'pol-flip' }, card);
-      const info = h('div', { class: 'pol-info' }, h('span', { class: `pol-info__quien pol-info__quien--${f.autor}`, text: nombreDe(f.autor) }), h('span', { text: ` · subida el ${fmtFecha(aLocal(f.creado))}` }));   // [v4.2.0] la fecha de abajo del marco es la de la foto (editable); acá queda la de subida
-      if (f.propia && f.autor === yoMismo) info.append(h('button', { class: 'pol-info__borrar', type: 'button', onclick: borrar }, icono('delete'), h('span', { text: 'Borrar' })));
+      const info = h('div', { class: 'pol-info' }, h('span', { class: `pol-info__quien pol-info__quien--${f.autor}`, text: nombreDe(f.autor) }), h('span', { text: previa ? ` · vista previa${contador ? ' · ' + contador : ''}` : ` · subida el ${fmtFecha(aLocal(f.creado))}` }));   // [v4.2.0] la fecha de abajo del marco es la de la foto (editable); acá queda la de subida
+      if (!previa && f.propia && f.autor === yoMismo) info.append(h('button', { class: 'pol-info__borrar', type: 'button', onclick: borrar }, icono('delete'), h('span', { text: 'Borrar' })));
       const cerrarBtn = h('button', { class: 'pol-cerrar', type: 'button', 'aria-label': 'Cerrar', onclick: () => cerrarPolaroid() }, icono('close'));
-      el.append(h('div', { class: 'pol-foco__escena' }, volando, info), cerrarBtn);
+      const btnAnadir = previa ? h('button', { class: 'btn btn--yo btn--bloque pol-anadir', type: 'button', onclick: () => P && P.anadir && P.anadir() }, icono('add_photo_alternate'), h('span', { text: 'Añadir al Álbum' })) : null;   // [v4.5.0] solo en la vista previa
+      if (previa) el.classList.add('pol-foco--previa');
+      el.append(h('div', { class: 'pol-foco__escena' }, volando, info, btnAnadir), cerrarBtn);
       Object.assign(P, { el, volando, card, origen, giro, titulo, desc, frente, dorso, k: f.k, f });
       /* Guardado del título / la descripción: se manda 0,7 s después de dejar de escribir (y al cerrar); se ve al instante */
       const timers = {}, guardar = (campo) => {
         const valor = (campo === 'titulo' ? titulo : desc).value.trim(); clearTimeout(timers[campo]); delete timers[campo];
+        if (previa) { P.nota = { ...P.nota, [campo]: valor, por: yoMismo, t: Date.now() }; return; }   // [v4.5.0] vista previa: queda en el borrador, no se manda al servidor
         A.srv.notas[f.k] = { ...notaDe(f.k), [campo]: valor, por: yoMismo, t: Date.now() }; if (!A.srv.notas[f.k].titulo && !A.srv.notas[f.k].descripcion && !A.srv.notas[f.k].fecha) delete A.srv.notas[f.k];   // [v4.2.0] con un día puesto a mano la nota se conserva
         A.notasPend.add(f.k); refrescarTarjeta(f.k);
         M.api('/album/nota', { metodo: 'POST', cuerpo: { k: f.k, [campo]: valor } }).then(() => { if (!Object.keys(timers).length) A.notasPend.delete(f.k); }).catch((e) => M.avisar(e.message || 'No se pudo guardar.', 'error'));
@@ -593,6 +607,7 @@
       /* [v4.2.0] Cambiar el día: se ve al instante y se guarda enseguida. '' (o el mismo día en que se subió) = vuelve al día automático. */
       function ponerFecha(valor) {
         if (valor === fechaAuto) valor = '';
+        if (esPrevia) { P.nota = { ...P.nota, fecha: valor }; pintarFecha(); return; }   // [v4.5.0] vista previa: solo el borrador
         const previa = notaDe(f.k);
         A.srv.notas[f.k] = { ...previa, fecha: valor }; if (!A.srv.notas[f.k].titulo && !A.srv.notas[f.k].descripcion && !valor) delete A.srv.notas[f.k];
         A.notasPend.add(f.k); pintarFecha(); refrescarTarjeta(f.k); A.firma = '';
@@ -633,31 +648,56 @@
       document.addEventListener('keydown', P.teclas, true);
       el.addEventListener('mousedown', (e) => { if (e.target === el || e.target.classList.contains('pol-foco__escena')) cerrarPolaroid(); });
       if (nueva) setTimeout(() => { if (P && P.el === el) titulo.focus({ preventScroll: true }); }, 700 * k + 50);
+      /* [v4.5.0] "Añadir al Álbum" (solo vista previa): se cierra la ventana y la promesa se cumple con el borrador (título, descripción, día) para que quien llamó suba la foto */
+      P.anadir = () => { if (!P || P.cerrando) return; P.vaciar(); P.anadido = true; cerrarPolaroid(true); };
+      return promesa;
     }
-    /* [v4.3.0] Animación de borrado: unas líneas "cortan" la foto varias veces (de lado a lado, una tras otra), las tiras se separan y se desvanecen.
-       Cada tira es una copia de la cara de la foto recortada con clip-path (solo transform y opacity, que son baratos para el teléfono). Con animaciones apagadas no hace nada. */
+    /* [v4.5.0] Animación de borrado "a la fuerza": alguien enojado agarra la foto, la sacude y la RASGA por una línea irregular (de arriba hacia abajo, abriéndose en V);
+       cada mitad vuelve a rasgarse por otra línea dentada y los pedazos salen disparados / caen girando. Nada se corta limpio: todos los bordes son zigzag y llevan
+       una fibra blanca de papel arrancado. Cada pedazo es una copia de la cara de la foto con dos recortes (clip-path) estáticos; solo se animan transform y opacity
+       (baratos para el teléfono). Con animaciones apagadas no hace nada. Mantiene el contrato con cerrarPolaroid: P.cortada = true y ~1 s * factor de espera. */
     async function cortarPolaroid() {
       const k = factorAnim(); if (!P || !k) return;
       const { card, frente, volando } = P;
       if (P.atras) { P.atras = false; card.classList.remove('pol-card--girada'); frente.inert = false; await espera(330 * k); }
-      const N = 5, tira = (i) => { const c = frente.cloneNode(true); c.classList.add('pol-trozo'); c.removeAttribute('inert'); c.setAttribute('aria-hidden', 'true'); c.querySelectorAll('button,textarea,input').forEach((x) => { x.tabIndex = -1; x.disabled = true; });
-        c.style.cssText = `--i:${i}; --recorte-arriba:${(i / N) * 100}%; --recorte-abajo:${(1 - (i + 1) / N) * 100}%; --dx:${(i % 2 ? 1 : -1) * (14 + i * 5)}px; --dy:${(i - (N - 1) / 2) * 16}px; --rot:${(i % 2 ? 1 : -1) * (3 + i * 1.6)}deg;`; return c; };
-      const capa = h('div', { class: 'pol-cortes', 'aria-hidden': 'true', style: `--cortes-ms:${Math.round(1000 * k)}ms` },
-        ...Array.from({ length: N }, (_, i) => tira(i)),
-        ...Array.from({ length: N - 1 }, (_, i) => h('span', { class: 'pol-corte' + (i % 2 ? ' pol-corte--der' : ''), style: `--i:${i}; --y:${((i + 1) / N) * 100}%` })));
+      const R = (a, b) => a + Math.random() * (b - a), r1 = (v) => Math.round(v * 10) / 10;
+      /* Línea de rasgado de arriba a abajo (x en %, y de 0 a 100) con dientes irregulares */
+      const rasgo1 = (() => { const n = 13, x0 = R(40, 50), x1 = R(50, 60); return Array.from({ length: n + 1 }, (_, i) => [r1(x0 + (x1 - x0) * i / n + (i % 2 ? 1 : -1) * R(1.5, 5.5)), r1(100 * i / n)]); })();
+      /* Línea de rasgado de lado a lado (una por mitad), también dentada */
+      const rasgo2 = () => { const n = 11, y0 = R(36, 62), y1 = R(36, 62); return Array.from({ length: n + 1 }, (_, i) => [r1(100 * i / n), r1(y0 + (y1 - y0) * i / n + (i % 2 ? 1 : -1) * R(1.5, 5))]); };
+      const lista = (pts) => pts.map(([x, y]) => `${x}% ${y}%`).join(', '), inv = (pts) => pts.slice().reverse();
+      const poli = (pts) => pts.map(([x, y]) => `${x},${y}`).join(' ');
+      const clon = () => { const c = frente.cloneNode(true); c.removeAttribute('inert'); c.setAttribute('aria-hidden', 'true'); c.querySelectorAll('button,textarea,input').forEach((x) => { x.tabIndex = -1; x.disabled = true; }); return c; };
+      const fibra = (...lineas) => { const f = h('div', { class: 'pol-fibras' }); f.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${lineas.map(([pts, cls]) => `<polyline class="${cls}" points="${poli(pts)}" pathLength="1"/>`).join('')}</svg>`; return f; };
+      const mitad = (lado) => {
+        const izq = lado === 'a', r2 = rasgo2(), dir = izq ? -1 : 1;
+        const c1 = `polygon(${izq ? '0% 0%' : '100% 0%'}, ${lista(rasgo1)}, ${izq ? '0% 100%' : '100% 100%'})`;   // la mitad (izquierda o derecha) de la línea 1
+        const arriba = `polygon(0% 0%, 100% 0%, ${lista(inv(r2))})`, abajo = `polygon(0% 100%, 100% 100%, ${lista(inv(r2))})`;   // antes / después de la línea 2
+        const dentro = (rasgo2Poly) => h('div', { class: 'pol-rasga__c1', style: `clip-path:${c1}` }, h('div', { class: 'pol-rasga__c2', style: `clip-path:${rasgo2Poly}` }, clon()));
+        const bordeMio = r2.filter(([x]) => (izq ? x <= 58 : x >= 42));
+        const trozo = (esArriba) => h('div', { class: 'pol-rasga__trozo pol-rasga__trozo--' + (esArriba ? 'arriba' : 'abajo'),
+          style: `--tx:${r1(dir * (esArriba ? R(70, 120) : R(10, 50)))}px; --ty:${r1(esArriba ? R(-30, 10) : R(150, 230))}px; --tr:${r1(dir * (esArriba ? R(18, 40) : R(-30, 30)))}deg;` },
+          dentro(esArriba ? arriba : abajo), fibra([rasgo1, 'pol-fibra--1'], [bordeMio, 'pol-fibra--2']));
+        return h('div', { class: 'pol-rasga__mitad pol-rasga__mitad--' + lado, style: `--dx:${r1(dir * R(26, 44))}px; --dy:${r1(R(-8, 12))}px; --rot:${r1(dir * R(10, 17))}deg; --sac:${r1(R(2, 4))}px;` }, trozo(true), trozo(false));
+      };
+      const capa = h('div', { class: 'pol-rasga', 'aria-hidden': 'true', style: `--rasga-ms:${Math.round(1100 * k)}ms` }, mitad('a'), mitad('b'));
       volando.append(capa); card.style.visibility = 'hidden'; P.el.querySelector('.pol-info').style.opacity = '0'; P.cortada = true;
-      await espera(1000 * k);
+      await espera(1050 * k);
     }
     function limpiarPolaroid() {
       if (!P) return; const { el, origen, obs, teclas } = P;
       if (obs) obs.disconnect(); document.removeEventListener('keydown', teclas, true);
       if (origen && origen.isConnected) origen.style.visibility = '';
-      el.remove(); P = null;
+      const { fin, anadido, nota } = P; el.remove(); P = null;
+      if (fin) fin(anadido ? nota : null);   // [v4.5.0] vista previa: devuelve el borrador si se añadió, o null si se descartó
       if (actual === 'album') pintarAlbum();
     }
     /* Cierra: si estaba dada vuelta se endereza; la foto vuelve volando a su lugar en el álbum (o se achica y se va si ya no está) y el fondo se aclara */
     async function cerrarPolaroid(sinVolver = false) {
-      if (!P || P.cerrando) return; P.cerrando = true;
+      if (!P || P.cerrando) return;
+      /* [v4.5.0] Vista previa con algo escrito: antes de descartarla se pregunta (así un toque afuera no borra lo escrito) */
+      if (P.previa && !P.anadido) { P.vaciar(); if ((P.nota.titulo || P.nota.descripcion) && !(await M.confirmar({ titulo: '¿Descartar esta foto?', texto: 'Todavía no se agregó al álbum: se pierde la foto y lo que escribiste.', boton: 'Descartar', icono: 'delete' }))) return; if (!P || P.cerrando) return; }
+      P.cerrando = true;
       const { el, volando, card, origen, giro, k: clave } = P, k = factorAnim();
       P.vaciar();
       if (P.atras) { card.classList.remove('pol-card--girada'); P.frente.inert = false; await espera(330 * k); }
