@@ -350,12 +350,12 @@
     $('formDia').addEventListener('submit', async (e) => {
       e.preventDefault();
       const nombre = f.nombre.value.trim(); f.error.textContent = '';
-      if (!nombre) { f.error.textContent = 'Ponle un nombre a la fecha.'; f.nombre.focus(); return; }
-      if (!f.fecha.value) { f.error.textContent = 'Elige la fecha.'; return; }
+      if (!nombre) { M.falta(f.nombre, 'Ponle un nombre a la fecha.', f.error); return; }   // [v4.0.0] lleva al campo, tiembla y se pone rojo
+      if (!f.fecha.value) { M.falta(f.fecha, 'Elige la fecha.', f.error); return; }
       const [a, m, d] = f.fecha.value.split('-').map(Number);
       const cuerpoDia = { dia: d, mes: m, anio: recurrente ? null : a, nombre, descripcion: f.desc.value.trim(), color: colorElegido, categoria: catElegida, recordar: f.aviso.value === '' ? null : Number(f.aviso.value) };
       if (f.rango.checked) {
-        if (!f.fin.value) { f.error.textContent = 'Elige el último día del rango.'; return; }
+        if (!f.fin.value) { M.falta(f.fin, 'Elige el último día del rango.', f.error); return; }
         const [fa, fm, fd] = f.fin.value.split('-').map(Number);
         if (f.fin.value <= f.fecha.value || fa !== a) { f.error.textContent = 'El rango tiene que terminar después de empezar y dentro del mismo año.'; return; }
         cuerpoDia.finDia = fd; cuerpoDia.finMes = fm;

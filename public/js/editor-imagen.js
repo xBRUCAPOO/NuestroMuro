@@ -47,7 +47,7 @@
       try { base = await cargar(archivo); } catch (e) { return resolver(archivo); }   // no se puede leer: se sigue con el archivo tal cual (la app avisará si no sirve)
       const paleta = colores();
       /* Estado de edición */
-      let modo = 'dibujar', trazos = [], textos = [], sel = -1, color = paleta[2] || '#fff', nivelPincel = 4, nivelTexto = 5, pila = [], escala = 1, proporcion = 'libre', rec = null;
+      let modo = 'dibujar', trazos = [], textos = [], sel = -1, color = paleta[2] || '#fff', nivelPincel = 4, nivelTexto = 5, pila = [], escala = 1, proporcion = PROPORCIONES.some((x) => x[0] === opciones.proporcion) ? opciones.proporcion : 'libre', rec = null;   // [v4.0.0] opciones.proporcion = proporción con la que arranca el recorte (el álbum usa '1:1')
 
       /* ----- Estructura ----- */
       const lienzo = el('canvas', { class: 'ei__lienzo' }), capaRec = el('div', { class: 'ei__recorte', hidden: true },
@@ -231,7 +231,8 @@
       const alTeclear = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); cerrar(null); } };
       window.addEventListener('resize', alCambiarTamano); document.addEventListener('keydown', alTeclear, true);
 
-      cambiarModo('dibujar'); requestAnimationFrame(() => { medirEscenario(); pintar(); });
+      cambiarModo(opciones.modo === 'recortar' ? 'recortar' : 'dibujar');   // [v4.0.0] opciones.modo = 'recortar' abre el editor directo en el recorte (lo usa el álbum)
+      requestAnimationFrame(() => { medirEscenario(); if (modo === 'recortar') iniciarRecorte(); pintar(); });   // [v4.0.0] si arranca en RECORTAR, el marco se arma ya con el tamaño medido
     });
   }
 

@@ -11,8 +11,10 @@
 import { json, bd } from '../_lib/comun.js';
 import { otorgarSeguro } from '../_lib/logros.js';   // [v3.6.0] logros (Cállese el hocico)
 
-const COLS = 'id, de, tipo, post_id, texto, creado, leida';
-const aAviso = (r) => ({ id: r.id, de: r.de, tipo: r.tipo, post: r.post_id || '', texto: r.texto, creado: r.creado, leida: !!r.leida });
+const COLS = 'id, de, tipo, post_id, texto, creado, leida, extra';   // [v4.0.0] + extra
+/* [v4.0.0] extra = datos para dibujar el aviso (ej. { prog: { antes, despues, total } } al marcar / desmarcar en una lista); si está dañado se ignora */
+const leerExtra = (t) => { try { const e = t ? JSON.parse(t) : null; return e && typeof e === 'object' ? e : undefined; } catch (err) { return undefined; } };
+const aAviso = (r) => ({ id: r.id, de: r.de, tipo: r.tipo, post: r.post_id || '', texto: r.texto, creado: r.creado, leida: !!r.leida, extra: leerExtra(r.extra) });
 
 export async function onRequestGet({ request, env, data }) {
   const db = await bd(env), yo = data.quien;

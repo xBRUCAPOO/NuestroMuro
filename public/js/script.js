@@ -433,10 +433,25 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => $('claveAcceso').focus(), 60);
   }
   let salidaEnCurso = Promise.resolve();                                    // v2.7: cierre de sesión en el servidor que todavía no terminó
+  /* [v4.0.0] CAMPO OBLIGATORIO SIN COMPLETAR. Qué hace: si se intenta seguir sin hacer algo obligatorio, se muestra el mensaje, la pantalla lleva (con scroll suave) al campo que falta,
+     el campo tiembla y se pone ROJO unos segundos (o hasta que se empiece a completar). Para qué sirve: que se vea al instante qué falta, en TODOS los formularios (publicar, categoría, entrada de perfil,
+     fecha, acceso…). destino = elemento o id; mensaje = texto del error; error = el <p> de error del formulario (opcional). Se comparte con calendario.js y extras.js por el puente (falta). */
+  function faltaCampo(destino, mensaje, error) {
+    const el = typeof destino === 'string' ? $(destino) : destino; if (!el) return;
+    if (error) error.textContent = mensaje;
+    const caja = el.closest('.campo') || el;
+    caja.classList.remove('campo--falta'); void caja.offsetWidth;          // reinicia la animación si ya estaba roja
+    caja.classList.add('campo--falta');
+    const hay = el.matches('input, textarea, select') ? el : el.querySelector('input:not([type=hidden]), textarea, select');
+    caja.scrollIntoView({ block: 'center', behavior: document.documentElement.dataset.anim === 'ninguna' ? 'auto' : 'smooth' });
+    if (hay) setTimeout(() => hay.focus({ preventScroll: true }), 300);
+    clearTimeout(caja._faltaT); caja._faltaT = setTimeout(() => caja.classList.remove('campo--falta'), 3500);
+    (hay || el).addEventListener('input', () => caja.classList.remove('campo--falta'), { once: true });   // al empezar a completarlo deja de estar rojo
+  }
   formAcceso.addEventListener('submit', async (e) => {
     e.preventDefault();
     const clave = $('claveAcceso').value;
-    if (!clave) { $('errorAcceso').textContent = 'Escribe la contraseña.'; return; }
+    if (!clave) { faltaCampo('claveAcceso', 'Escribe la contraseña.', $('errorAcceso')); return; }   // [v4.0.0] lleva al campo y tiembla
     const boton = $('btnEntrar'); boton.disabled = true;
     try {
       await salidaEnCurso;                                                  // v2.7: si se acaba de cerrar sesión, se espera a que el servidor termine (si no, borraría la sesión nueva)
@@ -640,6 +655,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   /* Días de un plan a partir de lo que mandó el formulario (igual que construirDatos en comun.js): fechas sueltas conservan el estado de los días
      que ya estaban; con estados + "antes" se respeta lo elegido y, si hay un día seguro, los demás quedan descartados */
+  /* [v4.0.0] Aviso del plan: las mismas opciones que "Avisarme" del calendario (null = sin aviso; N = desde N días antes del día seguro hasta ese día). Por defecto: 1 día antes (lo que ya hacían los planes) */
+  const PLAN_AVISOS = [[null, 'Sin aviso'], [0, 'Solo el mismo día'], [1, '1 día antes'], [2, '2 días antes'], [3, '3 días antes'], [7, '1 semana antes'], [15, '15 días antes'], [30, '1 mes antes']];
+  function ponerAvisoPlan(v) {
+    const sel = $('planAviso'); if (!sel) return;
+    if (!sel.options.length) sel.replaceChildren(...PLAN_AVISOS.map(([n, t]) => h('option', { value: n == null ? '' : String(n), text: t })));
+    sel.value = v === undefined ? '1' : v == null ? '' : String(v);
+  }
+  const leerAvisoPlan = () => { const sel = $('planAviso'); return !sel || sel.value === '' ? null : Number(sel.value); };
   function planLocal(previo, e) {
     const crudo = Array.isArray(e.dias) ? e.dias : [], conEstados = crudo.some((x) => x && typeof x === 'object'), mapa = new Map();
     crudo.forEach((x) => { const f = typeof x === 'string' ? x : x && x.f; if (f) mapa.set(f, conEstados && x && ORDEN_ESTADOS.includes(x.e) ? x.e : 'posible'); });
@@ -659,9 +682,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return { f, e: 'descartado' };
       });
     }
-    return { dias: r.dias, antes: r.antes, hora: e.hora || '', lugar: String(e.lugar || '').trim() };
+    return { dias: r.dias, antes: r.antes, hora: e.hora || '', lugar: String(e.lugar || '').trim(), aviso: e.aviso === undefined ? (previo.aviso === undefined ? 1 : previo.aviso) : e.aviso };   // [v4.0.0] + aviso
   }
-  const claveDePlan = (d) => JSON.stringify([(d.dias || []).map((x) => x.f), d.hora || '', d.lugar || '']);   // lo que cuenta como "editar" un plan (no el estado de los días)
+  const claveDePlan = (d) => JSON.stringify([(d.dias || []).map((x) => x.f), d.hora || '', d.lugar || '', d.aviso === undefined ? 1 : d.aviso]);   // [v4.0.0] cambiar el aviso también cuenta como editar   // lo que cuenta como "editar" un plan (no el estado de los días)
   /* v3.0: elemento de lista como lo guarda el servidor: texto, si está hecho, responsable (para) y quién lo completó (por) */
   const itemLocal = (i) => ({ t: i.t, hecho: !!i.hecho, ...(i.para ? { para: i.para } : {}), ...(i.hecho && i.por ? { por: i.por } : {}) });
   /* Publicación nueva tal como se va a ver (la misma que armará el servidor) */
@@ -1498,6 +1521,18 @@ document.addEventListener('DOMContentLoaded', () => {
      ============================================================ */
   const TIPO_AVISO_TXT = { post: 'Nueva publicación', corazon: 'Corazón', comentario: 'Comentario', voto: 'Voto', tarea: 'Lista', dia: 'Día del plan', editar: 'Publicación editada', borrar: 'Publicación eliminada', categoria: 'Categoría', fecha: 'Calendario de amor', novedad: 'Novedades' };
   const MAX_AVISOS_FLOTANTES = 3, DURACION_AVISO = 6000;
+  /* [v4.0.0] Barra de progreso de una lista dentro de la notificación (solo los avisos de "marcó / desmarcó" la traen en a.extra.prog = { antes, despues, total }).
+     BLANCO = el progreso que había y se mantiene, VERDE = lo que avanzó al marcar, ROJO = lo que retrocedió al desmarcar. Devuelve null si el aviso no tiene progreso. */
+  function barraAviso(a) {
+    const p = a.extra && a.extra.prog; if (!p || !p.total) return null;
+    const pc = (n) => Math.round(n * 100 / p.total), antes = pc(p.antes), despues = pc(p.despues), base = Math.min(antes, despues);
+    return h('span', { class: 'aviso-prog', role: 'img', 'aria-label': `Progreso de la lista: de ${antes}% a ${despues}%` },
+      h('span', { class: 'aviso-prog__pista' },
+        h('span', { class: 'aviso-prog__tramo aviso-prog__base', style: `--ini:0%;--ancho:${base}%` }),
+        despues > antes ? h('span', { class: 'aviso-prog__tramo aviso-prog__gana', style: `--ini:${base}%;--ancho:${despues - antes}%` }) : null,
+        despues < antes ? h('span', { class: 'aviso-prog__tramo aviso-prog__pierde', style: `--ini:${base}%;--ancho:${antes - despues}%` }) : null),
+      h('span', { class: 'aviso-prog__txt', text: `${p.despues} de ${p.total} · ${despues}%` }));
+  }
   let cajaAvisos = null;
   function mostrarAvisoFlotante(a) {
     if (!cajaAvisos) { cajaAvisos = h('div', { class: 'avisos-flota', 'aria-live': 'polite' }); document.body.append(cajaAvisos); }
@@ -1505,7 +1540,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const foto = de === 'sistema' ? h('span', { class: 'avatar avatar--sistema', title: 'Nuestro Muro' }, h('img', { src: '/icons/icon-192.png', alt: 'Nuestro Muro', decoding: 'async', draggable: 'false' })) : avatar(de);
     const card = h('div', { class: 'aviso-card', 'data-de': de, role: 'status' },
       h('span', { class: 'aviso-card__foto' }, foto, h('span', { class: 'aviso-card__tipo-icono' }, icono(ICONO_AVISO[a.tipo] || 'notifications', true))),
-      h('span', { class: 'aviso-card__txt' }, h('strong', { class: 'aviso-card__tipo', text: TIPO_AVISO_TXT[a.tipo] || 'Notificación' }), h('span', { class: 'aviso-card__msg', text: a.texto })));
+      h('span', { class: 'aviso-card__txt' }, h('strong', { class: 'aviso-card__tipo', text: TIPO_AVISO_TXT[a.tipo] || 'Notificación' }), h('span', { class: 'aviso-card__msg', text: a.texto }), barraAviso(a)));   // [v4.0.0] + barra de progreso de la lista
     let timer = 0, x0 = 0, y0 = 0, dx = 0, dy = 0, arrastra = false, cerrada = false;
     const quitar = (dir) => {                                           // dir: -1 izquierda, 1 derecha, 0 arriba/sin dirección (se va sola)
       if (cerrada) return; cerrada = true; clearTimeout(timer);
@@ -1540,7 +1575,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('notifLista').replaceChildren(...(avisos.length ? avisos.map((a) => h('li', { class: 'notif' + (resaltarAvisos.has(a.id) ? ' notif--nueva' : '') + (a.post || a.tipo === 'fecha' || a.tipo === 'novedad' ? ' notif--enlace' : '') + ` notif--de-${a.de === 'M' || a.de === 'xB' ? a.de : 'sistema'}` },   // v3.0: el ícono toma el color de quien hizo el aviso
       h('button', { class: 'notif__boton', type: 'button', disabled: !a.post && a.tipo !== 'fecha' && a.tipo !== 'novedad', onclick: () => { cerrarModal($('modalNotif')); if (a.tipo === 'fecha') mostrarVista('calendario'); else if (a.tipo === 'novedad') abrirNovedades(); else irAPost(a.post); } },   // v3.0: un aviso del calendario lleva al calendario
         a.de === 'M' || a.de === 'xB' ? avatar(a.de, 'avatar--chico') : h('span', { class: 'avatar avatar--chico avatar--sistema', title: 'Nuestro Muro' }, h('img', { src: '/icons/icon-192.png', alt: 'Nuestro Muro', decoding: 'async', draggable: 'false' })),   // v3.0: los avisos automáticos (calendario, novedades) llevan el ícono de la app, no la carta de M
-        h('span', { class: 'notif__texto' }, h('span', { class: 'notif__msg', text: a.texto }), h('span', { class: 'notif__hora', text: hora(a.creado) })),
+        h('span', { class: 'notif__texto' }, h('span', { class: 'notif__msg', text: a.texto }), barraAviso(a), h('span', { class: 'notif__hora', text: hora(a.creado) })),   // [v4.0.0] + barra de progreso de la lista
         icono(ICONO_AVISO[a.tipo] || 'notifications', a.tipo === 'corazon')))) : [h('li', { class: 'notif__vacio', text: 'Todavía no hay notificaciones. Acá van a aparecer los comentarios, corazones, votos y demás que haga la otra persona.' })]));
   }
   async function abrirPanelAvisos() {
@@ -1684,6 +1719,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('campoTexto').hidden = false;                                       // v2.7: TODOS los tipos tienen texto; en la lista y la encuesta es la descripción
     $('etiquetaTexto').textContent = tipo === 'nota' ? 'Texto' : (tipo === 'link' ? 'Comentario (opcional)' : 'Descripción (opcional)');
     $('campoUrl').hidden = tipo !== 'link';
+    if ($('campoAvisoPlan')) $('campoAvisoPlan').hidden = tipo !== 'plan';   // [v4.0.0] el selector de aviso solo se ve en los planes
     if ($('campoPlan')) $('campoPlan').hidden = tipo !== 'plan';   // v2.4.1: tolera un index.html viejo sin el campo del plan                              // v2.3: calendario de días + hora y lugar opcionales
     if (tipo === 'plan') { pintarCalendario(); if (cal) cal.cargar().then(pintarCalendario); }   // v3.0: se vuelven a pedir las fechas importantes para marcarlas en el selector de días
     $('campoLimite').hidden = !['lista', 'encuesta'].includes(tipo);       // v3.0: fecha límite opcional (lista y encuesta)
@@ -1769,6 +1805,7 @@ document.addEventListener('DOMContentLoaded', () => {
     formDias = { dias: [], antes: {} }; formDiasTocados = false; mesCalendario = primerDiaDelMes(new Date());   // v2.3: plan nuevo sin días elegidos, calendario en el mes actual
     elegirTipo('nota');
     catsElegidas = new Set(); pintarCatsComposer(); reiniciarVistaTexto();   // v2.1: sin categoría y sin vista previa al empezar
+    ponerAvisoPlan();                                                    // [v4.0.0] el aviso del plan empieza en "1 día antes"
     ponerCompartido(false, true);                                        // [v3.3] el interruptor "los 2 pueden editar" empieza APAGADO
     abrirModal($('modalNuevo')); setTimeout(() => $('nuevoTituloCampo').focus(), 80);   // [v3.2] al abrir una publicación nueva el cursor va al TÍTULO (antes iba al texto)
   }
@@ -1782,7 +1819,7 @@ document.addEventListener('DOMContentLoaded', () => {
     formDias = p.tipo === 'plan' ? clonarDias(p.datos) : { dias: [], antes: {} }; formDiasTocados = false;   // v2.6: con el tipo que tiene cada día
     mesCalendario = primerDiaDelMes(formDias.dias.length ? aFecha(formDias.dias[0].f) : new Date());
     elegirTipo(p.tipo);
-    if (p.tipo === 'plan' && $('planHora')) { $('planHora').value = p.datos.hora || ''; $('planLugar').value = p.datos.lugar || ''; }
+    if (p.tipo === 'plan' && $('planHora')) { $('planHora').value = p.datos.hora || ''; $('planLugar').value = p.datos.lugar || ''; ponerAvisoPlan(p.datos.aviso); }   // [v4.0.0] + aviso
     $('nuevoTituloCampo').value = p.titulo; $('nuevoTexto').value = p.texto; $('nuevoUrl').value = p.url;
     if (p.tipo === 'lista') { $('filasItems').replaceChildren(); (p.datos.items || []).forEach((i) => agregarFila(i.t, i.hecho, i.para, i.por)); }
     $('listaLimite').value = (p.tipo === 'lista' || p.tipo === 'encuesta') && p.datos.limite ? p.datos.limite : '';   // v3.0: fecha límite actual
@@ -2357,7 +2394,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('formCategoria').addEventListener('submit', (e) => {
     e.preventDefault();
     const nombre = $('catNombre').value.trim();
-    if (!nombre) { $('errorCat').textContent = 'Ponle un nombre a la categoría.'; $('catNombre').focus(); return; }
+    if (!nombre) { faltaCampo('catNombre', 'Ponle un nombre a la categoría.', $('errorCat')); return; }   // [v4.0.0]
     if (categorias.some((c) => c.nombre.toLowerCase() === nombre.toLowerCase())) { $('errorCat').textContent = 'Ya existe una categoría con ese nombre.'; return; }
     /* v2.7: la categoría aparece al instante (con un id propio que el servidor respeta); si el servidor la rechaza se quita y sale un aviso */
     const cat = { id: uuid(), nombre, icono: iconoCat, autor: yo, creado: Date.now() };
@@ -2415,30 +2452,30 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!editando || editando.autor === yo) cuerpo.compartido = $('switchCompartido').getAttribute('aria-checked') === 'true';   // [v3.3] "los 2 pueden editar" (solo lo manda quien la subió)
     const filas = [...$('filasItems').children].map((f) => ({ t: f.querySelector('textarea').value.trim(), hecho: !!f._hecho, ...(f._para ? { para: f._para } : {}), ...(f._hecho && f._por ? { por: f._por } : {}) })).filter((f) => f.t);   // v3.0: + responsable y quién la completó
 
-    if (tipo === 'nota' && !cuerpo.texto && !cuerpo.titulo) return void (error.textContent = 'Escribe algo en la nota.');
-    if (tipo === 'lista') { if (!filas.length) return void (error.textContent = 'Agrega al menos un elemento.'); cuerpo.datos.items = filas; if ($('listaLimite').value) cuerpo.datos.limite = $('listaLimite').value; else if (editando) cuerpo.datos.limite = ''; }   // v3.0: fecha límite opcional
+    if (tipo === 'nota' && !cuerpo.texto && !cuerpo.titulo) return void faltaCampo('nuevoTexto', 'Escribe algo en la nota.', error);   // [v4.0.0] lleva al campo, tiembla y se pone rojo
+    if (tipo === 'lista') { if (!filas.length) return void faltaCampo('campoItems', 'Agrega al menos un elemento.', error); cuerpo.datos.items = filas; if ($('listaLimite').value) cuerpo.datos.limite = $('listaLimite').value; else if (editando) cuerpo.datos.limite = ''; }   // v3.0: fecha límite opcional
     if (tipo === 'encuesta') {
-      if (!cuerpo.titulo) return void (error.textContent = 'Escribe la pregunta.');
+      if (!cuerpo.titulo) return void faltaCampo('nuevoTituloCampo', 'Escribe la pregunta.', error);
       if (!editando) {                                                  // v2.7: al editar una encuesta no se tocan las opciones
-        if (filas.length < 2) return void (error.textContent = 'Agrega al menos 2 opciones.');
+        if (filas.length < 2) return void faltaCampo('campoItems', 'Agrega al menos 2 opciones.', error);
         cuerpo.datos.opciones = filas.map((f) => f.t);
       }
       if ($('listaLimite').value) cuerpo.datos.limite = $('listaLimite').value; else if (editando) cuerpo.datos.limite = '';   // v3.0: fecha límite opcional (también al editar una encuesta)
     }
     if (tipo === 'plan') {                                              // v2.3: nombre + al menos un día; hora y lugar son opcionales
-      if (!cuerpo.titulo) return void (error.textContent = 'Ponle un nombre al plan.');
-      if (!formDias.dias.length) return void (error.textContent = 'Elige al menos un día en el calendario.');
+      if (!cuerpo.titulo) return void faltaCampo('nuevoTituloCampo', 'Ponle un nombre al plan.', error);
+      if (!formDias.dias.length) return void faltaCampo('campoPlan', 'Elige al menos un día en el calendario.', error);
       /* v2.6: al crear se mandan los días con su tipo; al editar solo si se tocó el calendario (si no, solo las fechas y se conservan los tipos guardados) */
       const diasEnviar = !editando || formDiasTocados ? formDias.dias.map((x) => ({ f: x.f, e: x.e })) : formDias.dias.map((x) => x.f);
-      cuerpo.datos = { dias: diasEnviar, antes: formDias.antes, hora: $('planHora') ? $('planHora').value : '', lugar: $('planLugar') ? $('planLugar').value.trim() : '' };
+      cuerpo.datos = { dias: diasEnviar, antes: formDias.antes, hora: $('planHora') ? $('planHora').value : '', lugar: $('planLugar') ? $('planLugar').value.trim() : '', aviso: leerAvisoPlan() };   // [v4.0.0] + aviso (días antes; null = sin aviso)
     }
     if (tipo === 'link') {
       cuerpo.url = arreglarUrl($('nuevoUrl').value);
-      if (!cuerpo.url) return void (error.textContent = 'Pega la dirección del link.');
-      try { new URL(cuerpo.url); } catch (x) { return void (error.textContent = 'Esa dirección no es válida.'); }
+      if (!cuerpo.url) return void faltaCampo('nuevoUrl', 'Pega la dirección del link.', error);
+      try { new URL(cuerpo.url); } catch (x) { return void faltaCampo('nuevoUrl', 'Esa dirección no es válida.', error); }
     }
     if (tipo === 'foto' && !editando) {
-      if (!foto) return void (error.textContent = 'Elige una foto.');
+      if (!foto) return void faltaCampo('campoFoto', 'Elige una foto.', error);
       cuerpo.imagen = foto.dataUrl; cuerpo.datos.w = foto.w; cuerpo.datos.h = foto.h;
     }
 
@@ -2474,7 +2511,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (c.tipo === 'plan') {
       formDias = { dias: (c.datos.dias || []).map((x) => ({ f: x.f, e: x.e })), antes: { ...(c.datos.antes || {}) } }; formDiasTocados = true;
-      if ($('planHora')) { $('planHora').value = c.datos.hora || ''; $('planLugar').value = c.datos.lugar || ''; }
+      if ($('planHora')) { $('planHora').value = c.datos.hora || ''; $('planLugar').value = c.datos.lugar || ''; ponerAvisoPlan(c.datos.aviso); }   // [v4.0.0] + aviso
       if (formDias.dias.length) mesCalendario = primerDiaDelMes(aFecha(formDias.dias[0].f));
       pintarCalendario();
     }
@@ -2486,7 +2523,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* v3.0: "foto" del contenido de cada formulario (para saber si hay cambios sin guardar; ver permitirSalida) */
   instantaneas.modalNuevo = () => JSON.stringify([
     $('nuevoTituloCampo').value, $('nuevoTexto').value, $('nuevoUrl').value, [...$('filasItems').querySelectorAll('textarea')].map((i) => i.value),
-    $('planHora') ? $('planHora').value : '', $('planLugar') ? $('planLugar').value : '', formDias, foto ? foto.dataUrl.length : 0, [...catsElegidas].sort(),
+    $('planHora') ? $('planHora').value : '', $('planLugar') ? $('planLugar').value : '', $('planAviso') ? $('planAviso').value : '', formDias, foto ? foto.dataUrl.length : 0, [...catsElegidas].sort(),
     [...$('filasItems').children].map((f) => f._para || ''), $('listaLimite') ? $('listaLimite').value : '', $('switchCompartido').getAttribute('aria-checked')]);   // [v3.3] + interruptor
   instantaneas.modalCategoria = () => JSON.stringify([$('catNombre').value, iconoCat]);
   instantaneas.modalEntrada = () => JSON.stringify([$('entTituloCampo').value, $('entTexto').value, entIcono, entImgs.map((i) => i.id)]);
@@ -2579,7 +2616,7 @@ document.addEventListener('DOMContentLoaded', () => {
      Qué hace: js/calendario.js dibuja el calendario; acá se le entrega lo que necesita (puente) y se conecta el botón de la barra superior.
      Para qué sirve: ver y agregar fechas importantes, y que el selector de días de un plan muestre lo que ya hay en cada día. */
   const cal = window.Calendario ? window.Calendario.iniciar({
-    h, $, icono, api, avisar, abrirModal, cerrarModal, intentarCerrar, confirmar, md, instantaneas, marcarLimpio, normalizar,
+    h, $, icono, api, avisar, abrirModal, cerrarModal, intentarCerrar, confirmar, md, instantaneas, marcarLimpio, normalizar, falta: faltaCampo,   // [v4.0.0] falta: campo obligatorio (tiembla y se pone rojo)
     yo: () => yo, hoy: hoyISO,
     /* "Ir al plan" desde una fecha ligada: vuelve al muro y lleva a la publicación */
     irAlPlan: (id) => { mostrarVista('muro'); setTimeout(() => irAPost(id), 60); },
@@ -2589,7 +2626,7 @@ document.addEventListener('DOMContentLoaded', () => {
      Qué hace: js/extras.js dibuja todo eso; acá se le entrega lo que necesita (puente) y se conectan sus avisos (cambios en el muro y en las fechas).
      Para qué sirve: que script.js no siga creciendo y que cada función nueva viva en un solo lugar. */
   const extras = window.Extras ? window.Extras.iniciar({
-    h, $, icono, api, avisar, avatar, uuid, confirmar, abrirVisor,
+    h, $, icono, api, avisar, avatar, uuid, confirmar, abrirVisor, falta: faltaCampo, abrirModal, cerrarModal, comprimir: comprimirFoto,   // [v4.0.0] el álbum abre su foto en una ventana y agrega fotos comprimidas   // [v4.0.0] falta: campo obligatorio (tiembla y se pone rojo)
     yo: () => yo, hoy: hoyISO, cal: () => cal, anim: () => Prefs.anim,
     ir: (v) => mostrarVista(v), sonar: (n) => Prefs.sonar(n),   // [v3.5] extras.js abre pantallas (Logros) y reproduce el sonido de logro
     posts: () => posts, irAPost: (id) => { mostrarVista('muro', false); setTimeout(() => irAPost(id), 60); },
@@ -3018,7 +3055,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('formEntrada').addEventListener('submit', (e) => {
     e.preventDefault();
     const titulo = $('entTituloCampo').value.trim();
-    if (!titulo) { $('errorEntrada').textContent = 'Ponle un título a la entrada.'; $('entTituloCampo').focus(); return; }
+    if (!titulo) { faltaCampo('entTituloCampo', 'Ponle un título a la entrada.', $('errorEntrada')); return; }   // [v4.0.0]
     if (entProcesando) return;
     const campos = { icono: entIcono, titulo, texto: $('entTexto').value.trim() };
     const form = { perfil: entPerfil, ...campos, imgs: entImgs.map((i) => ({ ...i })) };       // copia para reabrir la ventana si el servidor rechaza

@@ -114,6 +114,12 @@ const TABLAS = [
   /* [v3.8.0] coronas: quién ganó cada MES ya terminado (gana quien tuvo más récords del mes; quien = '' si empataron o nadie hizo nada). Una fila por mes ("AAAA-MM");
      se llena sola al cerrar el mes (ver records.js › cerrarMeses). Para qué sirve: la animación de felicitación, la corona del perfil y el récord "Más coronas". */
   `CREATE TABLE IF NOT EXISTS coronas (mes TEXT PRIMARY KEY, quien TEXT NOT NULL DEFAULT '')`,
+  /* [v4.0.0] Álbum de fotos antiguas. album_fotos = fotos que se agregan DESDE el álbum (no son publicaciones del muro); album_imagenes = sus imágenes (una fila por versión:
+     'recorte' = lo que se ve en el álbum, 'original' = la foto completa sin recortar; así ninguna fila de D1 se pasa del tamaño máximo); album_notas = título y descripción
+     (el dorso de la foto) de CUALQUIER foto del álbum: k = 'a' + id (foto del álbum) · 'p' + id (foto del muro) · 'f' + id (foto de un perfil). */
+  `CREATE TABLE IF NOT EXISTS album_fotos (id TEXT PRIMARY KEY, autor TEXT NOT NULL, creado INTEGER NOT NULL, w INTEGER, h INTEGER, recortada INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS album_imagenes (foto_id TEXT NOT NULL, tipo TEXT NOT NULL, imagen TEXT NOT NULL, PRIMARY KEY (foto_id, tipo))`,
+  `CREATE TABLE IF NOT EXISTS album_notas (k TEXT PRIMARY KEY, titulo TEXT NOT NULL DEFAULT '', descripcion TEXT NOT NULL DEFAULT '', por TEXT, actualizado INTEGER NOT NULL DEFAULT 0)`,
 ];
 let preparada = null;   // promesa: la preparación corre una sola vez por instancia del servidor
 
@@ -122,6 +128,9 @@ async function preparar(env) {
   /* v3.0: columna "orden" de las entradas de perfil (orden elegido arrastrando; NULL = sin orden propio). Se agrega una sola vez a las bases ya existentes. */
   const tieneOrden = await env.DB.prepare(`SELECT 1 AS x FROM pragma_table_info('perfil_entradas') WHERE name = 'orden'`).first();
   if (!tieneOrden) await env.DB.prepare('ALTER TABLE perfil_entradas ADD COLUMN orden REAL').run();
+  /* [v4.0.0] columna "extra" de las notificaciones (JSON con datos para dibujarlas; por ahora el progreso de una lista al marcar / desmarcar). Se agrega una sola vez a las bases ya existentes. */
+  const tieneExtra = await env.DB.prepare(`SELECT 1 AS x FROM pragma_table_info('notificaciones') WHERE name = 'extra'`).first();
+  if (!tieneExtra) await env.DB.prepare('ALTER TABLE notificaciones ADD COLUMN extra TEXT').run();
   /* [v3.5.1] Reinicio único de los logros: la primera vez que arranca esta versión se borran todos los logros desbloqueados (todos vuelven a 0) y se guarda el
      momento en la marca "logros_reinicio": desde ahí lo que se haga cuenta para los logros (lo hecho antes ya no). Se hace UNA sola vez en la vida de la base
      (mismo truco de la semilla). Para volver a reiniciar: borrar esa marca (DELETE FROM meta WHERE clave = 'logros_reinicio'). */
@@ -225,6 +234,10 @@ export function construirDatos(tipo, entrada, previo = {}) {
     }
     datos.hora = hora;
     datos.lugar = limpiar(e.lugar, LIM_PLAN.lugar);
+    /* [v4.0.0] aviso: null = sin aviso, N = avisa a los dos desde N días antes del día seguro hasta ese día (0 a 60). Si no viene, se conserva el que tenía (los planes viejos avisaban 1 día antes) */
+    if (e.aviso === undefined) datos.aviso = previo.aviso === undefined ? 1 : previo.aviso;
+    else if (e.aviso === null || e.aviso === '') datos.aviso = null;
+    else { const n = Number(e.aviso); if (!Number.isInteger(n) || n < 0 || n > 60) return { error: 'Los días de aviso no son válidos.' }; datos.aviso = n; }
   }
   return { datos };
 }

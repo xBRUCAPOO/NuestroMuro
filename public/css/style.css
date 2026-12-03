@@ -2168,3 +2168,137 @@ html[data-rend="baja"] .an-vel { backdrop-filter: none; }
 html[data-rend="baja"] .an-gana__halo, html[data-rend="baja"] .an-llama__glow, html[data-rend="baja"] .an-humo { filter: none; }
 html[data-rend="baja"] .an-gran__panel::before, html[data-rend="baja"] .an-gran__panel::after, html[data-rend="baja"] .an-gran__icono::after, html[data-rend="baja"] .lg-dorado::after { animation: none; mix-blend-mode: normal; opacity: .35; }
 html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baja"] .an-ojo { filter: none; }
+
+/* ============================================================
+   [v4.0.0] BLOQUE NUEVO: barra de progreso en las notificaciones, aviso obligatorio que tiembla, álbum de fotos antiguas, Deudas.
+   (Todos los colores y tipografías nuevas son variables de este :root.)
+   ============================================================ */
+:root {
+  /* Barra de progreso de las notificaciones de listas */
+  --prog-actual: #FFFFFF;     /* lo que ya había de progreso (blanco) */
+  --prog-gana: #34D27B;       /* lo que se avanzó al marcar (verde) */
+  --prog-pierde: #F0454F;     /* lo que se retrocedió al desmarcar (rojo) */
+  --prog-pista: rgba(255, 255, 255, 0.14);   /* fondo vacío de la barra */
+}
+/* [v4.0.0] Barra de progreso dentro de una notificación: tramos blanco / verde / rojo que se dibujan de izquierda a derecha */
+.aviso-prog { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.aviso-prog__pista { position: relative; flex: 1; height: 6px; border-radius: 999px; background: var(--prog-pista); overflow: hidden; }
+.aviso-prog__tramo { position: absolute; top: 0; bottom: 0; left: var(--ini); width: var(--ancho); transform-origin: left center; animation: aviso-prog-entra 520ms var(--ease-salida) backwards; }
+.aviso-prog__base { background: var(--prog-actual); }
+.aviso-prog__gana { background: var(--prog-gana); animation-delay: 260ms; }
+.aviso-prog__pierde { background: var(--prog-pierde); animation-delay: 260ms; }
+.aviso-prog__txt { font-family: var(--fuente-mono); font-size: 11px; color: var(--color-texto-suave); white-space: nowrap; }
+@keyframes aviso-prog-entra { from { transform: scaleX(0); } }
+/* [v4.0.0] Tema claro: la pista es más oscura y el tramo blanco lleva un borde fino para que se note sobre fondo claro */
+:root[data-tema="claro"] { --prog-pista: rgba(0, 0, 0, 0.16); }
+:root[data-tema="claro"] .aviso-prog__base { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28); }
+
+/* [v4.0.0] Campo obligatorio sin completar (lo agrega script.js › faltaCampo): tiembla y se pone rojo unos segundos */
+:root {
+  --falta: #FF4D5A;                                              /* rojo del campo que falta */
+  --falta-fondo: rgba(255, 77, 90, 0.12);                        /* fondo rojizo suave del campo que falta */
+}
+.campo--falta { animation: campo-tiembla 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+.campo--falta .campo__etiqueta, .campo--falta > label { color: var(--falta); transition: color 300ms var(--ease-suave); }
+.campo--falta .campo__entrada, .campo--falta .calendario, .campo--falta .filas, .campo--falta .btn--fantasma, .campo--falta .btn-foto,
+.campo__entrada.campo--falta { border-color: var(--falta) !important; background-color: var(--falta-fondo); box-shadow: 0 0 0 3px var(--falta-fondo); transition: border-color 300ms var(--ease-suave), background-color 300ms var(--ease-suave), box-shadow 300ms var(--ease-suave); }
+@keyframes campo-tiembla { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); } }
+
+/* ============================================================
+   [v4.0.0] ÁLBUM: fotos antiguas a color (marco de papel, parte blanca gruesa abajo con el título) + foto en primer plano que da media vuelta
+   ============================================================ */
+:root {
+  --fuente-polaroid: 'Playpen Sans', 'Comic Sans MS', cursive;   /* letra a mano del título y la descripción (fonts.google.com/specimen/Playpen+Sans) */
+  --pol-papel: #F6F0E0;            /* papel crema de la foto */
+  --pol-papel-2: #E8DEC4;          /* papel, parte más amarillenta (abajo) */
+  --pol-papel-borde: #CDBF9C;      /* borde gastado del papel */
+  --pol-dorso: #F1E8D1;            /* papel del dorso (descripción) */
+  --pol-tinta: #3A3326;            /* tinta del título y la descripción */
+  --pol-tinta-suave: #857A63;      /* tinta clara (placeholder, firma, iconos) */
+  --pol-linea: rgba(95, 72, 30, 0.22);   /* renglones del dorso */
+  --pol-grano: rgba(110, 85, 40, 0.10);  /* grano del papel */
+  --pol-foto-fondo: #17140E;       /* detrás de la foto (mientras carga / al verla completa) */
+  --pol-calido: rgba(255, 190, 110, 0.20);   /* tinte cálido de foto vieja (sin quitar el color) */
+  --pol-vineta: rgba(40, 24, 0, 0.34);       /* esquinas oscuras de la foto */
+  --pol-brillo: rgba(255, 255, 255, 0.12);   /* brillo del papel fotográfico */
+  --pol-sombra: rgba(0, 0, 0, 0.42);         /* sombra grande */
+  --pol-sombra-fina: rgba(0, 0, 0, 0.28);    /* sombra de contacto */
+  --pol-velo: rgba(7, 7, 11, 0.84);          /* fondo oscuro con la foto en primer plano */
+  --pol-chip: rgba(20, 16, 8, 0.66);         /* botoncitos sobre la foto */
+  --pol-chip-texto: #FFF6E0;
+  --pol-borrar: #FF7A82;                     /* botón borrar */
+  --pol-cinta-m: color-mix(in srgb, var(--color-m-vivo) 60%, var(--pol-papel));   /* cinta de M */
+  --pol-cinta-xb: color-mix(in srgb, var(--color-xb) 60%, var(--pol-papel));      /* cinta de xB */
+}
+.alb__acciones { display: flex; justify-content: center; }
+.alb__grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 16px; padding: 12px 8px 6px; }
+@media (min-width: 640px) { .alb__grilla { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 20px; } }
+@media (min-width: 1000px) { .alb__grilla { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Foto chica del álbum */
+.pol { position: relative; display: flex; flex-direction: column; padding: 8px 8px 0; border: 0; border-radius: 3px; text-align: center; cursor: pointer; color: var(--pol-tinta);
+  background: radial-gradient(var(--pol-grano) 1px, transparent 1.4px) 0 0 / 6px 6px, linear-gradient(172deg, var(--pol-papel) 55%, var(--pol-papel-2));
+  box-shadow: 0 1px 2px var(--pol-sombra-fina), 0 10px 22px var(--pol-sombra), inset 0 0 12px var(--pol-papel-borde);
+  transform: rotate(var(--giro, 0deg)); transition: transform 360ms var(--ease-rebote), box-shadow 300ms var(--ease-suave);
+  animation: pol-entra 520ms var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.pol::before { content: ''; position: absolute; z-index: 2; top: -10px; left: 50%; width: 42%; height: 20px; transform: translateX(-50%) rotate(calc(var(--giro, 0deg) * -2)); background: var(--pol-cinta-m); opacity: 0.88; box-shadow: 0 1px 2px var(--pol-sombra-fina); }
+.pol--xB::before { background: var(--pol-cinta-xb); }
+.pol:hover { transform: rotate(0deg) translateY(-5px) scale(1.03); z-index: 3; box-shadow: 0 2px 3px var(--pol-sombra-fina), 0 18px 32px var(--pol-sombra), inset 0 0 12px var(--pol-papel-borde); }
+.pol:active { transform: rotate(0deg) scale(0.97); }
+.pol__foto { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: var(--pol-foto-fondo); }
+.pol__foto:not([data-listo]) { animation: esqueleto-pulso var(--mov-esqueleto) ease-in-out infinite; }
+.pol__foto img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.pol__foto[data-listo] img { opacity: 1; animation: nuevo-foto 520ms var(--ease-salida) backwards; }
+.pol__foto::after, .pol-marco::after { content: ''; position: absolute; inset: 0; pointer-events: none;   /* aspecto de foto vieja: esquinas oscuras, tinte cálido y un brillo (todo a color) */
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, var(--pol-vineta) 100%), linear-gradient(140deg, var(--pol-calido), transparent 55%), linear-gradient(200deg, var(--pol-brillo), transparent 35%); }
+.pol__pie { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 6px 24px 8px; }   /* margen a los lados para que la notita de descripción no tape el título */
+.pol__titulo { font-family: var(--fuente-polaroid); font-weight: 600; font-size: 14px; line-height: 1.2; color: var(--pol-tinta); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.pol__titulo--vacio { font-weight: 400; font-size: 12px; color: var(--pol-tinta-suave); }
+.pol__nota { position: absolute; right: 7px; bottom: 6px; color: var(--pol-tinta-suave); font-size: 17px; line-height: 1; }
+.pol__nota[hidden] { display: none; }
+.alb--quieto .pol { animation: none; }
+@keyframes pol-entra { from { opacity: 0; transform: translateY(22px) rotate(calc(var(--giro, 0deg) * 3)) scale(0.92); } }
+
+/* Foto en primer plano */
+.modal-fondo.pol-foco { align-items: center; justify-content: center; padding: 16px; background: transparent; backdrop-filter: none; animation: none; transition: background-color 380ms var(--ease-suave); }
+.modal-fondo.pol-foco.pol-foco--on { background-color: var(--pol-velo); }   /* (más específico que el .modal-fondo.pol-foco de arriba) */
+.pol-foco__escena { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(90vw, 400px, calc((100dvh - 150px) * 0.82)); perspective: 1600px; }
+.pol-flip { width: 100%; will-change: transform; }
+.pol-flip--entra { animation: pol-flip-entra 460ms var(--ease-rebote) backwards; }
+@keyframes pol-flip-entra { from { opacity: 0; transform: translateY(40px) scale(0.85) rotate(-4deg); } }
+.pol-card { position: relative; width: 100%; aspect-ratio: 100 / 124; transform-style: preserve-3d; transition: transform 760ms cubic-bezier(0.45, 0.05, 0.2, 1); }
+.pol-card--girada { transform: rotateY(180deg); }
+.pol-cara { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 5% 5% 0; border-radius: 4px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: radial-gradient(var(--pol-grano) 1px, transparent 1.4px) 0 0 / 6px 6px, linear-gradient(172deg, var(--pol-papel) 55%, var(--pol-papel-2));
+  box-shadow: 0 2px 3px var(--pol-sombra-fina), 0 26px 60px var(--pol-sombra), inset 0 0 18px var(--pol-papel-borde); }
+.pol-dorso { transform: rotateY(180deg); padding: 7% 8% 5%; background: radial-gradient(var(--pol-grano) 1px, transparent 1.4px) 0 0 / 6px 6px, var(--pol-dorso); }
+.pol-marco { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; overflow: hidden; cursor: zoom-in; background: var(--pol-foto-fondo); flex-shrink: 0; }
+.pol-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity 440ms var(--ease-suave), transform 560ms var(--ease-salida); }
+.pol-img--recorte { object-fit: cover; }
+.pol-img--completa { object-fit: contain; opacity: 0; transform: scale(1.05); }
+.pol-marco--completa { cursor: zoom-out; }
+.pol-marco--completa .pol-img--recorte { opacity: 0; transform: scale(0.95); }
+.pol-marco--completa .pol-img--completa { opacity: 1; transform: none; }
+.pol-chip { position: absolute; z-index: 2; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--pol-chip); color: var(--pol-chip-texto); font: 600 11px var(--fuente-polaroid); }
+.pol-chip .material-symbols-rounded { font-size: 16px; }
+.pol-pie { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 2% 0 5%; min-height: 0; }
+.pol-titulo { width: 100%; padding: 2px 6px; text-align: center; font-family: var(--fuente-polaroid); font-weight: 600; font-size: clamp(17px, 5vw, 22px); color: var(--pol-tinta); background: transparent; border: 0; border-bottom: 1.5px dashed transparent; border-radius: 0; outline: none; transition: border-color 250ms var(--ease-suave); }
+.pol-titulo:focus { border-bottom-color: var(--pol-tinta-suave); }
+.pol-titulo::placeholder { color: var(--pol-tinta-suave); font-weight: 400; opacity: 0.7; }
+.pol-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1.5px solid var(--pol-tinta-suave); border-radius: 999px; background: transparent; color: var(--pol-tinta); font: 600 13px var(--fuente-polaroid); transition: transform 200ms var(--ease-rebote), background-color 200ms var(--ease-suave); }
+.pol-btn .material-symbols-rounded { font-size: 18px; }
+.pol-btn:hover { background: var(--pol-grano); transform: translateY(-1px); }
+.pol-btn:active { transform: scale(0.95); }
+.pol-dorso__tit { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-family: var(--fuente-polaroid); font-weight: 600; font-size: 15px; color: var(--pol-tinta-suave); }
+.pol-desc { flex: 1; width: 100%; min-height: 0; padding: 0 2px; resize: none; border: 0; outline: none; background: repeating-linear-gradient(transparent 0 27px, var(--pol-linea) 27px 28px); font-family: var(--fuente-polaroid); font-size: 16px; line-height: 28px; color: var(--pol-tinta); }
+.pol-desc::placeholder { color: var(--pol-tinta-suave); opacity: 0.6; }
+.pol-dorso__pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; }
+.pol-dorso__firma { font-family: var(--fuente-polaroid); font-size: 12px; color: var(--pol-tinta-suave); }
+.pol-info { display: flex; align-items: center; justify-content: center; gap: 4px; color: var(--pol-chip-texto); font: 13px var(--fuente-polaroid); opacity: 0; transform: translateY(10px); transition: opacity 360ms var(--ease-suave) 280ms, transform 360ms var(--ease-salida) 280ms; }
+.pol-foco--on .pol-info, .pol-foco--on .pol-cerrar { opacity: 1; transform: none; }
+.pol-info__quien { font-weight: 600; }
+.pol-info__quien--M { color: var(--color-m-texto); } .pol-info__quien--xB { color: var(--color-xb-texto); }
+.pol-info__borrar { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; padding: 3px 10px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: var(--pol-borrar); font: inherit; }
+.pol-info__borrar .material-symbols-rounded { font-size: 16px; }
+.pol-cerrar { position: fixed; z-index: 2; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--pol-chip); color: var(--pol-chip-texto); opacity: 0; transform: scale(0.8); transition: opacity 300ms var(--ease-suave) 250ms, transform 300ms var(--ease-rebote) 250ms; }
+html[data-anim="ninguna"] .pol-card { transition-duration: 1ms; }

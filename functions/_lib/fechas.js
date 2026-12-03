@@ -78,11 +78,11 @@ export async function sincronizarPlan(db, post) {
   const ops = dias.map((x) => {
     const [a, m, dd] = x.f.split('-').map(Number), est = ESTADO_TXT[x.e] || 'Posible';
     const texto = `Plan «${post.titulo || 'sin nombre'}» · ${est}` + (detalle ? `\n${detalle}` : '');
-    /* los planes confirmados (día seguro) avisan el día anterior; el resto no avisa */
+    /* los planes confirmados (día seguro) avisan según lo que se eligió al crear el plan (por defecto 1 día antes; [v4.0.0] datos.aviso: null = sin aviso); el resto no avisa */
     return db.prepare(`INSERT INTO dias_importantes (id, dia, mes, anio, nombre, descripcion, color, categoria, recordar, fin_dia, fin_mes, grupo, estado, autor, creado, actualizado)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'plan', ?, NULL, NULL, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET nombre = excluded.nombre, descripcion = excluded.descripcion, color = excluded.color, recordar = excluded.recordar, estado = excluded.estado, actualizado = excluded.actualizado`)
-      .bind(`plan:${post.id}:${x.f}`, dd, m, a, post.titulo || 'Plan', texto, COLOR_PLAN[post.autor] || 1, x.e === 'seguro' ? 1 : null, post.id, x.e || 'posible', post.autor, ahora, ahora);
+      .bind(`plan:${post.id}:${x.f}`, dd, m, a, post.titulo || 'Plan', texto, COLOR_PLAN[post.autor] || 1, x.e === 'seguro' ? (d.aviso === undefined ? 1 : d.aviso) : null, post.id, x.e || 'posible', post.autor, ahora, ahora);
   });
   const { results } = await db.prepare('SELECT id FROM dias_importantes WHERE grupo = ?').bind(post.id).all();
   const sobran = results.map((r) => r.id).filter((id) => !ids.includes(id));

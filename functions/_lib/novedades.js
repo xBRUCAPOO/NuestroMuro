@@ -8,6 +8,20 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.0.0] Entrada nueva: álbum de fotos antiguas, aviso de planes, barra de progreso en avisos, campo obligatorio y logros nuevos.
+    version: '4.0.0', fecha: '2026-12-03', titulo: 'Álbum de fotos antiguas y más',
+    resumen: 'El álbum ahora son fotos antiguas a color con título y descripción, se pueden agregar y recortar desde ahí; los planes avisan cuando eliges; y 4 logros nuevos.',
+    items: [
+      { t: 'nuevo', texto: 'Álbum rehecho: cada foto es una foto antigua a color, con un título escrito a mano en la parte blanca de abajo (letra Playpen Sans). Al tocarla pasa al primer plano, y el botón "Descripción" le da media vuelta para escribir lo que quieras recordar en el dorso.' },
+      { t: 'nuevo', texto: 'Se pueden agregar fotos desde el mismo álbum y recortarlas para elegir la parte preferida. Al tocar la imagen en primer plano se ve la foto original completa, sin recortar.' },
+      { t: 'nuevo', texto: 'Al crear un plan, abajo de todo puedes elegir si se notifica y cuántos días antes (como en el calendario); el aviso llega hasta el día seguro del plan.' },
+      { t: 'nuevo', texto: 'Las notificaciones de listas muestran una barra de progreso: en blanco lo que ya había, en verde lo que se avanzó al marcar y en rojo lo que se retrocedió al desmarcar.' },
+      { t: 'nuevo', texto: 'Si intentas seguir sin completar algo obligatorio, la pantalla te lleva al campo que falta, que tiembla y se pone rojo unos segundos.' },
+      { t: 'nuevo', texto: 'Logros nuevos: Desubicado, Completito, Categorizado y Programador.' },
+      { t: 'arreglo', texto: 'Recordatorios de días importantes: ahora, si el reloj diario falla, la primera vez que alguien abre la app después de las 8:00 se mandan igual (sin repetirse).' },
+    ],
+  },
+  {
     // [v3.9.0] Entrada nueva: salidas fluidas en las animaciones, confeti optimizado y cuadrado dorado de Completista.
     version: '3.9.0', fecha: '2026-12-02', titulo: 'Animaciones que se van con estilo',
     resumen: 'Las animaciones grandes ahora se despiden con una salida fluida, el confeti es más liviano en celulares lentos y Completista tiene su cuadrado dorado.',

@@ -47,8 +47,8 @@ export async function notificar(ctx, db, ev) {
       const rep = await db.prepare('SELECT id FROM notificaciones WHERE para = ? AND clave = ? AND creado > ?').bind(para, ev.clave, ahora - ev.ventana).first();
       if (rep) return;
     }
-    await db.prepare('INSERT INTO notificaciones (id, para, de, tipo, post_id, texto, creado, leida, empujada, clave) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?)')
-      .bind(crypto.randomUUID(), para, ev.de, ev.tipo, ev.post_id || null, recortar(ev.texto, LIM_NOTIF.texto), ahora, ev.clave || null).run();
+    await db.prepare('INSERT INTO notificaciones (id, para, de, tipo, post_id, texto, creado, leida, empujada, clave, extra) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)')   // [v4.0.0] + extra (JSON opcional: progreso de la lista)
+      .bind(crypto.randomUUID(), para, ev.de, ev.tipo, ev.post_id || null, recortar(ev.texto, LIM_NOTIF.texto), ahora, ev.clave || null, ev.extra ? JSON.stringify(ev.extra) : null).run();
     /* Se guardan como máximo LIM_NOTIF.porPersona avisos por persona (los más viejos se borran) */
     await db.prepare('DELETE FROM notificaciones WHERE para = ? AND id NOT IN (SELECT id FROM notificaciones WHERE para = ? ORDER BY creado DESC LIMIT ?)')
       .bind(para, para, LIM_NOTIF.porPersona).run();

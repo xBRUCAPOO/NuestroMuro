@@ -68,10 +68,11 @@ export async function onRequestPost({ request, env, data, params, waitUntil }) {
   } else if (c.accion === 'item' && p.tipo === 'lista' && Array.isArray(d.items)) {
     const i = Number(c.indice);
     if (!Number.isInteger(i) || !d.items[i]) return json({ error: 'Elemento no válido.' }, 400);
-    const antesHecho = !!d.items[i].hecho;
+    const antesHecho = !!d.items[i].hecho, hechosAntes = d.items.filter((x) => x.hecho).length;   // [v4.0.0] para mostrar el progreso antes / después en la notificación
     d.items[i].hecho = !!c.hecho;
     if (d.items[i].hecho) d.items[i].por = yo; else delete d.items[i].por;   // v3.0: se guarda QUIÉN la completó (su color rellena la casilla)
-    if (antesHecho !== d.items[i].hecho) aviso = { tipo: 'tarea', texto: `${yo} ${d.items[i].hecho ? 'marcó' : 'volvió a dejar pendiente'} «${recortar(d.items[i].t, 50)}»${d.items[i].hecho ? ' como completada' : ''} en ${ref}` };
+    if (antesHecho !== d.items[i].hecho) aviso = { tipo: 'tarea', texto: `${yo} ${d.items[i].hecho ? 'marcó' : 'volvió a dejar pendiente'} «${recortar(d.items[i].t, 50)}»${d.items[i].hecho ? ' como completada' : ''} en ${ref}`,
+      extra: { prog: { antes: hechosAntes, despues: d.items.filter((x) => x.hecho).length, total: d.items.length } } };   // [v4.0.0] la notificación dibuja la barra: blanco = lo que había, verde = lo que avanzó, rojo = lo que retrocedió
   } else if (c.accion === 'dia' && p.tipo === 'plan' && Array.isArray(d.dias)) {
     /* NUEVO v2.3: cualquiera de los dos cambia el estado de un día del plan (posible/ideal/descartado/seguro).
        La regla "solo un día seguro" (los demás se descartan) vive en ponerEstadoDia. */

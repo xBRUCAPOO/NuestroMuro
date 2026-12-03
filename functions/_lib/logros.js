@@ -70,11 +70,18 @@ export const CATALOGO = [
   { id: 'ez', icono: 'leaderboard', titulo: 'ez', desc: 'Ten más récords que tu pareja', meta: 1 },
   { id: 'spamer', icono: 'touch_app', titulo: 'Spamer', desc: 'Marca y desmarca repetidas veces un elemento de una lista', meta: 1 },
   { id: 'visto', icono: 'visibility_off', titulo: 'Visto ✓✓', desc: 'Un post tuyo estuvo más de 1 semana sin que tu pareja interactúe con él', meta: 1 },
+  /* [v4.0.0] logros nuevos: Desubicado, Completito, Categorizado y Programador */
+  { id: 'desubicado', icono: 'sentiment_extremely_dissatisfied', titulo: 'Desubicado', desc: 'Insulta o maldice', meta: 1 },
+  { id: 'completito', icono: 'fact_check', titulo: 'Completito', desc: 'Publica un post en donde hayas modificado todo lo que se pueda modificar (sin contar el post compartido)', meta: 1 },
+  { id: 'categorizado', icono: 'sell', titulo: 'Categorizado', desc: 'Postea algo que tenga 2 categorías o más', meta: 1 },
+  { id: 'programador', icono: 'terminal', titulo: 'Programador', desc: 'Utiliza "Código en línea" o "Bloque de código"', meta: 1 },
   /* Completista: se desbloquea al tener todos los demás logros que NO son ocultos (su "meta" se calcula sola: ver metaDe) */
   { id: 'completista', icono: 'workspace_premium', titulo: 'Completista', desc: 'Desbloquea todos los logros (sin contar los ocultos)', meta: 1, barra: true },
 ];
 /* [v3.6.0] Los logros nuevos de esta versión: la primera vez que se evalúa a cada persona, los que ya cumplía se desbloquean EN SILENCIO (sin aviso ni sonido) */
 const NUEVOS_36 = ['racha100', 'categorista', 'personalizando', 'anotar', 'conteston', 'notas', 'listas', 'encuestas', 'fotos', 'links', 'planes', 'licenciado', 'hocico', 'ez', 'spamer', 'visto', 'completista'];
+/* [v4.0.0] Los logros nuevos de esta versión: igual que en la 3.6.0, la primera vez que se evalúa a cada persona los que ya cumplía se desbloquean EN SILENCIO */
+const NUEVOS_40 = ['desubicado', 'completito', 'categorizado', 'programador'];
 /* [v3.6.0] Los logros ocultos NO cuentan para el porcentaje (ni "X de N" ni el aviso): estos son los que sí cuentan, y Completista pide todos menos él mismo */
 const CUENTAN = CATALOGO.filter((l) => !l.oculto);
 const PIDE_COMPLETISTA = CUENTAN.filter((l) => l.id !== 'completista');
@@ -115,6 +122,28 @@ export async function rachaActual(db, quien) {
    (?<!\d) / (?!\d) evitan que "16 7" o "6 70" cuenten como "6 7" suelto. */
 const RE_SIXSEVEN = /(?<!\d)(?:six|s[i1]x|6|seis)[\s_.\-·]*(?:seven|s[e3]v[e3]n|7|siete)(?!\d)/;
 export const esSixSeven = (t) => { const x = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return x.includes('67') || RE_SIXSEVEN.test(x); };
+
+/* [v4.0.0] DESUBICADO: ¿el texto tiene un insulto o una mala palabra (español rioplatense / España / inglés)? Se normaliza (sin tildes, minúsculas) y se achican las letras repetidas
+   ("puuuuta" → "puta", "ll" → "l"), por eso las palabras de la lista están escritas sin letras dobles. \b evita que cuente dentro de otra palabra ("computadora"). */
+const RE_MALAS = new RegExp('\\b(?:' + [
+  'mierda\\w*', 'mrd', 'h[i1]j[oa]s? de (?:re)?put[ao]', 'hdp', 'hijueputa', 'put[ao]s?', 'putear\\w*', 'putead\\w*', 'reputa(?:s|isim[oa])?', 'pelotud[oa]s?', 'boludo\\w*', 'boluda\\w*', 'forr[oa]s?',
+  'conchud[oa]s?', 'conchatu\\w*', 'la concha', 'concha de (?:tu|su|mi|la) \\w+', 'ctm\\w*', 'carajo\\w*', 'idiota\\w*', 'imbecil\\w*', 'estupid[oa]s?', 'tarad[oa]s?', 'cretin[oa]s?', 'jod(?:er|ete|idas?|idos?)', 'cabron\\w*', 'gilipola\\w*', 'pendej[oa]s?',
+  'cag(?:o|ar|ada|adas|ado|aste|on|ona)', 'verga\\w*', 'maldit[oa]s?', 'maldic[a-z]*', 'maldec[a-z]*', 'maldigo', 'fuk', 'fuc[a-z]*', 'shit\\w*', 'bitch\\w*', 'ashole', 'bastard\\w*', 'cunt', 'dick(?:head)?', 'damn(?:it)?', 'wtf', 'stfu',
+].join('|') + ')\\b');
+export const esMalDicho = (t) => RE_MALAS.test(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(.)\1+/g, '$1'));
+/* [v4.0.0] PROGRAMADOR: ¿el texto usa "Código en línea" (`así`) o un "Bloque de código" (línea que empieza con ```)? */
+export const tieneCodigo = (t) => /`[^`\n]+`/.test(String(t || '')) || /^```/m.test(String(t || ''));
+/* [v4.0.0] COMPLETITO: ¿la publicación tiene llenos TODOS los campos opcionales de su tipo? (no cuenta el interruptor "los 2 pueden editar")
+   Todos: título, texto/descripción y al menos una categoría. Además, según el tipo: lista = fecha límite y algún elemento con responsable · encuesta = fecha límite ·
+   plan = hora, lugar y aviso elegido · foto / link / nota = nada más (la foto y el link ya son obligatorios). */
+export function esCompletito(p) {
+  const d = p.datos || {};
+  if (!p.titulo || !p.texto || !(d.categorias || []).length) return false;
+  if (p.tipo === 'lista') return !!d.limite && (d.items || []).some((i) => i && i.para);
+  if (p.tipo === 'encuesta') return !!d.limite;
+  if (p.tipo === 'plan') return !!d.hora && !!d.lugar && d.aviso !== null && d.aviso !== undefined;
+  return true;
+}
 
 /* [v3.8.0] Cuando alguien desbloquea un logro OCULTO la otra persona recibe un aviso, pero NO se le dice cuál (ni nombre, ni descripción, ni pista).
    ctx (opcional) permite mandar también el aviso al celular. Nunca debe romper lo que la persona estaba haciendo. */
@@ -182,6 +211,11 @@ async function progreso(db, quien, anio) {
   r.planeador = Math.min(dias.n, 1);
   r.sixseven = textos.some(esSixSeven) ? 1 : 0;   // [v3.8.0] también "six seven", "sixseven"… (ver esSixSeven)
   r.dedo = textos.some(contiene('\u{1F595}')) ? 1 : 0;
+  /* [v4.0.0] logros nuevos */
+  r.desubicado = textos.some(esMalDicho) ? 1 : 0;
+  r.completito = mios.some(esCompletito) ? 1 : 0;
+  r.categorizado = mios.some((p) => (p.datos.categorias || []).length >= 2) ? 1 : 0;
+  r.programador = textos.some(tieneCodigo) ? 1 : 0;
   r.pub10 = r.pub100 = mios.length;
   r.like25 = r.like100 = posts.filter((p) => enAnio(p.creado) && (p.datos.corazones || []).includes(quien)).length;   // los corazones no guardan fecha: cuentan por la fecha de la publicación
   r.com25 = r.com100 = misComs.length;
@@ -226,13 +260,16 @@ export async function evaluar(db, quien, ctx = null) {
   /* [v3.6.0] Primera evaluación con los logros nuevos: lo que ya cumplía se desbloquea sin aviso */
   const marca36 = await db.prepare(`INSERT INTO meta (clave, valor) VALUES (?, '1') ON CONFLICT(clave) DO NOTHING`).bind(`logros_v36_${quien}`).run();
   const silencioso36 = !!(marca36.meta && marca36.meta.changes === 1);
+  /* [v4.0.0] Primera evaluación con los logros de la 4.0.0: lo que ya cumplía se desbloquea sin aviso */
+  const marca40 = await db.prepare(`INSERT INTO meta (clave, valor) VALUES (?, '1') ON CONFLICT(clave) DO NOTHING`).bind(`logros_v40_${quien}`).run();
+  const silencioso40 = !!(marca40.meta && marca40.meta.changes === 1);
   const tiene = new Set(ya.map((r) => r.id)), nuevos = [];
   for (const l of CATALOGO) { if (l.id !== 'completista' && !tiene.has(l.id) && (prog[l.id] || 0) >= l.meta) nuevos.push(l.id); }
   /* Completista: todos los logros no ocultos (menos él) ya desbloqueados, contando los que se acaban de ganar */
   const juntados = new Set([...tiene, ...nuevos]);
   prog.completista = PIDE_COMPLETISTA.filter((l) => juntados.has(l.id)).length;
   if (!tiene.has('completista') && prog.completista >= PIDE_COMPLETISTA.length) nuevos.push('completista');
-  if (nuevos.length) await db.batch(nuevos.map((id) => db.prepare('INSERT OR IGNORE INTO logros (quien, id, anio, creado, avisado) VALUES (?, ?, ?, ?, ?)').bind(quien, id, anio, Date.now(), silencioso || (silencioso36 && NUEVOS_36.includes(id)) ? 1 : 0)));
+  if (nuevos.length) await db.batch(nuevos.map((id) => db.prepare('INSERT OR IGNORE INTO logros (quien, id, anio, creado, avisado) VALUES (?, ?, ?, ?, ?)').bind(quien, id, anio, Date.now(), silencioso || (silencioso36 && NUEVOS_36.includes(id)) || (silencioso40 && NUEVOS_40.includes(id)) ? 1 : 0)));
   /* [v3.8.0] Si entre lo recién ganado hay un logro oculto (y no fue en silencio), la otra persona recibe el aviso genérico */
   if (nuevos.some((id) => POR_ID.get(id).oculto && !silencioso)) await avisarOculto(db, quien, ctx);
   return prog;

@@ -400,40 +400,209 @@
     }
 
     /* ----------------------------------------- ÁLBUM ----------------------------------------- */
-    const A = { autor: '', armada: false, cuerpo: null, firma: '', filtro: null };
+    /* [v4.0.0] ÁLBUM REHECHO — fotos antiguas, a color.
+       Qué hace:
+       · Cada foto es una "foto instantánea" vieja (a color): marco de papel crema con la parte blanca más gruesa abajo, donde se lee el TÍTULO (letra Playpen Sans), con una cinta
+         del color de quien la subió. Se acomodan un poco torcidas, cada una con su ángulo.
+       · Tocar una foto la trae al primer plano (como una foto de expediente sobre la mesa; sale volando desde su lugar y vuelve a él al cerrar). Ahí se escribe el título en la parte
+         blanca y el botón "Descripción" da media vuelta a la foto: en el dorso se escribe la descripción. Tocar la imagen alterna entre lo recortado y la foto ORIGINAL completa.
+       · Las fotos también se agregan desde el mismo álbum (botón "Agregar foto"): se abre el editor de imágenes directo en RECORTAR (cuadrado 1:1, como el marco de la foto; se puede cambiar) para elegir la parte preferida; se guarda lo
+         recortado (lo que se ve en el álbum) y el original completo (lo que se ve al tocar la imagen). Esas fotos NO son publicaciones del muro.
+       · Título y descripción valen para cualquier foto del álbum (muro, perfiles y propias) y los pueden escribir los dos (se guardan en /api/album/nota). */
+    const A = { autor: '', armada: false, cuerpo: null, firma: '', filtro: null, srv: { fotos: [], notas: {} }, cargado: false, quieto: false, entrada: null };
+    const LIM_TIT_ALBUM = 60, LIM_DESC_ALBUM = 1200;
+    const quitarMarcas = (t) => String(t || '').replace(/[*_~`#>]/g, '').replace(/\s+/g, ' ').trim();
+    const notaDe = (k) => A.srv.notas[k] || { titulo: '', descripcion: '' };
+    /* Ángulo fijo de cada foto (de -3° a 3°, siempre el mismo para la misma foto) */
+    const giroDe = (k) => { let n = 0; for (const c of String(k)) n = (n * 31 + c.charCodeAt(0)) | 0; return ((Math.abs(n) % 61) - 30) / 10; };
+    const factorAnim = () => ({ completas: 1, reducidas: 0.55, ninguna: 0 }[M.anim()] ?? 1);   // misma regla que animaciones.js: reducidas = más rápidas, ninguna = sin movimiento
+    const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
     function fotosDelAlbum() {
       const lista = [];
-      M.posts().filter((p) => p.imagen).forEach((p) => lista.push({ k: 'p' + p.id, src: M.srcFoto(p), autor: p.autor, creado: p.creado, pie: p.titulo || p.texto || '' }));
-      M.fotosPerfil().forEach((i) => lista.push(i));
+      M.posts().filter((p) => p.imagen).forEach((p) => lista.push({ k: 'p' + p.id, src: M.srcFoto(p), autor: p.autor, creado: p.creado, pie: quitarMarcas(p.titulo || p.texto).slice(0, LIM_TIT_ALBUM) }));
+      M.fotosPerfil().forEach((i) => lista.push({ ...i, pie: quitarMarcas(i.pie).slice(0, LIM_TIT_ALBUM) }));
+      A.srv.fotos.forEach((f) => lista.push({ k: 'a' + f.id, id: f.id, propia: true, src: f._src || `/api/album/imagen/${f.id}`, srcOrig: f._srcOrig || `/api/album/imagen/${f.id}?v=original`, autor: f.autor, creado: f.creado, pie: '' }));
       return lista.sort((a, b) => b.creado - a.creado);
     }
+    /* Pide al servidor las fotos propias del álbum y los títulos / descripciones. Lo que está guardándose todavía (foto recién agregada, texto recién escrito) no se pisa. */
+    async function cargarAlbumServidor() {
+      try {
+        const r = await M.api('/album');
+        const pend = A.srv.fotos.filter((f) => f._pend && !r.fotos.some((x) => x.id === f.id));
+        A.srv.fotos = [...pend, ...r.fotos];
+        const notas = { ...r.notas }; (A.notasPend || new Set()).forEach((k) => { if (A.srv.notas[k]) notas[k] = A.srv.notas[k]; });
+        A.srv.notas = notas; A.cargado = true; if (actual === 'album') pintarAlbum();
+      } catch (e) { /* sin conexión: se vuelve a intentar con el próximo refresco */ }
+    }
+    A.notasPend = new Set();
     function armarAlbum() {
       if (A.armada) return; A.armada = true;
       A.filtro = h('div', { class: 'segmento xs-periodo', role: 'radiogroup', 'aria-label': 'Filtrar por persona' }, [['', 'Todas'], ['M', nombreDe('M')], ['xB', nombreDe('xB')]].map(([id, txt]) =>
         h('button', { class: 'segmento__btn' + (id === A.autor ? ' segmento__btn--activo' : ''), type: 'button', role: 'radio', 'aria-checked': String(id === A.autor), 'data-a': id, text: txt, onclick: () => { A.autor = id; A.firma = ''; pintarAlbum(); } })));
       A.cuerpo = h('div', { class: 'alb' });
-      vistas.album.replaceChildren(cabecera('photo_library', 'Álbum de fotos', 'Todas las fotos del muro y de los perfiles, juntas.'), h('div', { class: 'xs-selector' }, A.filtro), A.cuerpo);
+      A.entrada = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) agregarFotos(fs); } });
+      const agregar = h('button', { class: 'btn btn--yo alb__agregar', type: 'button', onclick: () => A.entrada.click() }, icono('add_a_photo'), h('span', { text: 'Agregar foto' }));
+      vistas.album.replaceChildren(cabecera('photo_library', 'Álbum de fotos', 'Las fotos del muro y de los perfiles, más las que agregues acá. Toca una para verla de cerca, ponerle título y escribirle una descripción.'),
+        h('div', { class: 'xs-selector' }, A.filtro), h('div', { class: 'alb__acciones' }, agregar, A.entrada), A.cuerpo);
+    }
+    /* Una foto del álbum (la tarjeta chica): marco de papel, imagen, título (o la fecha si no tiene) y, si tiene descripción, una notita en la esquina */
+    function tarjetaFoto(f, i) {
+      const n = notaDe(f.k), titulo = n.titulo || f.pie;
+      return h('button', { class: `pol pol--${f.autor}`, type: 'button', 'data-k': f.k, style: `--giro:${giroDe(f.k)}deg;--i:${Math.min(i, 12)}`,
+        'aria-label': `Foto de ${nombreDe(f.autor)}, ${fmtFecha(aLocal(f.creado))}${titulo ? ', ' + titulo : ''}`, onclick: (e) => abrirPolaroid(f, e.currentTarget) },
+        h('span', { class: 'pol__foto' }, h('img', { onload: (e) => e.currentTarget.parentNode.setAttribute('data-listo', '1'), onerror: (e) => e.currentTarget.parentNode.setAttribute('data-listo', '1'), src: f.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })),
+        h('span', { class: 'pol__pie' }, h('span', { class: 'pol__titulo' + (titulo ? '' : ' pol__titulo--vacio'), text: titulo || fmtFecha(aLocal(f.creado)) })),
+        h('span', { class: 'pol__nota', title: 'Tiene descripción', hidden: !n.descripcion }, icono('notes')));
+    }
+    /* Actualiza el título / la notita de UNA tarjeta sin volver a dibujar todo el álbum (así la foto abierta sigue sabiendo de dónde salió) */
+    function refrescarTarjeta(k) {
+      const t = A.cuerpo && A.cuerpo.querySelector(`.pol[data-k="${CSS.escape(k)}"]`); if (!t) return;
+      const f = fotosDelAlbum().find((x) => x.k === k), n = notaDe(k), titulo = n.titulo || (f ? f.pie : '');
+      const el = t.querySelector('.pol__titulo'); el.textContent = titulo || (f ? fmtFecha(aLocal(f.creado)) : ''); el.classList.toggle('pol__titulo--vacio', !titulo);
+      t.querySelector('.pol__nota').hidden = !n.descripcion;
     }
     function pintarAlbum() {
       A.filtro.querySelectorAll('.segmento__btn').forEach((b) => { const a = b.dataset.a === A.autor; b.classList.toggle('segmento__btn--activo', a); b.setAttribute('aria-checked', String(a)); });
+      if (P) return;                                                      // con una foto abierta no se vuelve a dibujar (se pintará al cerrarla si hace falta)
       const todas = fotosDelAlbum(), lista = todas.filter((f) => !A.autor || f.autor === A.autor);
-      const firma = JSON.stringify([A.autor, lista.map((f) => f.k)]);
+      const firma = JSON.stringify([A.autor, lista.map((f) => [f.k, notaDe(f.k).titulo, !!notaDe(f.k).descripcion])]);
       if (firma === A.firma) return; A.firma = firma;
-      if (!lista.length) { A.cuerpo.replaceChildren(vacioMsg('photo_library', todas.length ? 'No hay fotos de esta persona.' : 'Todavía no hay fotos. Las que subas al muro o a un perfil aparecen acá.')); return; }
+      if (!lista.length) { A.cuerpo.replaceChildren(vacioMsg('photo_library', todas.length ? 'No hay fotos de esta persona.' : 'Todavía no hay fotos. Las que subas al muro, a un perfil o con "Agregar foto" aparecen acá.')); return; }
       const grupos = new Map();
       lista.forEach((f) => { const d = new Date(f.creado), k = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f); });
+      A.cuerpo.classList.toggle('alb--quieto', A.quieto);                  // desde la segunda vez que se dibuja en esta visita las fotos no vuelven a "entrar"
       A.cuerpo.replaceChildren(h('p', { class: 'alb__cuenta', text: `${lista.length} ${lista.length === 1 ? 'foto' : 'fotos'}` }),
         ...[...grupos].map(([k, fs]) => { const [a, m] = k.split('-').map(Number);
-          return h('section', { class: 'alb__mes' }, h('h3', { class: 'alb__mes-tit', text: `${MESES_LARGOS[m - 1]} ${a}` }),
-            h('div', { class: 'alb__grilla' }, fs.map((f, i) => h('button', { class: `alb__foto alb__foto--${f.autor}`, type: 'button', style: `--i:${Math.min(i, 12)}`, 'aria-label': `Foto de ${nombreDe(f.autor)}, ${fmtFecha(aLocal(f.creado))}`,
-              onclick: () => M.abrirVisor(f.src, `${nombreDe(f.autor)} · ${fmtFecha(aLocal(f.creado))}${f.pie ? ' · ' + f.pie.replace(/[*_~`]/g, '').slice(0, 80) : ''}`) },
-              h('img', { onload: (e) => e.currentTarget.parentNode.setAttribute('data-listo', '1'), onerror: (e) => e.currentTarget.parentNode.setAttribute('data-listo', '1'), src: f.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }))))); }));
+          return h('section', { class: 'alb__mes' }, h('h3', { class: 'alb__mes-tit', text: `${MESES_LARGOS[m - 1]} ${a}` }), h('div', { class: 'alb__grilla' }, fs.map((f, i) => tarjetaFoto(f, i)))); }));
+      A.quieto = true;
     }
     function mostrarAlbum() {
-      armarAlbum(); A.firma = ''; pintarAlbum();
+      armarAlbum(); A.firma = ''; A.quieto = false; pintarAlbum();
+      cargarAlbumServidor();
       /* [v3.4.1] las fotos de los perfiles llegan después de pedirlas: cuando llegan se vuelve a pintar el álbum (antes quedaban afuera hasta tocar un filtro) */
       Promise.resolve(M.cargarPerfiles()).then(() => { if (actual === 'album') pintarAlbum(); });
-      programarRefresco(() => { M.cargarPerfiles(); pintarAlbum(); }, 8000);
+      programarRefresco(() => { M.cargarPerfiles(); cargarAlbumServidor(); pintarAlbum(); }, 8000);
+    }
+
+    /* Agrega fotos desde el álbum: para cada una abre el editor de imágenes directo en RECORTAR; se guarda el recorte y la foto original completa.
+       La foto aparece al instante (con lo que se ve en el teléfono) y se manda al servidor en segundo plano; si lo rechaza, desaparece con un aviso. */
+    async function agregarFotos(archivos) {
+      const lista = archivos.filter((a) => a.type.startsWith('image/')).slice(0, 10);
+      if (!lista.length) return void M.avisar('Elige una imagen.', 'error');
+      for (let k = 0; k < lista.length; k++) {
+        let editada;
+        try { editada = await window.EditorImagen.abrir(lista[k], { modo: 'recortar', proporcion: '1:1', ...(lista.length > 1 ? { contador: `${k + 1} de ${lista.length}` } : {}) }); } catch (e) { editada = lista[k]; }
+        if (!editada) continue;                                             // la canceló: se sigue con la próxima
+        try {
+          const [rec, ori] = await Promise.all([M.comprimir(editada, { lado: 1280, maxChars: 1000000 }), M.comprimir(lista[k], { lado: 1600, maxChars: 1100000 })]);
+          const id = M.uuid(), f = { id, autor: M.yo(), creado: Date.now(), w: rec.w, h: rec.h, recortada: true, _src: rec.dataUrl, _srcOrig: ori.dataUrl, _pend: true };
+          A.srv.fotos.unshift(f); A.firma = ''; A.quieto = true; pintarAlbum();
+          M.api('/album', { metodo: 'POST', cuerpo: { id, recorte: rec.dataUrl, original: ori.dataUrl, w: rec.w, h: rec.h } })
+            .then(() => { delete f._pend; })
+            .catch((e) => { A.srv.fotos = A.srv.fotos.filter((x) => x !== f); A.firma = ''; if (P && P.k === 'a' + id) cerrarPolaroid(); pintarAlbum(); M.avisar(e.message || 'No se pudo agregar la foto.', 'error'); });
+          if (k === lista.length - 1) setTimeout(() => { const ff = fotosDelAlbum().find((x) => x.k === 'a' + id); if (ff && actual === 'album') abrirPolaroid(ff, A.cuerpo.querySelector(`.pol[data-k="a${id}"]`), true); }, 400);   // la última queda abierta para ponerle título
+        } catch (e) { M.avisar(e.message || 'No se pudo agregar la foto.', 'error'); }
+      }
+    }
+
+    /* ---- Foto en primer plano ---- */
+    let P = null;   // foto abierta: { k, el, cerrando, … }
+    function abrirPolaroid(f, origen, nueva = false) {
+      if (P) return;
+      const k = factorAnim(), n0 = notaDe(f.k), yoMismo = M.yo(), giro = giroDe(f.k);
+      P = { k: f.k, cerrando: false };
+      const el = h('div', { class: 'modal-fondo pol-foco', id: 'modalPolaroid', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Foto del álbum' });
+      const titulo = h('input', { class: 'pol-titulo', type: 'text', maxlength: String(LIM_TIT_ALBUM), placeholder: f.pie || 'Escribe un título…', 'aria-label': 'Título de la foto', autocomplete: 'off', enterkeyhint: 'done' });
+      titulo.value = n0.titulo;
+      const desc = h('textarea', { class: 'pol-desc', maxlength: String(LIM_DESC_ALBUM), placeholder: 'Escribe lo que quieras recordar de esta foto…', 'aria-label': 'Descripción de la foto', rows: 7 });
+      desc.value = n0.descripcion;
+      /* Imagen: la de arriba es lo que se ve en el álbum (recortada); la de abajo, la foto original completa (se descarga recién al pedirla, si es una foto del álbum) */
+      const imgRec = h('img', { class: 'pol-img pol-img--recorte', src: f.src, alt: '', draggable: 'false' });
+      const imgCom = h('img', { class: 'pol-img pol-img--completa', alt: '', draggable: 'false' });
+      const chipIc = icono('fullscreen'), chipTx = h('span', { text: 'Ver completa' });
+      let completa = false;
+      const marco = h('button', { class: 'pol-marco', type: 'button', 'aria-pressed': 'false', 'aria-label': 'Alternar entre la foto recortada y la foto original completa', onclick: () => {
+        completa = !completa; if (completa && !imgCom.getAttribute('src')) imgCom.src = f.propia ? f.srcOrig : f.src;
+        marco.classList.toggle('pol-marco--completa', completa); marco.setAttribute('aria-pressed', String(completa)); chipIc.textContent = completa ? 'crop' : 'fullscreen'; chipTx.textContent = completa ? 'Ver recorte' : 'Ver completa';
+      } }, imgCom, imgRec, h('span', { class: 'pol-chip' }, chipIc, chipTx));
+      const btnDesc = h('button', { class: 'pol-btn', type: 'button', onclick: () => girar(true) }, icono('description'), h('span', { text: 'Descripción' }));
+      const btnVolver = h('button', { class: 'pol-btn', type: 'button', onclick: () => girar(false) }, icono('image'), h('span', { text: 'Ver la foto' }));
+      const frente = h('div', { class: 'pol-cara pol-frente' }, marco, h('div', { class: 'pol-pie' }, titulo, btnDesc));
+      const dorso = h('div', { class: 'pol-cara pol-dorso', inert: true }, h('p', { class: 'pol-dorso__tit' }, icono('edit_note'), h('span', { text: 'Descripción' })), desc,
+        h('div', { class: 'pol-dorso__pie' }, h('span', { class: 'pol-dorso__firma', text: '' }), btnVolver));
+      const card = h('div', { class: 'pol-card' }, frente, dorso), volando = h('div', { class: 'pol-flip' }, card);
+      const info = h('div', { class: 'pol-info' }, h('span', { class: `pol-info__quien pol-info__quien--${f.autor}`, text: nombreDe(f.autor) }), h('span', { text: ` · ${fmtFecha(aLocal(f.creado))}` }));
+      if (f.propia && f.autor === yoMismo) info.append(h('button', { class: 'pol-info__borrar', type: 'button', onclick: borrar }, icono('delete'), h('span', { text: 'Borrar' })));
+      const cerrarBtn = h('button', { class: 'pol-cerrar', type: 'button', 'aria-label': 'Cerrar', onclick: () => cerrarPolaroid() }, icono('close'));
+      el.append(h('div', { class: 'pol-foco__escena' }, volando, info), cerrarBtn);
+      Object.assign(P, { el, volando, card, origen, giro, titulo, desc, frente, dorso, k: f.k, f });
+      /* Guardado del título / la descripción: se manda 0,7 s después de dejar de escribir (y al cerrar); se ve al instante */
+      const timers = {}, guardar = (campo) => {
+        const valor = (campo === 'titulo' ? titulo : desc).value.trim(); clearTimeout(timers[campo]); delete timers[campo];
+        A.srv.notas[f.k] = { ...notaDe(f.k), [campo]: valor, por: yoMismo, t: Date.now() }; if (!A.srv.notas[f.k].titulo && !A.srv.notas[f.k].descripcion) delete A.srv.notas[f.k];
+        A.notasPend.add(f.k); refrescarTarjeta(f.k);
+        M.api('/album/nota', { metodo: 'POST', cuerpo: { k: f.k, [campo]: valor } }).then(() => { if (!Object.keys(timers).length) A.notasPend.delete(f.k); }).catch((e) => M.avisar(e.message || 'No se pudo guardar.', 'error'));
+      };
+      const alEscribir = (campo) => () => { clearTimeout(timers[campo]); timers[campo] = setTimeout(() => guardar(campo), 700); };
+      titulo.addEventListener('input', alEscribir('titulo')); desc.addEventListener('input', alEscribir('descripcion'));
+      titulo.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); titulo.blur(); } });
+      P.vaciar = () => Object.keys(timers).forEach((c) => guardar(c));
+      /* Firma del dorso: quién escribió la descripción y cuándo */
+      P.firmar = () => { const nn = notaDe(f.k); dorso.querySelector('.pol-dorso__firma').textContent = nn.descripcion && nn.por ? `Escrito por ${nombreDe(nn.por)}` : ''; };
+      P.firmar();
+      function girar(atras) {
+        P.vaciar(); P.atras = atras; card.classList.toggle('pol-card--girada', atras); frente.inert = atras; dorso.inert = !atras; if (atras) P.firmar();
+        if (atras) setTimeout(() => { if (P && P.atras) desc.focus({ preventScroll: true }); }, 560 * k);
+      }
+      async function borrar() {
+        if (!(await M.confirmar({ titulo: '¿Borrar esta foto del álbum?', texto: 'Se borra la foto, su título y su descripción. No se puede deshacer.', boton: 'Borrar' }))) return;
+        const id = f.id, antes = A.srv.fotos;
+        A.srv.fotos = A.srv.fotos.filter((x) => x.id !== id); delete A.srv.notas['a' + id]; A.firma = '';
+        await cerrarPolaroid(true);
+        pintarAlbum();
+        try { await M.api('/album/' + id, { metodo: 'DELETE' }); } catch (e) { A.srv.fotos = antes; A.firma = ''; pintarAlbum(); M.avisar(e.message || 'No se pudo borrar la foto.', 'error'); }
+      }
+      /* Abre: se agrega, se esconde la foto chica y la grande sale volando desde su lugar (FLIP: se mide dónde estaba y dónde queda, y se anima la diferencia) */
+      document.body.append(el); M.abrirModal(el);
+      const r0 = origen && origen.isConnected ? origen.getBoundingClientRect() : null, r1 = volando.getBoundingClientRect();
+      if (origen && origen.isConnected) origen.style.visibility = 'hidden';
+      if (k && r0) {
+        volando.style.transition = 'none';
+        volando.style.transform = `translate(${r0.left + r0.width / 2 - (r1.left + r1.width / 2)}px, ${r0.top + r0.height / 2 - (r1.top + r1.height / 2)}px) scale(${r0.width / r1.width}) rotate(${giro}deg)`;
+        void volando.offsetWidth;
+        volando.style.transition = `transform ${Math.round(640 * k)}ms var(--ease-rebote)`; volando.style.transform = '';
+      } else if (k) { volando.classList.add('pol-flip--entra'); }
+      requestAnimationFrame(() => el.classList.add('pol-foco--on'));
+      /* Si el botón "atrás" del celular cierra la ventana (lo hace script.js), se limpia todo igual */
+      P.obs = new MutationObserver(() => { if (el.hidden && P && P.el === el) limpiarPolaroid(); }); P.obs.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+      P.teclas = (e) => { if (e.key === 'Escape' && P && !P.cerrando) { e.preventDefault(); e.stopPropagation(); cerrarPolaroid(); } };
+      document.addEventListener('keydown', P.teclas, true);
+      el.addEventListener('mousedown', (e) => { if (e.target === el || e.target.classList.contains('pol-foco__escena')) cerrarPolaroid(); });
+      if (nueva) setTimeout(() => { if (P && P.el === el) titulo.focus({ preventScroll: true }); }, 700 * k + 50);
+    }
+    function limpiarPolaroid() {
+      if (!P) return; const { el, origen, obs, teclas } = P;
+      if (obs) obs.disconnect(); document.removeEventListener('keydown', teclas, true);
+      if (origen && origen.isConnected) origen.style.visibility = '';
+      el.remove(); P = null;
+      if (actual === 'album') pintarAlbum();
+    }
+    /* Cierra: si estaba dada vuelta se endereza; la foto vuelve volando a su lugar en el álbum (o se achica y se va si ya no está) y el fondo se aclara */
+    async function cerrarPolaroid(sinVolver = false) {
+      if (!P || P.cerrando) return; P.cerrando = true;
+      const { el, volando, card, origen, giro, k: clave } = P, k = factorAnim();
+      P.vaciar();
+      if (P.atras) { card.classList.remove('pol-card--girada'); P.frente.inert = false; await espera(420 * k); }
+      el.classList.remove('pol-foco--on');
+      const destino = !sinVolver && origen && origen.isConnected ? origen : (!sinVolver ? A.cuerpo && A.cuerpo.querySelector(`.pol[data-k="${CSS.escape(clave)}"]`) : null);
+      if (k) {
+        const r1 = volando.getBoundingClientRect(), r0 = destino ? destino.getBoundingClientRect() : null;
+        volando.style.transition = `transform ${Math.round(520 * k)}ms var(--ease-entrada), opacity ${Math.round(520 * k)}ms var(--ease-suave)`;
+        if (r0) { volando.style.transform = `translate(${r0.left + r0.width / 2 - (r1.left + r1.width / 2)}px, ${r0.top + r0.height / 2 - (r1.top + r1.height / 2)}px) scale(${r0.width / r1.width}) rotate(${giro}deg)`; volando.style.opacity = '0.2'; }
+        else { volando.style.transform = 'translateY(40px) scale(.8)'; volando.style.opacity = '0'; }
+        await espera(540 * k);
+      }
+      if (P && P.el === el) { M.cerrarModal(el); limpiarPolaroid(); }
     }
 
     /* ----------------------------------------- IDEAS ("¿Qué hacemos hoy?") ----------------------------------------- */
@@ -489,7 +658,7 @@
       } catch (e) { /* sin conexión: se reintenta */ } finally { I.cargando = false; }
     }
     async function agregarIdea() {
-      const texto = I.campo.value.trim().slice(0, LIM_IDEA); if (!texto) return void I.campo.focus();
+      const texto = I.campo.value.trim().slice(0, LIM_IDEA); if (!texto) return void M.falta(I.campo, 'Escribe una idea.');   // [v4.0.0] lleva al campo, tiembla y se pone rojo
       const id = M.uuid(), idea = { id, autor: quien(), texto, hecha: false, hechaPor: '', hechaEn: 0, creado: Date.now() };
       I.campo.value = ''; I.ideas.push(idea); I.pendIds.add(id); if (I.filtro === 'hechas') { I.filtro = 'pendientes'; I.vistos.clear(); } pintarIdeas();
       try { const r = await api('/ideas', { metodo: 'POST', cuerpo: { id, texto } }); const k = I.ideas.findIndex((x) => x.id === id); if (k >= 0) I.ideas[k] = r.idea; }
