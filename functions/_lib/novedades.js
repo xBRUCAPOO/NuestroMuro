@@ -8,6 +8,20 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.4.0] Entrada nueva: widgets en la portada, selectores propios (sin menús del celular), animaciones que esperan a verse y barras más fluidas.
+    version: '4.4.0', fecha: '2026-12-03', titulo: 'Widgets, selectores propios y animaciones más fluidas',
+    resumen: 'Nuevo apartado Widgets en Ajustes con resúmenes para la portada. Las fechas, horas y listas desplegables ahora son de la aplicación (ya no se abren los menús del celular), y las animaciones esperan a que el objeto se vea.',
+    items: [
+      { t: 'nuevo', texto: 'Ajustes → Widgets: saldo de deudas, próxima fecha, pendientes de las listas, idea al azar, última publicación, recuerdo en foto, días juntos y acciones rápidas. Se activan, se ordenan con flechas y se ven en la portada del muro.' },
+      { t: 'nuevo', texto: 'Fecha, hora y listas desplegables con el estilo de la aplicación (calendario con meses y años, ruedas de hora y listas propias) en publicaciones, planes, calendario y fotos del álbum. Ya no se abren los menús del celular.' },
+      { t: 'mejora', texto: 'Las animaciones de aparición de cada objeto (publicaciones, ideas, deudas, fotos, filas del calendario, barras…) esperan a que el objeto entre en pantalla.' },
+      { t: 'mejora', texto: 'Las barras de progreso de las listas y de las encuestas se llenan de forma mucho más fluida.' },
+      { t: 'mejora', texto: 'El título de las fotos ya no se corta con "…": no deja escribir más de lo que entra y, si hace falta, achica la letra.' },
+      { t: 'mejora', texto: 'Compartir una fecha ahora copia el texto (ya no abre el menú de compartir del celular) y mantener apretado un botón, enlace o imagen no abre menús del sistema.' },
+      { t: 'arreglo', texto: 'Al tocar el "+" en el celular la ventana de nueva publicación se abre sin el pantallazo de medio segundo.' }
+    ]
+  },
+  {
     // [v4.3.0] Entrada nueva: álbum fluido, Deudas rediseñado y avisos de confirmación con icono.
     version: '4.3.0', fecha: '2026-12-03', titulo: 'Álbum más fluido y Deudas renovado',
     resumen: 'Las fotos del álbum se mueven más rápido y fluido, se pueden "voltear", se cortan al borrarlas, y Deudas tiene una ventana nueva. Los avisos de confirmación llevan un icono.',

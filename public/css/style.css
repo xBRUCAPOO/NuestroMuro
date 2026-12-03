@@ -404,14 +404,15 @@ textarea.campo__entrada { resize: vertical; min-height: 96px; }
 .lista__item { transition: background-color var(--mov-rapido) var(--ease-suave), color var(--mov-medio) var(--ease-suave), transform var(--mov-rapido) var(--ease-suave); }
 .lista__item .material-symbols-rounded { transition: transform var(--mov-medio) var(--ease-rebote), color var(--mov-medio) var(--ease-suave); }
 .progreso { height: 6px; background: var(--color-gris); border-radius: var(--radio-sm); overflow: hidden; }
-.progreso__barra { position: relative; height: 100%; width: var(--valor, 0%); background: var(--c-gradiente); animation: llenar var(--mov-lento) var(--ease-salida) backwards; transition: width var(--mov-medio) var(--ease-suave); }
+/* [v4.4.0] La barra se llena con transform: scaleX (la anima la tarjeta gráfica) en vez de cambiar el ancho (obligaba a recalcular el diseño en cada cuadro y se veía a tirones en el celular) */
+.progreso__barra { position: relative; height: 100%; width: 100%; background: var(--c-gradiente); transform: scaleX(var(--p, 0)); transform-origin: left center; will-change: transform; animation: llenar-x var(--mov-lento) var(--ease-salida) backwards; transition: transform var(--mov-lento) var(--ease-salida); }
 .progreso__texto { font-family: var(--fuente-hud); font-size: 12px; color: var(--color-texto-suave); }
 /* Encuesta: cada opción muestra su barra (azul = votos de M, rojo = votos de xB) y quién votó */
 .encuesta { display: flex; flex-direction: column; gap: 8px; }
 .opcion { position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 10px 12px; min-height: 42px; border: 1px solid var(--color-gris); border-radius: var(--radio-md); background: var(--color-fondo); font-size: 14px; }
 .opcion:hover { border-color: var(--c); }
 .opcion--mia { border-color: var(--yo); }
-.opcion__barra { position: absolute; left: 0; top: 0; bottom: 0; width: var(--ancho, 0%); background: linear-gradient(90deg, var(--color-m-vivo) var(--corte, 50%), var(--color-xb) var(--corte, 50%)); opacity: .32; animation: barra-crece var(--mov-lento) var(--ease-salida) backwards; transition: width var(--mov-medio) var(--ease-suave); pointer-events: none; }
+.opcion__barra { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform: scaleX(var(--p, 0)); transform-origin: left center; background: linear-gradient(90deg, var(--color-m-vivo) var(--corte, 50%), var(--color-xb) var(--corte, 50%)); opacity: .32; animation: llenar-x var(--mov-lento) var(--ease-salida) backwards; transition: transform var(--mov-lento) var(--ease-salida); pointer-events: none; }   /* [v4.4.0] con transform (ver .progreso__barra) */
 .opcion__texto { position: relative; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .opcion__votos { position: relative; display: inline-flex; gap: 3px; }
 
@@ -421,7 +422,9 @@ textarea.campo__entrada { resize: vertical; min-height: 96px; }
 .fab:hover { box-shadow: var(--sombra-tarjeta); }
 
 /* ---------- Ventanas (modales) ---------- */
-.modal-fondo { position: fixed; inset: 0; z-index: 100; background: var(--color-velo); display: flex; align-items: flex-end; justify-content: center; backdrop-filter: blur(3px); }
+.modal-fondo { position: fixed; inset: 0; z-index: 100; background: var(--color-velo); display: flex; align-items: flex-end; justify-content: center; }   /* [v4.4.0] sin desenfoque (backdrop-filter): en el celular era lo más pesado de abrir una ventana */
+/* [v4.4.0] En el celular el fondo es casi opaco: no se transparenta el muro durante la apertura (era el "pantallazo" del botón +) */
+@media (max-width: 599px) { .modal-fondo:not(.pol-foco) { background: color-mix(in srgb, var(--color-fondo) 94%, transparent); } }
 .modal { position: relative; background: var(--color-tarjeta); border: 1px solid var(--color-gris); border-top: 2px solid var(--yo); box-shadow: var(--sombra-tarjeta); width: 100%; max-width: 480px; max-height: 92dvh; overflow: auto; border-radius: var(--radio-lg) var(--radio-lg) 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
 .modal--chico { max-width: 380px; }
 .modal__cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -506,7 +509,8 @@ textarea.campo__entrada { resize: vertical; min-height: 96px; }
 @keyframes pop { 0% { opacity: 0; transform: scale(.85); } 60% { opacity: 1; transform: scale(1.06); } 100% { transform: scale(1); } }
 @keyframes onda { to { transform: scale(1); opacity: 0; } }                                  /* onda que nace al tocar */
 @keyframes extender { from { width: 0; } }                                                   /* la línea de la barra se extiende */
-@keyframes llenar { from { width: 0; } }                                                     /* barra de progreso que se llena */
+@keyframes llenar { from { width: 0; } }
+@keyframes llenar-x { from { transform: scaleX(0); } }                                        /* [v4.4.0] barras de progreso y de encuesta (con transform) */                                                     /* barra de progreso que se llena */
 @keyframes barra-crece { from { width: 0; } }                                                /* barra de una opción de encuesta */
 @keyframes sacudir { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }   /* contraseña incorrecta */
 @keyframes modal-entra { from { opacity: 0; transform: translateY(40px); } }                 /* móvil: sube desde abajo */
@@ -541,6 +545,9 @@ textarea.campo__entrada { resize: vertical; min-height: 96px; }
 
 /* ---------- Ventanas, avisos y visor ---------- */
 .modal-fondo { animation: aparecer var(--mov-rapido) var(--ease-suave) both; }
+.modal-fondo.abriendo, .modal-fondo.abriendo .modal { animation-play-state: paused; }
+/* [v4.4.0] Animaciones de aparición en pausa hasta que el objeto entra en pantalla (lo quita js/visibles.js) */
+.espera-vista { animation-play-state: paused !important; }   /* [v4.4.0] la animación arranca cuando terminó el trabajo de abrir (ver abrirModal) */
 .modal { animation: modal-entra var(--mov-medio) var(--ease-salida) backwards; }
 .acceso__ventana { animation: pop var(--mov-medio) var(--ease-rebote) backwards; }
 .acceso__ventana.sacudir { animation: sacudir 420ms var(--ease-suave); }
@@ -881,7 +888,7 @@ textarea.comentar__campo { flex: 1; min-width: 0; min-height: 38px; max-height: 
 html { scroll-behavior: smooth; }
 /* las tarjetas ya no se vuelven a crear al cambiar: se actualizan "en el lugar", así los colores, barras y tachados se mueven en vez de saltar */
 .post__accion .material-symbols-rounded, .post__tipo { transition: transform var(--mov-medio) var(--ease-rebote), color var(--mov-medio) var(--ease-suave), font-variation-settings var(--mov-medio) var(--ease-suave); }
-.progreso__barra, .opcion__barra { transition: width var(--mov-lento) var(--ease-salida); }
+.progreso__barra, .opcion__barra { transition: transform var(--mov-lento) var(--ease-salida); }   /* [v4.4.0] antes animaba el ancho */
 .opcion { transition: border-color var(--mov-rapido) var(--ease-suave), transform var(--mov-rapido) var(--ease-suave), background-color var(--mov-rapido) var(--ease-suave); }
 .opcion--mia { background: color-mix(in srgb, var(--yo) 8%, var(--color-fondo)); }
 .opcion__votos .avatar { animation: pop var(--mov-medio) var(--ease-rebote) backwards; }
@@ -1648,8 +1655,13 @@ body[data-vista="estadisticas"] .fab, body[data-vista="album"] .fab, body[data-v
 .xs--anim .xs-seccion { animation: entrar var(--mov-medio) var(--ease-salida) backwards; }
 .xs--anim .xs-seccion:nth-child(2) { animation-delay: 60ms; } .xs--anim .xs-seccion:nth-child(3) { animation-delay: 120ms; } .xs--anim .xs-seccion:nth-child(4) { animation-delay: 180ms; }
 .xs--anim .xs-seccion:nth-child(5) { animation-delay: 240ms; } .xs--anim .xs-seccion:nth-child(6) { animation-delay: 300ms; }
-@keyframes xs-ancho { from { width: 0; } }
-@keyframes xs-alto { from { height: 0; } }
+/* [v4.4.0] Las barras de estadísticas y de logros aparecen con transform (la tarjeta gráfica las anima) en vez de cambiar el ancho/alto: sin recalcular el diseño en cada cuadro.
+   El tamaño real de la barra no cambia, así que en reposo conserva sus esquinas redondeadas. */
+@keyframes xs-ancho { from { transform: scaleX(0); } }
+@keyframes xs-alto { from { transform: scaleY(0); } }
+.xs-fila__barra, .perfil__logros-barra, .lg-fila__barra { transform-origin: left center; }
+.xs-col__mitad--M .xs-col__barra { transform-origin: center bottom; }
+.xs-col__mitad--xB .xs-col__barra { transform-origin: center top; }
 /* tipos de publicación: una fila por tipo con lo de cada uno */
 .xs-tipos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .xs-tipo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 6px; padding: 6px 8px; background: var(--color-fondo); border: 1px solid var(--color-gris); border-radius: var(--radio-sm); font-size: 13px; }
@@ -2252,8 +2264,8 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
 .pol__foto[data-listo] img { opacity: 1; animation: nuevo-foto 520ms var(--ease-salida) backwards; }
 .pol__foto::after, .pol-marco::after { content: ''; position: absolute; inset: 0; pointer-events: none;   /* aspecto de foto vieja: esquinas oscuras, tinte cálido y un brillo (todo a color) */
   background: radial-gradient(ellipse at 50% 45%, transparent 55%, var(--pol-vineta) 100%), linear-gradient(140deg, var(--pol-calido), transparent 55%), linear-gradient(200deg, var(--pol-brillo), transparent 35%); }
-.pol__pie { position: relative; display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 6px 24px 22px; }   /* v4.2.0: lugar abajo para la fecha (izquierda) */   /* margen a los lados para que la notita de descripción no tape el título */
-.pol__titulo { font-family: var(--fuente-polaroid); font-weight: 600; font-size: 14px; line-height: 1.2; color: var(--pol-tinta); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.pol__pie { position: relative; display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 6px 0 22px; container-type: inline-size; }   /* [v4.4.0] sin margen a los lados y con container-type: la letra del título se mide en % del ancho de la imagen (cqw), igual que en la foto grande */   /* v4.2.0: lugar abajo para la fecha (izquierda) */   /* margen a los lados para que la notita de descripción no tape el título */
+.pol__titulo { display: block; width: 100%; font-family: var(--fuente-polaroid); font-weight: 600; font-size: 12px; font-size: calc(var(--esc, 7.2) * 1cqw); line-height: 1.2; max-height: 2.4em; color: var(--pol-tinta); overflow: hidden; overflow-wrap: break-word; white-space: pre-wrap; }   /* [v4.4.0] sin "…": la letra se ajusta para que entre en 2 líneas (ver ajusteTitulo en extras.js) */
 .pol__titulo:empty { display: none; }
 .pol__fecha { position: absolute; left: 4px; bottom: 6px;   /* [v4.3.0] más a la izquierda (antes 9px) */
   font-family: var(--fuente-polaroid); font-size: 10.5px; line-height: 1; color: var(--pol-tinta); }   /* [v4.2.0] fecha abajo a la izquierda */
@@ -2286,8 +2298,8 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
 .pol-marco--completa .pol-img--completa { opacity: 1; transform: none; }
 .pol-chip { position: absolute; z-index: 2; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--pol-chip); color: var(--pol-chip-texto); font: 600 11px var(--fuente-polaroid); }
 .pol-chip .material-symbols-rounded { font-size: 16px; }
-.pol-pie { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 2% 0 4%; min-height: 0; }
-.pol-titulo { display: block; flex-shrink: 0; width: 100%; padding: 2px 6px; resize: none; overflow: hidden; line-height: 1.2; text-align: center; font-family: var(--fuente-polaroid); font-weight: 600; font-size: clamp(15px, 4.6vw, 21px);   /* [v4.3.0] cuadro de hasta 2 líneas */ color: var(--pol-tinta); background: transparent; border: 0; border-bottom: 1.5px dashed transparent; border-radius: 0; outline: none; transition: border-color 250ms var(--ease-suave); }
+.pol-pie { container-type: inline-size; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 2% 0 4%; min-height: 0; }
+.pol-titulo { display: block; flex-shrink: 0; width: 100%; padding: 2px 0; resize: none; overflow: hidden; line-height: 1.2; text-align: center; font-family: var(--fuente-polaroid); font-weight: 600; font-size: 16px; font-size: calc(var(--esc, 7.2) * 1cqw); overflow-wrap: break-word; white-space: pre-wrap;   /* [v4.3.0] cuadro de hasta 2 líneas */ color: var(--pol-tinta); background: transparent; border: 0; border-bottom: 1.5px dashed transparent; border-radius: 0; outline: none; transition: border-color 250ms var(--ease-suave); }
 .pol-titulo:focus { border-bottom-color: var(--pol-tinta-suave); }
 .pol-titulo::placeholder { color: var(--pol-tinta-suave); font-weight: 400; opacity: 0.7; }
 .pol-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1.5px solid var(--pol-tinta-suave); border-radius: 999px; background: transparent; color: var(--pol-tinta); font: 600 13px var(--fuente-polaroid); transition: transform 200ms var(--ease-rebote), background-color 200ms var(--ease-suave); }
@@ -2306,7 +2318,6 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
 .pol-fecha .material-symbols-rounded { font-size: 18px; }
 .pol-fecha:hover { background: var(--pol-grano); }
 .pol-fecha:active { transform: scale(0.96); }
-.pol-fecha__in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
 .pol-fecha__auto { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--pol-tinta-suave); }
 .pol-fecha__auto .material-symbols-rounded { font-size: 18px; }
 .pol-fecha__auto:hover { background: var(--pol-grano); }
@@ -2496,3 +2507,139 @@ body[data-vista="deudas"] #btnVolver { display: inline-flex; }
 /* Con las animaciones apagadas o reducidas, lo nuevo no se mueve */
 html[data-anim="ninguna"] .deu-hero__circulo, html[data-anim="ninguna"] .conf-circulo, html[data-anim="ninguna"] .conf-circulo .material-symbols-rounded, html[data-anim="ninguna"] .deu-quien__flecha, html[data-anim="ninguna"] .deu-linea__cambio, html[data-anim="ninguna"] .deu-quien__op--activo .avatar { animation: none; transition: none; }
 html[data-anim="reducidas"] .deu-hero__circulo, html[data-anim="reducidas"] .conf-circulo .material-symbols-rounded, html[data-anim="reducidas"] .deu-quien__op--activo .avatar { animation: none; }
+
+/* [v4.4.0] Caja invisible donde se mide el título de la foto (300 px de ancho: igual de proporcional que la foto chica y la grande) */
+.pol-medidor { position: fixed; left: -9999px; top: 0; width: 300px; visibility: hidden; pointer-events: none; font-family: var(--fuente-polaroid); font-weight: 600; line-height: 1.2; text-align: center; overflow-wrap: break-word; white-space: pre-wrap; }
+
+/* ============================================================================================================
+   [v4.4.0] SELECTORES PROPIOS (js/selectores.js): fecha, hora y lista desplegable con la estética de la aplicación
+   Reemplazan los menús nativos del celular. Todos los colores salen de las variables del :root.
+   ============================================================================================================ */
+:root { --sel-item: 44px; }   /* alto de cada número de la rueda de hora (selectores.js usa el mismo valor: ALTO_ITEM) */
+.modal-fondo.sel-fondo { z-index: 200; background: color-mix(in srgb, var(--color-negro) 58%, transparent); }   /* arriba de cualquier otra ventana (menos las preguntas de confirmación) */
+.sel-modal { gap: 12px; }
+.sel-cab { display: flex; align-items: center; gap: 10px; }
+.sel-cab > .material-symbols-rounded:first-child { color: var(--yo); }
+.sel-titulo { flex: 1; min-width: 0; margin: 0; font-family: var(--fuente-titulo); font-size: 17px; }
+.sel-cuerpo { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.sel-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* Botón que reemplaza al campo nativo (se ve como cualquier otro campo del formulario) */
+.sel-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; text-align: left; cursor: pointer; transition: border-color var(--mov-medio) var(--ease-suave), transform var(--mov-rapido) var(--ease-rebote); }
+.sel-btn > .material-symbols-rounded { font-size: 20px; color: var(--color-texto-suave); flex-shrink: 0; }
+.sel-btn > .material-symbols-rounded:last-child { margin-left: auto; }
+.sel-btn__txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-btn--vacio .sel-btn__txt { color: var(--color-texto-suave); }
+.sel-btn:active { transform: scale(0.985); }
+.sel-btn--cambio { animation: pop var(--mov-medio) var(--ease-rebote); }
+/* Calendario */
+.sel-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.sel-nav__titulo { flex: 1; display: flex; align-items: center; justify-content: center; gap: 2px; padding: 8px; border: 0; border-radius: var(--radio-md); background: transparent; color: var(--color-texto); font-family: var(--fuente-titulo); font-weight: 700; font-size: 16px; transition: background-color var(--mov-rapido) var(--ease-suave); }
+.sel-nav__titulo--fijo { cursor: default; }
+.sel-nav__titulo:not(.sel-nav__titulo--fijo):active { background: color-mix(in srgb, var(--yo) 18%, transparent); }
+.sel-grilla-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.sel-pasa--sig { animation: sel-pasa-sig var(--mov-medio) var(--ease-salida) backwards; }
+.sel-pasa--ant { animation: sel-pasa-ant var(--mov-medio) var(--ease-salida) backwards; }
+@keyframes sel-pasa-sig { from { opacity: 0; transform: translateX(22px); } }
+@keyframes sel-pasa-ant { from { opacity: 0; transform: translateX(-22px); } }
+.sel-semana { padding: 4px 0; text-align: center; font-family: var(--fuente-hud); font-size: 11px; color: var(--color-texto-suave); }
+.sel-dia { aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-texto); font-weight: 600; font-size: 14px; transition: background-color var(--mov-rapido) var(--ease-suave), transform var(--mov-rapido) var(--ease-rebote); }
+.sel-dia--fuera { color: var(--color-texto-suave); opacity: 0.55; }
+.sel-dia--hoy { box-shadow: inset 0 0 0 1.5px var(--yo); }
+.sel-dia--sel { background: var(--yo); color: var(--color-blanco); opacity: 1; }
+.sel-dia:disabled { opacity: 0.22; }
+.sel-dia:active:not(:disabled) { transform: scale(0.88); }
+@media (hover: hover) { .sel-dia:hover:not(:disabled):not(.sel-dia--sel), .sel-bloque:hover:not(:disabled), .sel-op:hover { background: color-mix(in srgb, var(--yo) 16%, transparent); } }
+.sel-grilla-bloques { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; animation: entrar var(--mov-medio) var(--ease-salida) backwards; }
+.sel-bloque { padding: 14px 4px; border: 1px solid transparent; border-radius: var(--radio-md); background: transparent; color: var(--color-texto); font-weight: 600; transition: background-color var(--mov-rapido) var(--ease-suave), transform var(--mov-rapido) var(--ease-rebote); }
+.sel-bloque--hoy { border-color: var(--yo); }
+.sel-bloque--sel { background: var(--yo); color: var(--color-blanco); }
+.sel-bloque:disabled { opacity: 0.25; }
+.sel-bloque:active:not(:disabled) { transform: scale(0.94); }
+/* Hora: dos ruedas con imán */
+.sel-hora__previa { margin: 0; text-align: center; font-family: var(--fuente-hud); font-weight: 700; font-size: 40px; line-height: 1.1; color: var(--yo-texto); }
+.sel-ruedas { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; height: calc(var(--sel-item) * 5); }
+.sel-ruedas__banda { position: absolute; left: 0; right: 0; top: calc(var(--sel-item) * 2); height: var(--sel-item); border-radius: var(--radio-md); background: color-mix(in srgb, var(--yo) 18%, transparent); border: 1px solid color-mix(in srgb, var(--yo) 45%, transparent); pointer-events: none; }
+.sel-rueda { position: relative; width: 92px; height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; outline: none;
+  -webkit-mask-image: linear-gradient(transparent, var(--color-negro) 28%, var(--color-negro) 72%, transparent); mask-image: linear-gradient(transparent, var(--color-negro) 28%, var(--color-negro) 72%, transparent); }
+.sel-rueda::-webkit-scrollbar { display: none; }
+.sel-rueda__relleno { height: calc(var(--sel-item) * 2); }
+.sel-rueda__item { display: block; width: 100%; height: var(--sel-item); padding: 0; border: 0; background: transparent; scroll-snap-align: center; scroll-snap-stop: always; color: var(--color-texto-suave); font-family: var(--fuente-hud); font-weight: 600; font-size: 22px; transition: color var(--mov-rapido) var(--ease-suave), transform var(--mov-rapido) var(--ease-suave); }
+.sel-rueda__item--sel { color: var(--color-texto); transform: scale(1.14); }
+.sel-ruedas__sep { font-family: var(--fuente-hud); font-weight: 700; font-size: 26px; color: var(--color-texto-suave); }
+/* Lista desplegable */
+.sel-ops { display: flex; flex-direction: column; gap: 4px; max-height: 52dvh; overflow-y: auto; overscroll-behavior: contain; }
+.sel-op { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px; border: 1px solid transparent; border-radius: var(--radio-md); background: transparent; color: var(--color-texto); text-align: left; transition: background-color var(--mov-rapido) var(--ease-suave), border-color var(--mov-rapido) var(--ease-suave), transform var(--mov-rapido) var(--ease-rebote); }
+.sel-op .material-symbols-rounded { color: var(--color-texto-suave); }
+.sel-op--sel { background: color-mix(in srgb, var(--yo) 16%, transparent); border-color: var(--yo); }
+.sel-op--sel .material-symbols-rounded { color: var(--yo); }
+.sel-op:active { transform: scale(0.98); }
+html[data-anim="ninguna"] .sel-pasa--sig, html[data-anim="ninguna"] .sel-pasa--ant, html[data-anim="ninguna"] .sel-grilla-bloques, html[data-anim="ninguna"] .sel-btn--cambio { animation: none; }
+
+/* [v4.4.0] Sin menús del sistema al mantener apretado (imágenes, enlaces y botones) */
+img, a, button { -webkit-touch-callout: none; }
+
+/* =====================================================================================================
+   [v4.4.0] WIDGETS (js/widgets.js)
+   Qué hace: tarjetas de un vistazo en la portada (--c = color de cada una: el de la persona, el de quien debe, el de la fecha…) y la ventana de Ajustes → Widgets
+   (una fila por widget con interruptor y flechas para ordenar). Todos los colores y tipografías salen de las variables del :root.
+   ===================================================================================================== */
+.wg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.wg[hidden] { display: none; }
+.wg-card { --c: var(--yo, var(--color-acento)); position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 4px; min-height: 108px; padding: 12px 14px; text-align: left; font: inherit; color: var(--color-texto); background: color-mix(in srgb, var(--c) 8%, var(--color-tarjeta)); border: 1px solid color-mix(in srgb, var(--c) 38%, var(--color-gris)); border-radius: var(--radio-md); box-shadow: var(--sombra-tarjeta); cursor: pointer; transition: transform var(--mov-medio) var(--ease-rebote), border-color var(--mov-rapido) var(--ease-suave), background-color var(--mov-medio) var(--ease-suave); }
+.wg-card--ancho { grid-column: 1 / -1; min-height: 0; }
+.wg-card--sola { grid-column: 1 / -1; }   /* media tarjeta que quedaría sola en su fila: ocupa todo el ancho (lo marca widgets.js) */
+.wg-card:hover { transform: translateY(-2px); border-color: var(--c); }
+.wg-card:active { transform: scale(.97); }
+.wg-card:disabled { cursor: default; opacity: .75; transform: none; }
+.wg-card--acciones { cursor: default; }
+.wg-card--acciones:hover, .wg-card--acciones:active { transform: none; border-color: color-mix(in srgb, var(--c) 38%, var(--color-gris)); }
+.wg-card__cab { display: flex; align-items: center; gap: 6px; color: var(--c); font-family: var(--fuente-titulo); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.wg-card__cab .material-symbols-rounded { font-size: 20px; }
+.wg-card__titulo { flex: 1; min-width: 0; }
+.wg-card__grande { margin-top: auto; font-family: var(--fuente-titulo); font-size: clamp(22px, 7vw, 30px); line-height: 1.05; color: var(--color-texto); white-space: nowrap; }
+.wg-card__grande[data-largo="1"] { font-size: clamp(19px, 5.6vw, 24px); }   /* números largos (ej.: $12.345,50) más chicos para que entren en una línea */
+.wg-card__grande[data-largo="2"] { font-size: clamp(16px, 4.6vw, 20px); }
+.wg-card__texto { font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.wg-card__sub { font-size: 12.5px; line-height: 1.25; color: var(--color-texto-suave); overflow-wrap: anywhere; }
+/* botón redondito de "otra" (idea / foto al azar) */
+.wg-otra { margin-left: auto; flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); cursor: pointer; transition: transform var(--mov-medio) var(--ease-rebote), background-color var(--mov-rapido) var(--ease-suave); }
+.wg-otra[hidden] { display: none; }
+.wg-otra .material-symbols-rounded { font-size: 20px; }
+.wg-otra:hover { background: color-mix(in srgb, var(--c) 30%, transparent); }
+.wg-otra:active { transform: rotate(180deg) scale(.9); }
+/* recuerdo en foto: la foto llena la tarjeta y el texto va encima sobre un degradado */
+.wg-card--foto { padding: 0; min-height: 150px; }
+.wg-card--foto .wg-card__cab { position: absolute; z-index: 2; top: 8px; left: 8px; right: 8px; padding: 2px 4px 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--color-fondo) 72%, transparent); }
+.wg-card__foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.wg-card--sinfoto .wg-card__foto { display: none; }
+.wg-card__pie { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 10px 8px; font-size: 12.5px; font-weight: 600; line-height: 1.2; color: var(--color-blanco); background: linear-gradient(to top, color-mix(in srgb, var(--color-negro) 78%, transparent), transparent); overflow-wrap: anywhere; }
+.wg-card--sinfoto .wg-card__pie { color: var(--color-texto-suave); background: none; top: 40px; }
+/* acciones rápidas */
+.wg-acciones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+.wg-accion { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; font-family: var(--fuente-titulo); font-size: 11.5px; font-weight: 700; color: var(--color-texto); background: color-mix(in srgb, var(--c) 10%, transparent); border: 1px solid var(--color-gris); border-radius: var(--radio-md); cursor: pointer; transition: transform var(--mov-rapido) var(--ease-rebote), border-color var(--mov-rapido) var(--ease-suave), background-color var(--mov-rapido) var(--ease-suave); }
+.wg-accion .material-symbols-rounded { font-size: 22px; color: var(--c); }
+.wg-accion:hover { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
+.wg-accion:active { transform: scale(.94); }
+/* animaciones: entra una sola vez (escalonada) y el texto se re-anima al pedir "otra" */
+.wg-entra { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+.wg-cambio { animation: aparecer var(--mov-medio) var(--ease-suave); }
+html[data-anim="ninguna"] .wg-entra, html[data-anim="ninguna"] .wg-cambio { animation: none; }
+/* botón "Widgets" dentro del menú de Ajustes */
+.menu-ajustes__boton { width: 100%; padding: 6px 4px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radio-md); cursor: pointer; transition: background-color var(--mov-rapido) var(--ease-suave); }
+.menu-ajustes__boton:hover { background: var(--color-acento-suave); }
+.menu-ajustes__fila > .menu-ajustes__flecha { margin-left: auto; font-size: 22px; color: var(--color-texto-suave); }
+/* ventana Ajustes → Widgets */
+.wg-lista { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.wg-fila { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--color-fondo); border: 1px solid var(--color-gris); border-radius: var(--radio-md); transition: border-color var(--mov-rapido) var(--ease-suave), background-color var(--mov-medio) var(--ease-suave); }
+.wg-fila--on { border-color: var(--yo); background: color-mix(in srgb, var(--yo) 8%, var(--color-fondo)); }
+.wg-fila__icono { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--yo-texto); background: color-mix(in srgb, var(--yo) 16%, transparent); }
+.wg-fila__textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wg-fila__textos strong { font-family: var(--fuente-titulo); font-size: 15px; }
+.wg-fila__textos small { font-size: 12px; line-height: 1.3; color: var(--color-texto-suave); }
+.wg-fila__mandos { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.wg-fila__flechas { display: flex; }
+.wg-mover { width: 32px; height: 32px; }
+.wg-mover:disabled { opacity: .3; pointer-events: none; }
+.wg-fila__fecha { align-self: flex-start; margin-top: 6px; }
+.wg-nota { display: flex; align-items: flex-start; gap: 8px; }
+.wg-nota .material-symbols-rounded { flex: none; font-size: 18px; }

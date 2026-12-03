@@ -84,6 +84,7 @@
 
   /* Repinta el espejo y recalcula el alto. Se llama al escribir, al cambiar el valor por código y al abrir una ventana */
   function refrescar(t) {
+    t._rfValor = t.value; t._rfAncho = t.offsetWidth;                 // [v4.4.0] para saber si hace falta volver a medirlo (ver refrescarTodo)
     const esp = t._espejo;
     if (esp) {
       const cs = getComputedStyle(t);
@@ -126,7 +127,8 @@
   }
 
   /* Repinta todos los campos de una ventana (se llama al abrirla: antes estaban ocultos y no se podía medir el alto) */
-  function refrescarTodo(raiz) { (raiz || document).querySelectorAll('textarea[data-rico]').forEach((t) => { if (t._espejo) refrescar(t); }); }
+  /* [v4.4.0] Solo se vuelven a medir los campos que cambiaron desde la última vez (valor o ancho): abrir una ventana ya no repinta todos los campos para nada */
+  function refrescarTodo(raiz) { (raiz || document).querySelectorAll('textarea[data-rico]').forEach((t) => { if (t._espejo && (t._rfValor !== t.value || t._rfAncho !== t.offsetWidth)) refrescar(t); }); }
 
   /* ============================================================================================================
      [v3.2] EDITOR POR BLOQUES (solo para los cuadros de texto grandes: data-rico="completo")

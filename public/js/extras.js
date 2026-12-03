@@ -411,6 +411,27 @@
        · Título y descripción valen para cualquier foto del álbum (muro, perfiles y propias) y los pueden escribir los dos (se guardan en /api/album/nota). */
     const A = { autor: '', armada: false, cuerpo: null, firma: '', filtro: null, srv: { fotos: [], notas: {} }, cargado: false, quieto: false, entrada: null };
     const LIM_TIT_ALBUM = 60, LIM_DESC_ALBUM = 1200;
+    /* [v4.4.0] TÍTULO DE LA FOTO SIN "…": el texto siempre entra en 2 líneas del marco, igual en la foto chica y en la grande.
+       Cómo: el tamaño de la letra se mide como un % del ancho de la imagen (unidad cqw) y el mismo tamaño se usa en las dos vistas, así corta las líneas en los mismos lugares.
+       ajusteTitulo() prueba de la letra más grande a la más chica y devuelve la primera que entra en 2 líneas; si ni la más chica alcanza (cabe = false), al escribir no se deja agregar más letras. */
+    const TIT_ESC = { max: 7.2, min: 5.0, paso: 0.2 };
+    const cacheTit = new Map(); let medidorTit = null;
+    function ajusteTitulo(texto) {
+      const t = String(texto || ''); if (!t) return { esc: TIT_ESC.max, cabe: true };
+      if (cacheTit.has(t)) return cacheTit.get(t);
+      if (!medidorTit) { medidorTit = h('div', { class: 'pol-medidor', 'aria-hidden': 'true' }); document.body.append(medidorTit); }   // caja invisible de 300 px de ancho donde se mide
+      medidorTit.textContent = t;
+      let esc = TIT_ESC.max, cabe = false;
+      for (; esc >= TIT_ESC.min - 0.001; esc -= TIT_ESC.paso) {
+        medidorTit.style.fontSize = esc * 3 + 'px';                                     // 300 px de ancho: 1 % = 3 px
+        if (medidorTit.scrollHeight <= esc * 3 * 1.2 * 2 + 1) { cabe = true; break; }   // 2 renglones de alto 1,2
+      }
+      const r = { esc: Math.round((cabe ? esc : TIT_ESC.min) * 10) / 10, cabe };
+      if (cacheTit.size > 300) cacheTit.clear(); cacheTit.set(t, r);
+      return r;
+    }
+    /* Cuando termina de cargar la tipografía las medidas cambian: se vuelven a calcular los títulos que ya están en pantalla */
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { cacheTit.clear(); document.querySelectorAll('.pol__titulo, .pol-titulo').forEach((e) => e.style.setProperty('--esc', ajusteTitulo(e.value !== undefined ? e.value : e.textContent).esc)); });
     const quitarMarcas = (t) => String(t || '').replace(/[*_~`#>]/g, '').replace(/\s+/g, ' ').trim();
     const notaDe = (k) => A.srv.notas[k] || { titulo: '', descripcion: '', fecha: '' };
     /* [v4.2.0] Día de la foto: el que se le puso a mano o, si no, el día en que se subió (AAAA-MM-DD). Se ve abajo a la izquierda, en la parte blanca. */
@@ -454,14 +475,14 @@
       return h('button', { class: `pol pol--${f.autor}`, type: 'button', 'data-k': f.k, style: `--giro:${giroDe(f.k)}deg;--i:${Math.min(i, 12)}`,
         'aria-label': `Foto de ${nombreDe(f.autor)}, ${fmtFecha(fechaDeFoto(f))}${titulo ? ', ' + titulo : ''}`, onclick: (e) => abrirPolaroid(f, e.currentTarget) },
         h('span', { class: 'pol__foto' }, h('img', { onload: (e) => e.currentTarget.parentNode.setAttribute('data-listo', '1'), onerror: (e) => e.currentTarget.parentNode.setAttribute('data-listo', '1'), src: f.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })),
-        h('span', { class: 'pol__pie' }, h('span', { class: 'pol__titulo', text: titulo }), h('span', { class: 'pol__fecha', text: fmtFecha(fechaDeFoto(f)) })),   // [v4.2.0] el título al centro y la fecha abajo a la izquierda
+        h('span', { class: 'pol__pie' }, h('span', { class: 'pol__titulo', text: titulo, style: `--esc:${ajusteTitulo(titulo).esc}` }), h('span', { class: 'pol__fecha', text: fmtFecha(fechaDeFoto(f)) })),   // [v4.2.0] el título al centro y la fecha abajo a la izquierda
         h('span', { class: 'pol__nota', title: 'Tiene descripción', hidden: !n.descripcion }, icono('notes')));
     }
     /* Actualiza el título / la notita de UNA tarjeta sin volver a dibujar todo el álbum (así la foto abierta sigue sabiendo de dónde salió) */
     function refrescarTarjeta(k) {
       const t = A.cuerpo && A.cuerpo.querySelector(`.pol[data-k="${CSS.escape(k)}"]`); if (!t) return;
       const f = fotosDelAlbum().find((x) => x.k === k), n = notaDe(k), titulo = n.titulo || (f ? f.pie : '');
-      const el = t.querySelector('.pol__titulo'); el.textContent = titulo; if (f) t.querySelector('.pol__fecha').textContent = fmtFecha(fechaDeFoto(f));   // [v4.2.0] + la fecha
+      const el = t.querySelector('.pol__titulo'); el.textContent = titulo; el.style.setProperty('--esc', ajusteTitulo(titulo).esc);   // [v4.4.0] letra del tamaño justo para que entre if (f) t.querySelector('.pol__fecha').textContent = fmtFecha(fechaDeFoto(f));   // [v4.2.0] + la fecha
       t.querySelector('.pol__nota').hidden = !n.descripcion;
     }
     function pintarAlbum() {
@@ -532,11 +553,13 @@
       const btnDesc = h('button', { class: 'pol-btn', type: 'button', onclick: () => girar(true) }, icono('flip_to_back'), h('span', { text: 'Voltear' }));   // [v4.3.0] "Voltear" (antes "Descripción")
       const btnVolver = h('button', { class: 'pol-btn', type: 'button', onclick: () => girar(false) }, icono('flip_to_front'), h('span', { text: 'Voltear' }));
       /* [v4.2.0] Fecha abajo a la izquierda: se pone sola (el día en que se subió la foto) y se puede cambiar a otro día tocándola (calendario del teléfono); el botón de al lado vuelve al día automático */
-      const fechaIn = h('input', { class: 'pol-fecha__in', type: 'date', min: '1900-01-01', max: '2100-12-31', 'aria-label': 'Día de la foto', tabindex: '-1' });
       const fechaTx = h('span', { class: 'pol-fecha__txt' }), fechaAuto = f.creado ? aLocal(f.creado) : '';
-      const btnFecha = h('button', { class: 'pol-fecha', type: 'button', title: 'Cambiar el día de la foto', 'aria-label': 'Cambiar el día de la foto', onclick: () => { try { fechaIn.showPicker(); } catch (e) { fechaIn.focus(); fechaIn.click(); } } }, icono('calendar_month'), fechaTx, fechaIn);
+      const btnFecha = h('button', { class: 'pol-fecha', type: 'button', title: 'Cambiar el día de la foto', 'aria-label': 'Cambiar el día de la foto', onclick: async () => {   // [v4.4.0] el día se elige con el calendario de la aplicación (selectores.js), no con el del celular
+        const v = M.selectores ? await M.selectores.fecha({ valor: fechaDeFoto(f), titulo: 'Día de la foto', min: '1900-01-01', max: '2100-12-31' }) : undefined;
+        if (v) ponerFecha(v);
+      } }, icono('calendar_month'), fechaTx);
       const btnFechaAuto = h('button', { class: 'pol-fecha__auto', type: 'button', title: 'Volver al día en que se subió', 'aria-label': 'Volver al día en que se subió la foto', onclick: () => ponerFecha('') }, icono('restart_alt'));
-      const pintarFecha = () => { const fe = fechaDeFoto(f); fechaTx.textContent = fmtFecha(fe); fechaIn.value = fe; btnFechaAuto.hidden = !notaDe(f.k).fecha || notaDe(f.k).fecha === fechaAuto; };
+      const pintarFecha = () => { const fe = fechaDeFoto(f); fechaTx.textContent = fmtFecha(fe); btnFechaAuto.hidden = !notaDe(f.k).fecha || notaDe(f.k).fecha === fechaAuto; };
       pintarFecha();
       const frente = h('div', { class: 'pol-cara pol-frente' }, marco, h('div', { class: 'pol-pie' }, titulo, h('div', { class: 'pol-pie__fila' }, h('div', { class: 'pol-fecha-caja' }, btnFecha, btnFechaAuto), btnDesc)));
       const dorso = h('div', { class: 'pol-cara pol-dorso', inert: true }, h('p', { class: 'pol-dorso__tit' }, icono('edit_note'), h('span', { text: 'Descripción' })), desc,
@@ -555,10 +578,13 @@
         M.api('/album/nota', { metodo: 'POST', cuerpo: { k: f.k, [campo]: valor } }).then(() => { if (!Object.keys(timers).length) A.notasPend.delete(f.k); }).catch((e) => M.avisar(e.message || 'No se pudo guardar.', 'error'));
       };
       const alEscribir = (campo) => () => { clearTimeout(timers[campo]); timers[campo] = setTimeout(() => guardar(campo), 700); };
-/* [v4.3.0] Título: el cuadro crece hasta 2 líneas y, si lo escrito ya no entra en esas 2 líneas del marco, se corta ahí (también al pegar un texto largo) */
+/* [v4.4.0] Título: se escribe con la misma letra (en % del ancho de la imagen) que se verá en la foto chica. Si lo escrito no entra en 2 líneas se achica la letra y,
+         si ni así entra, no se deja agregar más. El cuadro crece hasta 2 líneas. */
       const altoMax = () => { const cs = getComputedStyle(titulo), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2; return lh * 2 + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth); };
-      const cabeTitulo = () => { titulo.style.height = 'auto'; const h0 = titulo.scrollHeight + titulo.offsetHeight - titulo.clientHeight; titulo.style.height = Math.min(h0, altoMax()) + 'px'; return h0 <= altoMax() + 1; };
-      P.ajustarTitulo = () => { titulo.value = titulo.value.replace(/\s*\n+\s*/g, ' '); let n = 0; while (!cabeTitulo() && titulo.value.length && n++ < LIM_TIT_ALBUM) titulo.value = titulo.value.slice(0, -1); };
+      const cabeTitulo = () => { titulo.style.height = 'auto'; const h0 = titulo.scrollHeight + titulo.offsetHeight - titulo.clientHeight; titulo.style.height = Math.min(h0, altoMax()) + 'px'; };
+      const ponerEsc = (a) => { titulo.style.setProperty('--esc', a.esc); cabeTitulo(); };
+      P.ajustarTitulo = () => { let v = titulo.value.replace(/\s*\n+\s*/g, ' '), a = ajusteTitulo(v); while (!a.cabe && v.length) { v = v.slice(0, -1); a = ajusteTitulo(v); } if (v !== titulo.value) titulo.value = v; ponerEsc(a); };
+      ponerEsc(ajusteTitulo(titulo.value));   // al abrir solo se ajusta el tamaño (no se recorta lo que ya estaba guardado)
       titulo.addEventListener('input', (e) => { if (!e.isComposing) P.ajustarTitulo(); alEscribir('titulo')(); });
       titulo.addEventListener('compositionend', () => P.ajustarTitulo());
       desc.addEventListener('input', alEscribir('descripcion'));
@@ -573,7 +599,6 @@
         M.api('/album/nota', { metodo: 'POST', cuerpo: { k: f.k, fecha: valor } }).then(() => { if (!Object.keys(timers).length) A.notasPend.delete(f.k); })
           .catch((e) => { A.srv.notas[f.k] = previa; if (!previa.titulo && !previa.descripcion && !previa.fecha) delete A.srv.notas[f.k]; pintarFecha(); refrescarTarjeta(f.k); A.firma = ''; M.avisar(e.message || 'No se pudo guardar la fecha.', 'error'); });
       }
-      fechaIn.addEventListener('change', () => { if (fechaIn.value) ponerFecha(fechaIn.value); else pintarFecha(); });
       /* Firma del dorso: quién escribió la descripción y cuándo */
       P.firmar = () => { const nn = notaDe(f.k); dorso.querySelector('.pol-dorso__firma').textContent = nn.descripcion && nn.por ? `Escrito por ${nombreDe(nn.por)}` : ''; };
       P.firmar();

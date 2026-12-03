@@ -277,7 +277,7 @@
       const acciones = d.grupo
         ? [h('button', { class: 'btn btn--fantasma', type: 'button', onclick: () => { cerrarModal(info); M.irAlPlan(d.grupo); } }, icono('open_in_new'), 'Ir al plan')]
         : [h('button', { class: 'btn btn--fantasma', type: 'button', onclick: () => editar(d) }, icono('edit'), 'Editar')];
-      acciones.unshift(h('button', { class: 'btn btn--fantasma', type: 'button', onclick: () => compartir(d, hoy) }, icono('share'), 'Compartir'));
+      acciones.unshift(h('button', { class: 'btn btn--fantasma', type: 'button', onclick: () => compartir(d, hoy) }, icono('content_copy'), 'Copiar'));   // [v4.4.0] copia el texto (ya no abre el menú de compartir del celular)
       const t = h('article', { class: 'calv__tarjeta-dia' + (exp ? ' calv__tarjeta-dia--exp' : ''), 'data-autor': d.autor || null },   // v3.2: data-autor = el resaltado de la descripción lleva el color de quien creó la fecha
 
         h('div', { class: 'calv__tarjeta-cab' }, h('span', { class: 'calv__tarjeta-icono' }, icono(cat1.icono, true)),
@@ -295,7 +295,7 @@
     async function compartir(d, hoy) {
       const texto = `${d.nombre} — ${cuando(d, hoy)}${d.recurrente ? ' (cada año)' : ''}\n${cuenta(d, hoy)}${d.descripcion ? '\n' + d.descripcion : ''}`;
       try {
-        if (navigator.share) { await navigator.share({ title: d.nombre, text: texto }); return; }
+        /* [v4.4.0] Ya no se abre el menú de "compartir" del celular (es un menú del sistema): se copia el texto y se avisa dentro de la app */
         await navigator.clipboard.writeText(texto); avisar('Texto copiado para compartir.');
       } catch (e) { if (e && e.name === 'AbortError') return; avisar('No se pudo compartir.', 'error'); }
     }

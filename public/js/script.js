@@ -221,9 +221,12 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ===== Ventanas (abrir / cerrar con animación) ===== */
   let ignorarPop = 0;                    // v3.0: cuántos "popstate" provocados por el propio script hay que ignorar
   function abrirModal(el) {
-    el.classList.remove('saliendo'); el.hidden = false;
+    /* [v4.4.0] La animación de apertura se deja en pausa ('abriendo') mientras se hace el trabajo pesado de abrir (medir campos, armar el formulario) y recién arranca 2 cuadros después:
+       así en el celular no se ve el muro y el formulario "a medio abrir" durante medio segundo (el pantallazo del botón +). */
+    el.classList.remove('saliendo'); el.classList.add('abriendo'); el.hidden = false;
     document.body.classList.add('modal-abierto');
     window.Editor.refrescarTodo(el);                                  // v3.0: los campos que crecen se miden al abrir la ventana (antes estaban ocultos)
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('abriendo')));
     marcarLimpio(el.id);                                              // v3.0: lo que hay en el formulario al abrirlo es el punto de partida para detectar cambios sin guardar
     /* v3.0: cada ventana (menos la de acceso y la de confirmar) añade un paso al historial del navegador: así el botón "atrás" del celular o del
        navegador cierra la ventana (preguntando si hay cambios sin guardar) en vez de salirse de la página */
@@ -345,7 +348,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function cerrarAjustes() { if (menuAj.hidden) return; menuAj.hidden = true; btnAj.setAttribute('aria-expanded', 'false'); }
   function abrirAjustes() {
     const r = btnAj.getBoundingClientRect();
-    menuAj.style.top = Math.round(r.bottom + 8) + 'px'; menuAj.style.right = Math.max(8, Math.round(window.innerWidth - r.right - 4)) + 'px';
+    /* [v4.4.0] El menú se alinea con el engranaje pero nunca se sale de la pantalla por la izquierda (en celulares angostos se cortaba: el engranaje no está pegado al borde derecho) */
+    const anchoMenu = Math.min(360, window.innerWidth - 16), derechaMax = Math.max(8, window.innerWidth - anchoMenu - 8);
+    menuAj.style.top = Math.round(r.bottom + 8) + 'px'; menuAj.style.right = Math.min(derechaMax, Math.max(8, Math.round(window.innerWidth - r.right - 4))) + 'px';
     menuAj.hidden = false; btnAj.setAttribute('aria-expanded', 'true');
     cargarNovedades().then(() => { pintarNovedadResumen(); marcarNovedadVista(); });
   }
@@ -1141,7 +1146,7 @@ document.addEventListener('DOMContentLoaded', () => {
             h('span', { class: 'casilla' + (it.para ? ` casilla--para-${it.para}` : '') + (por ? ` casilla--por-${por}` : ''), 'aria-hidden': 'true' }, icono('check', true)),
             h('span', { class: 'lista__texto' }, inline(it.t, true)));
         })),
-        h('div', { class: 'progreso', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100, style: `--valor:${pct}%` }, h('div', { class: 'progreso__barra' })),
+        h('div', { class: 'progreso', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100, style: `--valor:${pct}%;--p:${pct / 100}` }, h('div', { class: 'progreso__barra' })),
         h('span', { class: 'progreso__texto', text: `${hechos} de ${items.length} · ${pct}%` }),
         completa ? h('div', { class: 'completado', role: 'status' }, icono('task_alt', true), h('span', { text: 'COMPLETADO' })) : null));
     }
@@ -1150,7 +1155,7 @@ document.addEventListener('DOMContentLoaded', () => {
       partes.push(h('div', { class: 'encuesta' }, ops.map((o, i) => {
         const nM = o.votos.filter((v) => v === 'M').length, ancho = total ? Math.round(o.votos.length * 100 / total) : 0, corte = o.votos.length ? Math.round(nM * 100 / o.votos.length) : 50;
         return h('button', { class: 'opcion' + (o.votos.includes(yo) ? ' opcion--mia' : ''), type: 'button', 'aria-pressed': String(o.votos.includes(yo)), disabled: !!(d.limite && d.limite < hoyISO()), onclick: () => accion(p, { accion: 'voto', opcion: i }) },   // v3.0: vencida = no se vota
-          h('span', { class: 'opcion__barra', style: `--ancho:${ancho}%;--corte:${corte}%` }),
+          h('span', { class: 'opcion__barra', style: `--ancho:${ancho}%;--p:${ancho / 100};--corte:${corte}%` }),
           h('span', { class: 'opcion__texto' }, inline(o.t, true)),   // v2.7: la opción acepta formato
           h('span', { class: 'opcion__votos' }, fotosOrdenadas(o.votos).map((v) => avatar(v, 'avatar--mini'))));
       })));
@@ -1421,6 +1426,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('vacioTexto').textContent = posts.length ? 'No hay nada que coincida con ese filtro.' : 'Todavía no hay nada en el muro. ¡Toca el botón + y sube lo primero!';
     pintarFiltroCategorias();            // v2.1: los contadores de cada categoría siguen a las publicaciones
     if (typeof extras !== 'undefined' && extras) extras.alCambiarPosts();   // [v3.4] "Un día como hoy" y el Álbum siguen a las publicaciones
+    if (typeof widgets !== 'undefined' && widgets) widgets.refrescar();     // [v4.4.0] los widgets (pendientes, última publicación, foto…) siguen a las publicaciones
   }
 
   /* Pide las publicaciones al servidor (el navegador reutiliza la respuesta si nada cambió gracias al ETag) y repinta solo si cambió algo */
@@ -1811,7 +1817,7 @@ document.addEventListener('DOMContentLoaded', () => {
     catsElegidas = new Set(); pintarCatsComposer(); reiniciarVistaTexto();   // v2.1: sin categoría y sin vista previa al empezar
     ponerAvisoPlan();                                                    // [v4.0.0] el aviso del plan empieza en "1 día antes"
     ponerCompartido(false, true);                                        // [v3.3] el interruptor "los 2 pueden editar" empieza APAGADO
-    abrirModal($('modalNuevo')); setTimeout(() => $('nuevoTituloCampo').focus(), 80);   // [v3.2] al abrir una publicación nueva el cursor va al TÍTULO (antes iba al texto)
+    abrirModal($('modalNuevo')); setTimeout(() => { if (!$('modalNuevo').hidden) $('nuevoTituloCampo').focus({ preventScroll: true }); }, 340);   // [v3.2] al abrir una publicación nueva el cursor va al TÍTULO · [v4.4.0] recién cuando terminó la animación (el teclado a mitad de la apertura hacía saltar la ventana)
   }
   /* Abre el formulario con los datos de una publicación propia para editarla */
   function abrirEditor(p) {
@@ -2392,7 +2398,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('formCategoria').reset(); $('errorCat').textContent = ''; $('catSinIconos').hidden = true;
     crearGrillaIconos(); $('catIconos').querySelectorAll('.icono-op').forEach((b) => { b.hidden = false; });
     elegirIconoCat('label');
-    abrirModal(modalCat); setTimeout(() => $('catNombre').focus(), 80);
+    abrirModal(modalCat); setTimeout(() => { if (!modalCat.hidden) $('catNombre').focus({ preventScroll: true }); }, 340);   // [v4.4.0] foco al terminar la animación
   }
   $('btnNuevaCat').addEventListener('click', () => abrirNuevaCategoria((c) => { catsElegidas.add(c.id); pintarCatsComposer(); }));
   document.querySelectorAll('#modalCategoria [data-cerrar]').forEach((b) => b.addEventListener('click', () => intentarCerrar(modalCat)));   // v3.0: pregunta si hay cambios sin guardar
@@ -2540,6 +2546,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key !== 'Escape') return;
     if (!menuAj.hidden) cerrarAjustes();                                      // v3.0: menú de ajustes
     else if (!$('modalNovedades').hidden) cerrarModal($('modalNovedades'));  // v3.0: novedades
+    else if (!$('modalWidgets').hidden) cerrarModal($('modalWidgets'));      // [v4.4.0] ventana de widgets
     else if (!$('visor').hidden) cerrarVisor();
     else if (!$('modalConfirmar').hidden) { if ($('confNo').onclick) $('confNo').onclick(); }
     else if (!$('modalCategoria').hidden) intentarCerrar($('modalCategoria'));   // v2.1: la ventana de nueva categoría está por encima del formulario
@@ -2623,6 +2630,10 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ----- v3.0: CALENDARIO DE AMOR -----
      Qué hace: js/calendario.js dibuja el calendario; acá se le entrega lo que necesita (puente) y se conecta el botón de la barra superior.
      Para qué sirve: ver y agregar fechas importantes, y que el selector de días de un plan muestre lo que ya hay en cada día. */
+  /* [v4.4.0] SELECTORES PROPIOS (js/selectores.js): calendario, hora y listas desplegables de la aplicación en lugar de los menús del celular.
+     Se convierten los campos de fecha, hora y los <select> del formulario de publicaciones y del calendario (siguen funcionando igual por código). */
+  const selectores = window.Selectores ? window.Selectores.iniciar({ h, icono, abrirModal, cerrarModal, hoy: hoyISO }) : null;
+  if (selectores) selectores.mejorarTodo(document);
   const cal = window.Calendario ? window.Calendario.iniciar({
     h, $, icono, api, avisar, abrirModal, cerrarModal, intentarCerrar, confirmar, md, instantaneas, marcarLimpio, normalizar, falta: faltaCampo,   // [v4.0.0] falta: campo obligatorio (tiembla y se pone rojo)
     yo: () => yo, hoy: hoyISO,
@@ -2635,7 +2646,7 @@ document.addEventListener('DOMContentLoaded', () => {
      Para qué sirve: que script.js no siga creciendo y que cada función nueva viva en un solo lugar. */
   const extras = window.Extras ? window.Extras.iniciar({
     h, $, icono, api, avisar, avatar, uuid, confirmar, abrirVisor, falta: faltaCampo, abrirModal, cerrarModal, comprimir: comprimirFoto,   // [v4.0.0] el álbum abre su foto en una ventana y agrega fotos comprimidas   // [v4.0.0] falta: campo obligatorio (tiembla y se pone rojo)
-    yo: () => yo, hoy: hoyISO, cal: () => cal, anim: () => Prefs.anim,
+    yo: () => yo, hoy: hoyISO, cal: () => cal, anim: () => Prefs.anim, selectores,   // [v4.4.0] selectores: el día de las fotos se elige con el calendario de la app
     ir: (v) => mostrarVista(v), sonar: (n) => Prefs.sonar(n),   // [v3.5] extras.js abre pantallas (Logros) y reproduce el sonido de logro
     posts: () => posts, irAPost: (id) => { mostrarVista('muro', false); setTimeout(() => irAPost(id), 60); },
     srcFoto: (p) => fotosLocales.get(p.id) || `/api/imagen/${p.id}`,
@@ -2653,8 +2664,31 @@ document.addEventListener('DOMContentLoaded', () => {
     yo: () => yo, anim: () => Prefs.anim,
   }) : null;
   if (cal && extras) cal.alCambiarDias(extras.alCambiarDias);
+  /* ----- [v4.4.0] WIDGETS de la portada (js/widgets.js) -----
+     Qué hace: tarjetas de un vistazo (saldo de deudas, próxima fecha, pendientes, idea al azar, última publicación, foto al azar, días juntos y acciones rápidas) que se eligen y
+     ordenan en Ajustes → Widgets. Acá se les entrega lo que necesitan (puente), se conecta el botón de Ajustes y se les avisa cuando cambian las publicaciones o las fechas.
+     Para qué sirve: ver lo importante sin entrar a cada sección. */
+  const widgets = window.Widgets ? window.Widgets.iniciar({
+    h, $, icono, api, abrirModal, cerrarModal, yo: () => yo, hoy: hoyISO, cal: () => cal, posts: () => posts, selectores, anim: () => Prefs.anim, tipos: TIPOS,
+    ir: (v) => mostrarVista(v), irAPost: (id) => { mostrarVista('muro', false); setTimeout(() => irAPost(id), 60); },
+    srcFoto: (p) => fotosLocales.get(p.id) || `/api/imagen/${p.id}`,
+    abrirDiaCalendario: (f) => { mostrarVista('calendario'); if (cal) cal.abrirDia(f); },
+    /* Acciones rápidas: se va a la sección y se abre la ventana de "nuevo" (igual que el botón "+" estando ahí) */
+    nuevaPublicacion: (tipo) => { abrirNuevo(); elegirTipo(tipo); },
+    nuevaIdea: () => { mostrarVista('ideas'); setTimeout(() => extras && extras.nuevaIdea(), 150); },
+    nuevaDeuda: () => { mostrarVista('deudas'); setTimeout(() => deudas && deudas.nuevo('deuda'), 150); },
+    nuevaFecha: () => { mostrarVista('calendario'); setTimeout(() => cal && cal.nuevo(), 150); },
+  }) : null;
+  if (widgets) {
+    if (cal) cal.alCambiarDias(widgets.refrescar);
+    $('btnWidgets').addEventListener('click', () => { cerrarAjustes(); widgets.abrirPanel(); });   // Ajustes → Widgets abre la ventana para elegirlos
+  } else $('btnWidgets').hidden = true;
   /* [v3.4] Accesos rápidos de la portada: Estadísticas, Álbum y ¿Qué hacemos hoy? */
   document.querySelectorAll('[data-ir-vista]').forEach((b) => b.addEventListener('click', () => mostrarVista(b.dataset.irVista)));
+
+  /* [v4.4.0] Sin menús del sistema: en pantallas táctiles, mantener apretado un botón, enlace o imagen ya no abre el menú del celular ("abrir en pestaña nueva", "descargar imagen"…).
+     Los campos de texto conservan el suyo (copiar / pegar) porque no se puede reemplazar. */
+  document.addEventListener('contextmenu', (e) => { if (matchMedia('(pointer: coarse)').matches && !e.target.closest('input, textarea, [contenteditable="true"]')) e.preventDefault(); });
 
   /* Cambia entre el muro y los perfiles: esconde / muestra cada parte (lo marcado con data-solo-muro se esconde con CSS según body[data-vista]) y
      deja activa la ficha que corresponde en la fila de arriba */
@@ -3082,7 +3116,7 @@ document.addEventListener('DOMContentLoaded', () => {
     abrirModal(modalEnt);
     const op = $('entIconos').querySelector('.icono-op[aria-pressed="true"]');                      // el ícono elegido queda a la vista dentro de la grilla
     if (op) { const g = $('entIconos'); g.scrollTop = Math.max(0, op.getBoundingClientRect().top - g.getBoundingClientRect().top + g.scrollTop - g.clientHeight / 2); }
-    setTimeout(() => $('entTituloCampo').focus(), 80);
+    setTimeout(() => { if (!$('modalEntrada').hidden) $('entTituloCampo').focus({ preventScroll: true }); }, 340);   // [v4.4.0] foco al terminar la animación
   }
   document.querySelectorAll('#modalEntrada [data-cerrar]').forEach((b) => b.addEventListener('click', () => intentarCerrar(modalEnt)));   // v3.0: pregunta si hay cambios sin guardar
   modalEnt.addEventListener('mousedown', (e) => { if (e.target === modalEnt) intentarCerrar(modalEnt); });
@@ -3150,7 +3184,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const r = await api('/yo');
       iniciarSesion(r.quien);
-      if (vistaPendiente === 'calendario') mostrarVista('calendario'); else if (vistaPendiente === 'deudas') mostrarVista('deudas'); else if (vistaPendiente === 'novedades') abrirNovedades();   // [v4.1.0] + Deudas   // v3.0: la app se abrió desde un aviso del calendario o de novedades
+      if (['calendario', 'deudas', 'album', 'ideas', 'estadisticas'].includes(vistaPendiente)) mostrarVista(vistaPendiente); else if (vistaPendiente === 'novedades') abrirNovedades(); else if (vistaPendiente === 'nueva') abrirNuevo();   /* [v4.4.0] también los accesos directos del ícono de la app (manifest "shortcuts"): Álbum, ¿Qué hacemos hoy?, Estadísticas y "nueva publicación" */   // [v4.1.0] + Deudas   // v3.0: la app se abrió desde un aviso del calendario o de novedades
     } catch (e) {
       if (e.status === 401) { $('cargando').hidden = true; mostrarAcceso(); }
       else {                                                              // sin conexión: si ya había sesión, se muestra lo último guardado
