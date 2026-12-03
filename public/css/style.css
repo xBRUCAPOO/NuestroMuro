@@ -2243,7 +2243,8 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
   animation: pol-entra 520ms var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
 .pol::before { content: ''; position: absolute; z-index: 2; top: -10px; left: 50%; width: 42%; height: 20px; transform: translateX(-50%) rotate(calc(var(--giro, 0deg) * -2)); background: var(--pol-cinta-m); opacity: 0.88; box-shadow: 0 1px 2px var(--pol-sombra-fina); }
 .pol--xB::before { background: var(--pol-cinta-xb); }
-.pol:hover { transform: rotate(0deg) translateY(-5px) scale(1.03); z-index: 3; box-shadow: 0 2px 3px var(--pol-sombra-fina), 0 18px 32px var(--pol-sombra), inset 0 0 12px var(--pol-papel-borde); }
+/* [v4.3.0] El efecto al pasar el mouse solo existe donde hay mouse: en el celular se quedaba "pegado" y le costaba rendimiento */
+@media (hover: hover) { .pol:hover { transform: rotate(0deg) translateY(-5px) scale(1.03); z-index: 3; box-shadow: 0 2px 3px var(--pol-sombra-fina), 0 18px 32px var(--pol-sombra), inset 0 0 12px var(--pol-papel-borde); } }
 .pol:active { transform: rotate(0deg) scale(0.97); }
 .pol__foto { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: var(--pol-foto-fondo); }
 .pol__foto:not([data-listo]) { animation: esqueleto-pulso var(--mov-esqueleto) ease-in-out infinite; }
@@ -2254,24 +2255,27 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
 .pol__pie { position: relative; display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 6px 24px 22px; }   /* v4.2.0: lugar abajo para la fecha (izquierda) */   /* margen a los lados para que la notita de descripción no tape el título */
 .pol__titulo { font-family: var(--fuente-polaroid); font-weight: 600; font-size: 14px; line-height: 1.2; color: var(--pol-tinta); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .pol__titulo:empty { display: none; }
-.pol__fecha { position: absolute; left: 9px; bottom: 6px; font-family: var(--fuente-polaroid); font-size: 10.5px; line-height: 1; color: var(--pol-tinta); }   /* [v4.2.0] fecha abajo a la izquierda */
+.pol__fecha { position: absolute; left: 4px; bottom: 6px;   /* [v4.3.0] más a la izquierda (antes 9px) */
+  font-family: var(--fuente-polaroid); font-size: 10.5px; line-height: 1; color: var(--pol-tinta); }   /* [v4.2.0] fecha abajo a la izquierda */
 .pol__nota { position: absolute; right: 7px; bottom: 6px; color: var(--pol-tinta-suave); font-size: 17px; line-height: 1; }
 .pol__nota[hidden] { display: none; }
 .alb--quieto .pol { animation: none; }
 @keyframes pol-entra { from { opacity: 0; transform: translateY(22px) rotate(calc(var(--giro, 0deg) * 3)) scale(0.92); } }
 
 /* Foto en primer plano */
-.modal-fondo.pol-foco { align-items: center; justify-content: center; padding: 16px; background: transparent; backdrop-filter: none; animation: none; transition: background-color 380ms var(--ease-suave); }
-.modal-fondo.pol-foco.pol-foco--on { background-color: var(--pol-velo); }   /* (más específico que el .modal-fondo.pol-foco de arriba) */
-.pol-foco__escena { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(90vw, 400px, calc((100dvh - 150px) * 0.82)); perspective: 1600px; }
-.pol-flip { width: 100%; will-change: transform; }
-.pol-flip--entra { animation: pol-flip-entra 460ms var(--ease-rebote) backwards; }
+/* [v4.3.0] El fondo oscuro ahora aparece con OPACIDAD en una capa propia (::before): el teléfono no tiene que repintar toda la pantalla en cada cuadro y se ve fluido */
+.modal-fondo.pol-foco { align-items: center; justify-content: center; padding: 16px; background: transparent; backdrop-filter: none; animation: none; z-index: 110; }
+.pol-foco::before { content: ''; position: fixed; inset: 0; background: var(--pol-velo); opacity: 0; transition: opacity 300ms var(--ease-suave); pointer-events: none; }
+.modal-fondo.pol-foco.pol-foco--on::before { opacity: 1; }
+.pol-foco__escena { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(90vw, 400px, calc((100dvh - 150px) * 0.76)); perspective: 1600px; }
+.pol-flip { position: relative; width: 100%; will-change: transform; }
+.pol-flip--entra { animation: pol-flip-entra 340ms var(--ease-rebote) backwards; }
 @keyframes pol-flip-entra { from { opacity: 0; transform: translateY(40px) scale(0.85) rotate(-4deg); } }
-.pol-card { position: relative; width: 100%; aspect-ratio: 100 / 124; transform-style: preserve-3d; transition: transform 760ms cubic-bezier(0.45, 0.05, 0.2, 1); }
+.pol-card { position: relative; width: 100%; aspect-ratio: 100 / 134; transform-style: preserve-3d; will-change: transform; transition: transform 520ms cubic-bezier(0.45, 0.05, 0.2, 1); }   /* [v4.3.0] giro más rápido (antes 760 ms) */
 .pol-card--girada { transform: rotateY(180deg); }
 .pol-cara { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 5% 5% 0; border-radius: 4px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
   background: radial-gradient(var(--pol-grano) 1px, transparent 1.4px) 0 0 / 6px 6px, linear-gradient(172deg, var(--pol-papel) 55%, var(--pol-papel-2));
-  box-shadow: 0 2px 3px var(--pol-sombra-fina), 0 26px 60px var(--pol-sombra), inset 0 0 18px var(--pol-papel-borde); }
+  box-shadow: 0 2px 3px var(--pol-sombra-fina), 0 14px 26px var(--pol-sombra), inset 0 0 18px var(--pol-papel-borde); }   /* [v4.3.0] sombra menos difusa (antes 60 px): barata de dibujar mientras la foto gira */
 .pol-dorso { transform: rotateY(180deg); padding: 7% 8% 5%; background: radial-gradient(var(--pol-grano) 1px, transparent 1.4px) 0 0 / 6px 6px, var(--pol-dorso); }
 .pol-marco { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; overflow: hidden; cursor: zoom-in; background: var(--pol-foto-fondo); flex-shrink: 0; }
 .pol-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity 440ms var(--ease-suave), transform 560ms var(--ease-salida); }
@@ -2282,13 +2286,13 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
 .pol-marco--completa .pol-img--completa { opacity: 1; transform: none; }
 .pol-chip { position: absolute; z-index: 2; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--pol-chip); color: var(--pol-chip-texto); font: 600 11px var(--fuente-polaroid); }
 .pol-chip .material-symbols-rounded { font-size: 16px; }
-.pol-pie { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 2% 0 5%; min-height: 0; }
-.pol-titulo { width: 100%; padding: 2px 6px; text-align: center; font-family: var(--fuente-polaroid); font-weight: 600; font-size: clamp(17px, 5vw, 22px); color: var(--pol-tinta); background: transparent; border: 0; border-bottom: 1.5px dashed transparent; border-radius: 0; outline: none; transition: border-color 250ms var(--ease-suave); }
+.pol-pie { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 2% 0 4%; min-height: 0; }
+.pol-titulo { display: block; flex-shrink: 0; width: 100%; padding: 2px 6px; resize: none; overflow: hidden; line-height: 1.2; text-align: center; font-family: var(--fuente-polaroid); font-weight: 600; font-size: clamp(15px, 4.6vw, 21px);   /* [v4.3.0] cuadro de hasta 2 líneas */ color: var(--pol-tinta); background: transparent; border: 0; border-bottom: 1.5px dashed transparent; border-radius: 0; outline: none; transition: border-color 250ms var(--ease-suave); }
 .pol-titulo:focus { border-bottom-color: var(--pol-tinta-suave); }
 .pol-titulo::placeholder { color: var(--pol-tinta-suave); font-weight: 400; opacity: 0.7; }
 .pol-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1.5px solid var(--pol-tinta-suave); border-radius: 999px; background: transparent; color: var(--pol-tinta); font: 600 13px var(--fuente-polaroid); transition: transform 200ms var(--ease-rebote), background-color 200ms var(--ease-suave); }
 .pol-btn .material-symbols-rounded { font-size: 18px; }
-.pol-btn:hover { background: var(--pol-grano); transform: translateY(-1px); }
+@media (hover: hover) { .pol-btn:hover { background: var(--pol-grano); transform: translateY(-1px); } }
 .pol-btn:active { transform: scale(0.95); }
 .pol-dorso__tit { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-family: var(--fuente-polaroid); font-weight: 600; font-size: 15px; color: var(--pol-tinta-suave); }
 .pol-desc { --pol-linea-ahora: transparent; flex: 1; width: 100%; min-height: 0; padding: 0 2px; resize: none; border: 0; outline: none; background: repeating-linear-gradient(transparent 0 27px, var(--pol-linea-ahora) 27px 28px); font-family: var(--fuente-polaroid); font-size: 16px; line-height: 28px; color: var(--pol-tinta); transition: --pol-linea-ahora 320ms var(--ease-suave); }
@@ -2297,7 +2301,7 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
 .pol-desc:focus { --pol-linea-ahora: var(--pol-linea); }
 /* [v4.2.0] Fecha de la foto (abajo a la izquierda del marco, se puede cambiar) */
 .pol-pie__fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
-.pol-fecha-caja { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.pol-fecha-caja { display: flex; align-items: center; gap: 2px; min-width: 0; margin-left: -4px; }   /* [v4.3.0] la fecha queda más a la izquierda */
 .pol-fecha { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px 5px 4px; border: 0; border-radius: 8px; background: transparent; color: var(--pol-tinta); font: 600 13px var(--fuente-polaroid); text-align: left; transition: background-color 200ms var(--ease-suave), transform 200ms var(--ease-rebote); }
 .pol-fecha .material-symbols-rounded { font-size: 18px; }
 .pol-fecha:hover { background: var(--pol-grano); }
@@ -2384,9 +2388,12 @@ body[data-vista="deudas"] #btnVolver { display: inline-flex; }
 .deu-item__fecha .material-symbols-rounded { font-size: 14px; }
 .deu-item__monto { font-family: var(--fuente-hud); font-weight: 700; font-size: 17px; white-space: nowrap; color: var(--pt); }
 /* La plata antes → monto → después: arriba las etiquetas con el monto en el medio y abajo los dos saldos (no se desarma en el celular) */
-.deu-linea { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--color-fondo); border-radius: var(--radio-sm); font-size: 13px; }
-.deu-linea__fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.deu-linea__medio { display: flex; align-items: center; gap: 4px; }
+/* [v4.3.0] Saldo antes / después: 3 columnas; el monto sumado o restado queda CENTRADO en el medio (antes iba arriba) */
+.deu-linea { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px 6px; padding: 8px 10px; background: var(--color-fondo); border-radius: var(--radio-sm); font-size: 13px; }
+.deu-linea > .deu-bal { flex-wrap: wrap; font-size: 13px; }
+.deu-linea > .deu-bal:last-child { justify-self: end; justify-content: flex-end; text-align: right; }
+.deu-linea__etq--izq { grid-column: 1; justify-self: start; }
+.deu-linea__etq--der { grid-column: 3; justify-self: end; }
 .deu-linea__etq { font-family: var(--fuente-hud); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--color-texto-suave); }
 .deu-linea__flecha .material-symbols-rounded { font-size: 16px; color: var(--color-gris-claro); }
 .deu-linea__cambio { padding: 2px 8px; border-radius: 999px; font-family: var(--fuente-hud); font-weight: 700; font-size: 12px; }
@@ -2421,7 +2428,7 @@ body[data-vista="deudas"] #btnVolver { display: inline-flex; }
 
 /* ----- Ventana "Anotar" ----- */
 #deuTipo .segmento__btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.deu-quien { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.deu-quien { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }   /* [v4.3.0] la flecha va entre las dos personas */
 .deu-quien__op { --p: var(--deu-m); display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--color-fondo); border: 1.5px solid var(--color-gris); border-radius: var(--radio-md); font-weight: 600; color: var(--color-texto);
   transition: border-color var(--mov-rapido) var(--ease-suave), background-color var(--mov-rapido) var(--ease-suave), box-shadow var(--mov-medio) var(--ease-suave); }
 .deu-quien__op--xB { --p: var(--deu-xb); }
@@ -2432,3 +2439,60 @@ body[data-vista="deudas"] #btnVolver { display: inline-flex; }
 .deu-monto__campo { padding-left: 34px; font-family: var(--fuente-hud); font-size: 22px; }
 .deu-previa { display: none; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; background: var(--color-fondo); border: 1px dashed var(--color-gris); border-radius: var(--radio-md); font-size: 14px; }
 .deu-previa--on { display: flex; animation: entrar var(--mov-medio) var(--ease-salida) backwards; }
+
+
+/* ============================================================================================================
+   v4.3.0 — Cambios de esta versión (álbum, Deudas y mensajes de confirmación)
+   ============================================================================================================ */
+:root {
+  --yo-claro: color-mix(in srgb, var(--yo) 30%, var(--color-blanco));   /* color CLARO (pastel) de quien tiene la sesión: fondo de los círculos con icono; el icono va en --yo (el fuerte) */
+  --pol-corte-luz: #FFFFFF;                                            /* brillo de la línea de corte al borrar una foto */
+}
+/* Borrar una foto: tiras que se separan y se desvanecen, con líneas de corte que pasan de lado a lado */
+.pol-cortes { position: absolute; inset: 0; pointer-events: none; }
+.pol-trozo { clip-path: inset(var(--recorte-arriba) 0 var(--recorte-abajo) 0); animation: pol-trozo var(--cortes-ms) var(--ease-suave) both; will-change: transform, opacity; box-shadow: none; }
+@keyframes pol-trozo {
+  0%, 62% { transform: none; opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+}
+.pol-corte { position: absolute; left: -4%; right: -4%; top: var(--y); height: 3px; margin-top: -1.5px; border-radius: 3px; background: var(--pol-corte-luz); box-shadow: 0 0 8px var(--pol-corte-luz); transform: scaleX(0); transform-origin: left center; opacity: 0;
+  animation: pol-corte calc(var(--cortes-ms) * 0.28) var(--ease-salida) calc(var(--i) * var(--cortes-ms) * 0.13) both; }
+.pol-corte--der { transform-origin: right center; }
+@keyframes pol-corte { 0% { transform: scaleX(0); opacity: 1; } 55% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* [v4.3.0] Flecha entre las dos personas: apunta a quien cobra y toma el color de quien debe (xB debe → ← roja; M debe → → azul). Sin elegir, gris */
+.deu-quien__flecha { --fc: var(--color-gris-claro); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--fc); background: color-mix(in srgb, var(--fc) 22%, transparent); transition: transform var(--mov-medio) var(--ease-rebote), color var(--mov-medio) var(--ease-suave), background-color var(--mov-medio) var(--ease-suave); }
+.deu-quien__flecha .material-symbols-rounded { font-size: 22px; }
+.deu-quien__flecha--M { --fc: var(--deu-m); }
+.deu-quien__flecha--xB { --fc: var(--deu-xb); transform: rotate(180deg); }   /* color de quien debe (colores fuertes: se ven claros sobre el fondo oscuro) */
+/* Ventana de Deuda / Pago: círculo con el icono de la operación (color claro del usuario de fondo, fuerte en el icono) y su nombre debajo */
+.deu-cab { position: absolute; z-index: 1; top: 10px; right: 10px; }   /* la X queda arriba a la derecha y el círculo sube al tope */
+.deu-hero { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 16px 6px; text-align: center; }
+.deu-hero__circulo { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: var(--yo-claro); color: var(--yo); animation: deu-hero-pop 460ms var(--ease-rebote) backwards; }
+.deu-hero__circulo .material-symbols-rounded { font-size: 40px; transition: transform var(--mov-medio) var(--ease-rebote); }
+.deu-hero__nombre { margin: 0; }
+@keyframes deu-hero-pop { from { opacity: 0; transform: scale(0.6); } }
+
+/* Mensajes de confirmación: arriba un círculo centrado con el icono de la pregunta (claro de fondo, fuerte en el icono) y debajo el título y el texto.
+   [v4.3.0] También queda por ENCIMA de cualquier otra ventana (antes salía debajo de la foto del álbum). */
+#modalConfirmar { z-index: 220; }
+#modalConfirmar .modal { align-items: center; text-align: center; }
+.conf-circulo { display: grid; place-items: center; width: 68px; height: 68px; margin: 4px auto 2px; border-radius: 50%; background: var(--yo-claro); color: var(--yo); flex-shrink: 0; }
+.conf-circulo .material-symbols-rounded { font-size: 36px; }
+#modalConfirmar:not([hidden]):not(.saliendo) .conf-circulo { animation: deu-hero-pop 420ms var(--ease-rebote) 60ms backwards; }
+#modalConfirmar:not([hidden]):not(.saliendo) .conf-circulo .material-symbols-rounded { animation: conf-icono 520ms var(--ease-rebote) 160ms backwards; }
+@keyframes conf-icono { from { opacity: 0; transform: rotate(-25deg) scale(0.5); } }
+.conf-titulo { margin: 0; }
+.conf-texto { margin: 0; color: var(--color-texto-suave); }
+#modalConfirmar .modal__acciones { justify-content: center; align-self: stretch; }
+
+/* [v4.3.0] Pequeñas animaciones que faltaban (solo transform / color: livianas para el celular) */
+.deu-quien__op { transition: transform var(--mov-rapido) var(--ease-rebote), border-color var(--mov-medio) var(--ease-suave), background-color var(--mov-medio) var(--ease-suave), box-shadow var(--mov-medio) var(--ease-suave); }
+.deu-quien__op:active { transform: scale(0.96); }
+.deu-quien__op--activo .avatar { animation: deu-hero-pop 360ms var(--ease-rebote); }
+.foto-elegir { transition: border-color var(--mov-medio) var(--ease-suave), color var(--mov-medio) var(--ease-suave), transform var(--mov-rapido) var(--ease-rebote); cursor: pointer; }
+.foto-elegir:active { transform: scale(0.97); }
+.deu-linea__cambio { animation: deu-hero-pop 380ms var(--ease-rebote) backwards; }
+/* Con las animaciones apagadas o reducidas, lo nuevo no se mueve */
+html[data-anim="ninguna"] .deu-hero__circulo, html[data-anim="ninguna"] .conf-circulo, html[data-anim="ninguna"] .conf-circulo .material-symbols-rounded, html[data-anim="ninguna"] .deu-quien__flecha, html[data-anim="ninguna"] .deu-linea__cambio, html[data-anim="ninguna"] .deu-quien__op--activo .avatar { animation: none; transition: none; }
+html[data-anim="reducidas"] .deu-hero__circulo, html[data-anim="reducidas"] .conf-circulo .material-symbols-rounded, html[data-anim="reducidas"] .deu-quien__op--activo .avatar { animation: none; }

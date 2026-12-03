@@ -259,8 +259,10 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => { if (!el.classList.contains('saliendo')) return; el.hidden = true; el.classList.remove('saliendo'); if (!document.querySelector('.modal-fondo:not([hidden])')) document.body.classList.remove('modal-abierto'); }, 160);
   }
   /* Confirmación propia (reemplaza a confirm()): devuelve una promesa true/false */
-  function confirmar({ titulo, texto, boton = 'Aceptar' }) {
+  /* [v4.3.0] icono = nombre del icono (fonts.google.com/icons) que se dibuja dentro del círculo de arriba; sin icono se usa un signo de pregunta */
+  function confirmar({ titulo, texto, boton = 'Aceptar', icono = 'help' }) {
     return new Promise((resolver) => {
+      $('confIcono').textContent = icono;
       $('confTitulo').textContent = titulo; $('confTexto').textContent = texto; $('confSi').textContent = boton;
       const fin = (v) => { $('confSi').onclick = $('confNo').onclick = null; cerrarModal($('modalConfirmar')); resolver(v); };
       $('confSi').onclick = () => fin(true); $('confNo').onclick = () => fin(false);
@@ -278,7 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* Devuelve true si se puede cerrar la ventana (no hay cambios o la persona confirmó que quiere salir) */
   async function permitirSalida(el) {
     if (!haySinGuardar(el.id)) return true;
-    return confirmar({ titulo: '¿Salir sin guardar?', texto: 'Hiciste cambios que todavía no se guardaron. Si sales ahora, se van a perder.', boton: 'Salir sin guardar' });
+    return confirmar({ titulo: '¿Salir sin guardar?', texto: 'Hiciste cambios que todavía no se guardaron. Si sales ahora, se van a perder.', boton: 'Salir sin guardar', icono: 'edit_off' });
   }
   let cerrandoConAviso = false;          // evita abrir dos avisos a la vez (doble toque)
   async function intentarCerrar(el) {
@@ -522,7 +524,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btnYo').addEventListener('click', () => { if (yo) abrirPerfil(yo); });
   /* Cerrar sesión: confirmar y salir (vuelve a aparecer la ventana de acceso). v2.8: lo llama el botón del perfil propio */
   async function cerrarSesion() {
-    if (!(await confirmar({ titulo: `Sesión de ${yo}`, texto: '¿Quieres cerrar la sesión para entrar como otra identidad?', boton: 'Cerrar sesión' }))) return;
+    if (!(await confirmar({ titulo: `Sesión de ${yo}`, texto: '¿Quieres cerrar la sesión para entrar como otra identidad?', boton: 'Cerrar sesión', icono: 'logout' }))) return;
     if (cajaAvisos) cajaAvisos.replaceChildren();                          // v3.2: los avisos flotantes de esta sesión no quedan en pantalla
     guardarItemsYa(true); guardarDiasYa();                                 // v3.2 (v3.2.1: las casillas se mandan directo): lo que esperaba (casillas, días) se guarda antes de salir
     /* v2.7: la ventana de acceso aparece al instante; el cierre de sesión en el servidor sigue en segundo plano (el nuevo inicio de sesión lo espera) */
@@ -1301,7 +1303,7 @@ document.addEventListener('DOMContentLoaded', () => {
     accion(p, { accion: 'comentar', texto, id: uuid() });
   }
   async function borrarComentario(p, c, nRespuestas) {
-    if (!(await confirmar({ titulo: 'Borrar comentario', texto: nRespuestas ? 'Se borrará tu comentario y no se puede deshacer. Sus respuestas se quedan en el hilo.' : 'Se borrará tu comentario y no se puede deshacer.', boton: 'Borrar' }))) return;
+    if (!(await confirmar({ titulo: 'Borrar comentario', texto: nRespuestas ? 'Se borrará tu comentario y no se puede deshacer. Sus respuestas se quedan en el hilo.' : 'Se borrará tu comentario y no se puede deshacer.', boton: 'Borrar', icono: 'comments_disabled' }))) return;
     accion(p, { accion: 'borrar_comentario', id: c.id });
   }
   /* Despliega / pliega los comentarios de una publicación (el cambio de huella en pintar() repinta la tarjeta) */
@@ -1653,7 +1655,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ----- Acciones sobre una publicación (corazón, voto, tildar lista, comentarios): ver accion() y el motor (v2.7) más arriba ----- */
   /* Eliminar: se pide confirmación y después la tarjeta sale al instante (si el servidor falla vuelve a aparecer con un aviso) */
   async function borrar(p) {
-    if (!(await confirmar({ titulo: 'Eliminar publicación', texto: 'Se borrará para los dos y no se puede deshacer.', boton: 'Eliminar' }))) return;
+    if (!(await confirmar({ titulo: 'Eliminar publicación', texto: 'Se borrará para los dos y no se puede deshacer.', boton: 'Eliminar', icono: 'delete_forever' }))) return;
     encolar({ k: 'borrar', id: p.id });
   }
 
@@ -2353,7 +2355,7 @@ document.addEventListener('DOMContentLoaded', () => {
         c.autor === yo ? h('button', { class: 'btn-icono cat-fila__borrar', type: 'button', 'aria-label': `Borrar la categoría ${c.nombre}`, title: 'Borrar categoría', onclick: () => borrarCategoria(c) }, icono('delete')) : null)));
   }
   async function borrarCategoria(c) {
-    if (!(await confirmar({ titulo: 'Borrar categoría', texto: `Se borrará «${c.nombre}». Las publicaciones no se borran: solo dejan de tener esta categoría.`, boton: 'Borrar' }))) return;
+    if (!(await confirmar({ titulo: 'Borrar categoría', texto: `Se borrará «${c.nombre}». Las publicaciones no se borran: solo dejan de tener esta categoría.`, boton: 'Borrar', icono: 'label_off' }))) return;
     catsElegidas.delete(c.id);
     encolar({ k: 'cat-', id: c.id });                                   // v2.7: la ficha desaparece al instante (si el servidor falla vuelve con un aviso)
   }
@@ -2433,7 +2435,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dataUrl.length > 1400000) throw new Error('La foto es demasiado pesada.');
     return { dataUrl, w, h: hh };
   }
-  $('btnElegirFoto').addEventListener('click', () => $('inputFoto').click());
+  /* [v4.3.0] Los botones de elegir imagen ahora son <label for=…> (abren el selector al instante); desde el teclado se activan con Enter o Espacio */
+  document.addEventListener('keydown', (e) => { const l = e.target.closest && e.target.closest('label.foto-elegir, label.alb__agregar'); if (l && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const i = document.getElementById(l.htmlFor); if (i) i.click(); } });
   $('inputFoto').addEventListener('change', async () => {
     let archivo = $('inputFoto').files[0]; $('inputFoto').value = ''; if (!archivo) return;
     /* v3.0: antes de agregarla se abre el editor de imágenes (recortar, dibujar, texto). Si se cancela, la foto no se agrega */
@@ -2969,7 +2972,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && vista === 'perfiles') cargarPerfiles(); });
 
   async function borrarEntrada(e) {
-    if (!(await confirmar({ titulo: 'Eliminar entrada', texto: `Se borrará «${planoDe(e.titulo)}» del perfil de ${NOMBRE_ESCENA[e.perfil]} para los dos y no se puede deshacer.`, boton: 'Eliminar' }))) return;
+    if (!(await confirmar({ titulo: 'Eliminar entrada', texto: `Se borrará «${planoDe(e.titulo)}» del perfil de ${NOMBRE_ESCENA[e.perfil]} para los dos y no se puede deshacer.`, boton: 'Eliminar', icono: 'playlist_remove' }))) return;
     encolarPerfil({ k: 'borrar', id: e.id });                         // desaparece al instante (si el servidor falla vuelve con un aviso)
   }
 
@@ -3050,7 +3053,6 @@ document.addEventListener('DOMContentLoaded', () => {
     $('entTextoImg').textContent = entProcesando ? 'Procesando imágenes…' : (entImgs.length ? 'Añadir otra imagen' : 'Añadir imágenes');
     $('btnGuardarEntrada').disabled = entProcesando > 0;             // no se guarda hasta que terminen de achicarse
   }
-  $('btnEntImg').addEventListener('click', () => $('entInputImg').click());
   $('entInputImg').addEventListener('change', async () => {
     const elegidos = [...$('entInputImg').files].slice(0, Math.max(0, LIM_PERFIL.imagenes - entImgs.length)); $('entInputImg').value = '';
     if (!elegidos.length) return void ($('errorEntrada').textContent = `Máximo ${LIM_PERFIL.imagenes} imágenes por entrada.`);

@@ -8,6 +8,22 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.3.0] Entrada nueva: álbum fluido, Deudas rediseñado y avisos de confirmación con icono.
+    version: '4.3.0', fecha: '2026-12-03', titulo: 'Álbum más fluido y Deudas renovado',
+    resumen: 'Las fotos del álbum se mueven más rápido y fluido, se pueden "voltear", se cortan al borrarlas, y Deudas tiene una ventana nueva. Los avisos de confirmación llevan un icono.',
+    items: [
+      { t: 'mejora', texto: 'Animaciones del álbum más rápidas y fluidas, y el selector de fotos del celular se abre al instante.' },
+      { t: 'mejora', texto: 'El botón de la foto ahora dice "Voltear" (en las dos caras). Al dar vuelta la foto ya no se abre el teclado solo y, si no hay descripción, se ve "Escribe una descripción…".' },
+      { t: 'mejora', texto: 'El título de la foto puede tener hasta dos líneas y no deja escribir más de lo que entra en el marco. La fecha queda más a la izquierda.' },
+      { t: 'nuevo', texto: 'Al borrar una foto del álbum se ve cómo se corta en tiras antes de desvanecerse.' },
+      { t: 'nuevo', texto: 'Deudas: el monto se escribe con puntos de mil automáticos (10000 → 10.000).' },
+      { t: 'mejora', texto: 'Deudas: la ventana de Deuda / Pago ya no pregunta el tipo; arriba muestra un círculo con el icono y el nombre de la operación.' },
+      { t: 'mejora', texto: 'Deudas: en "¿Quién debe?" una flecha del color de quien debe apunta a quien cobra, y el monto del movimiento queda en el medio, entre el saldo de antes y el de después.' },
+      { t: 'nuevo', texto: 'Todos los mensajes de confirmación llevan un círculo con un icono según la pregunta.' },
+      { t: 'arreglo', texto: 'El mensaje de confirmación al borrar una foto del álbum aparecía debajo de la foto: ahora se ve por encima.' }
+    ]
+  },
+  {
     // [v4.2.0] Entrada nueva: retoques del álbum.
     version: '4.2.0', fecha: '2026-12-03', titulo: 'Retoques del álbum',
     resumen: 'El marco de las fotos es más claro con letra negra, la fecha va abajo a la izquierda (y se puede cambiar) y los renglones del dorso aparecen solo al escribir.',

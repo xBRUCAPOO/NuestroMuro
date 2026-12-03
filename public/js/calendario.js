@@ -373,7 +373,7 @@
     });
     f.borrar.addEventListener('click', async () => {
       if (!editando) return;
-      if (!(await confirmar({ titulo: '¿Borrar esta fecha?', texto: `«${editando.nombre}» se va a borrar del calendario para los dos.`, boton: 'Borrar' }))) return;
+      if (!(await confirmar({ titulo: '¿Borrar esta fecha?', texto: `«${editando.nombre}» se va a borrar del calendario para los dos.`, boton: 'Borrar', icono: 'event_busy' }))) return;
       const id = editando.id;
       try { await api(`/dias/${id}`, { metodo: 'DELETE' }); dias = dias.filter((x) => x.id !== id); cargar._f = JSON.stringify(dias); basesLimpiar(); cerrarModal(modal); if (!vista.hidden) pintar(); avisar('Fecha borrada.'); }
       catch (err) { f.error.textContent = err.message; }

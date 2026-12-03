@@ -32,6 +32,25 @@
     else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');          // puntos de mil
     return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN;
   }
+  /* [v4.3.0] Escribe el monto con puntos de mil mientras se tipea y mantiene el cursor donde estaba.
+     Un "." tipeado cuenta como coma (centavos); un texto pegado como "1.500" se toma como mil quinientos y "12.5" como 12,5. Máximo 9 cifras enteras y 2 decimales. */
+  function formatearMonto(campo, ev) {
+    let raw = campo.value, pos = campo.selectionStart == null ? raw.length : campo.selectionStart;
+    if (ev && ev.data === '.' && pos > 0 && raw[pos - 1] === '.') raw = raw.slice(0, pos - 1) + ',' + raw.slice(pos);   // el punto del teclado es la coma decimal
+    const sig = (raw.slice(0, pos).match(/[\d,]/g) || []).length;                      // cuántos dígitos/coma había antes del cursor
+    let ent, dec = null;
+    const limpio = raw.replace(/[^\d.,]/g, '');
+    if (limpio.includes(',')) { const [a, ...r] = limpio.split(','); ent = a.replace(/\D/g, ''); dec = r.join('').replace(/\D/g, '').slice(0, 2); }
+    else if (ev && /paste|drop/.test(ev.inputType || '') && /^\d+\.\d{1,2}$/.test(limpio)) { [ent, dec] = limpio.split('.'); }   // solo al PEGAR: al borrar de "1.500" no debe volverse "1,50"
+    else ent = limpio.replace(/\D/g, '');
+    ent = ent.replace(/^0+(?=\d)/, '').slice(0, 9);
+    const fmt = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (dec !== null ? ',' + dec : '');
+    if (fmt === campo.value) return;
+    campo.value = fmt;
+    let n = 0, i = 0; for (; i < fmt.length && n < sig; i++) if (/[\d,]/.test(fmt[i])) n++;
+    while (i < fmt.length && fmt[i] === '.') i++;                                      // el cursor no queda pegado antes de un punto
+    try { campo.setSelectionRange(i, i); } catch (e) { /* algunos teclados no lo permiten: queda al final */ }
+  }
   const fechaHora = (ts) => {
     const d = new Date(ts);
     return `${d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '')}, ${d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
@@ -132,13 +151,12 @@
           h('span', { class: 'deu-item__quien' }, avatar(m.de, 'avatar--mini'), h('span', { text: `${esDeuda ? 'Debe' : 'Paga'} ${NOMBRE[m.de]}` }),
             m.registro !== m.de ? h('span', { class: 'deu-item__anoto', text: `· anotó ${NOMBRE[m.registro]}` }) : null)),
         h('span', { class: `deu-item__monto deu-item__monto--${m.de}`, text: `${esDeuda ? '+' : '−'}${dinero(m.centavos)}` }));
-      /* la plata antes → monto → después, igual que en MeDebe */
-      /* arriba: "Antes" · el monto · "Después"; abajo: los dos saldos (así entran aunque sean cifras grandes en un celular chico) */
+      /* [v4.3.0] Arriba "Antes" y "Después"; abajo el saldo de antes, el monto sumado o restado CENTRADO en el medio, y el saldo de después */
       const linea = h('div', { class: 'deu-linea', role: 'group', 'aria-label': 'Saldo antes y después' },
-        h('div', { class: 'deu-linea__fila' }, h('span', { class: 'deu-linea__etq', text: 'Antes' }),
-          h('span', { class: 'deu-linea__medio', 'aria-hidden': 'true' }, icono('arrow_forward'), h('span', { class: `deu-linea__cambio deu-linea__cambio--${m.de}`, text: `${esDeuda ? '+' : '−'}${dinero(m.centavos)}` }), icono('arrow_forward')),
-          h('span', { class: 'deu-linea__etq', text: 'Después' })),
-        h('div', { class: 'deu-linea__fila' }, bal(m.antes), bal(m.despues)));
+        h('span', { class: 'deu-linea__etq deu-linea__etq--izq', text: 'Antes' }), h('span', { class: 'deu-linea__etq deu-linea__etq--der', text: 'Después' }),
+        bal(m.antes),
+        h('span', { class: `deu-linea__cambio deu-linea__cambio--${m.de}`, 'aria-label': esDeuda ? 'se suma' : 'se resta', text: `${esDeuda ? '+' : '−'}${dinero(m.centavos)}` }),
+        bal(m.despues));
       const foto = m.imagen ? h('button', { class: 'deu-item__foto', type: 'button', 'aria-label': 'Ver la imagen', onclick: () => M.abrirVisor(`/api/deudas/imagen/${m.id}`, m.titulo) },
         h('img', { src: `/api/deudas/imagen/${m.id}`, alt: 'Imagen adjunta', loading: 'lazy', decoding: 'async', draggable: 'false' })) : null;
       const alternar = h('button', { class: 'deu-item__mas', type: 'button', 'aria-expanded': String(abierto), 'aria-label': abierto ? 'Cerrar el detalle' : 'Ver el detalle y los comentarios', onclick: () => alternarItem(m.id) },
@@ -197,7 +215,7 @@
       catch (e) { lista.splice(k, 0, c); pintarLista(true); avisar(e.message || 'No se pudo borrar el comentario.', 'error'); }
     }
     async function borrarMov(m) {
-      if (!(await M.confirmar({ titulo: 'Eliminar el movimiento', texto: `¿Eliminar «${m.titulo}» (${m.tipo === 'deuda' ? '+' : '−'}${dinero(m.centavos)})? El saldo se corrige solo, se borran también sus comentarios y la otra persona recibe un aviso. No se puede deshacer.`, boton: 'Eliminar' }))) return;
+      if (!(await M.confirmar({ titulo: 'Eliminar el movimiento', texto: `¿Eliminar «${m.titulo}» (${m.tipo === 'deuda' ? '+' : '−'}${dinero(m.centavos)})? El saldo se corrige solo, se borran también sus comentarios y la otra persona recibe un aviso. No se puede deshacer.`, boton: 'Eliminar', icono: 'delete' }))) return;
       try { await api('/deudas/' + m.id, { metodo: 'DELETE' }); D.abierto.delete(m.id); avisar('Movimiento eliminado y saldo corregido.'); }
       catch (e) { if (e.status !== 404) avisar(e.message || 'No se pudo eliminar el movimiento.', 'error'); }
       D.firmaDatos = ''; cargar();
@@ -206,7 +224,7 @@
     async function saldar() {
       const d = D.datos; if (!d || !d.saldo) return;
       const q = deudorDe(d.saldo), c = Math.abs(d.saldo);
-      if (!(await M.confirmar({ titulo: 'Saldar la deuda', texto: `${NOMBRE[q]} paga ${dinero(c)} y quedan a mano. Se anota como un pago en el historial.`, boton: 'Saldar' }))) return;
+      if (!(await M.confirmar({ titulo: 'Saldar la deuda', texto: `${NOMBRE[q]} paga ${dinero(c)} y quedan a mano. Se anota como un pago en el historial.`, boton: 'Saldar', icono: 'handshake' }))) return;
       try { await api('/deudas', { metodo: 'POST', cuerpo: { id: M.uuid(), tipo: 'pago', de: q, monto: c / 100, titulo: 'Deuda saldada' } }); avisar('¡Quedaron a mano!'); }
       catch (e) { avisar(e.message || 'No se pudo saldar la deuda.', 'error'); }
       D.firmaDatos = ''; cargar();
@@ -219,13 +237,12 @@
     const modal = $('modalDeuda');
     function armarForm() {
       if (F.armada) return; F.armada = true;
-      $('deuTipo').replaceChildren(...[['deuda', 'Deuda', 'arrow_upward'], ['pago', 'Pago', 'arrow_downward']].map(([id, txt, ic]) =>
-        h('button', { class: 'segmento__btn', type: 'button', role: 'radio', 'data-t': id, onclick: () => { F.tipo = id; pintarForm(); } }, icono(ic), h('span', { text: txt }))));
-      $('deuQuien').replaceChildren(...PERSONAS.map((p) => h('button', { class: `deu-quien__op deu-quien__op--${p}`, type: 'button', role: 'radio', 'data-p': p, onclick: () => { F.de = p; pintarForm(); } },
-        avatar(p, 'avatar--chico'), h('span', { text: NOMBRE[p] }))));
-      $('deuMonto').addEventListener('input', () => { const v = $('deuMonto').value.replace(/[^\d.,]/g, ''); if (v !== $('deuMonto').value) $('deuMonto').value = v; pintarPrevia(); });
+      /* [v4.3.0] Mely  ←/→  Bruu: la flecha del medio apunta a quien tiene que cobrar (la otra persona) y lleva el color de quien debe / paga */
+      const op = (p) => h('button', { class: `deu-quien__op deu-quien__op--${p}`, type: 'button', role: 'radio', 'data-p': p, onclick: () => { F.de = p; pintarForm(); } }, avatar(p, 'avatar--chico'), h('span', { text: NOMBRE[p] }));
+      $('deuQuien').replaceChildren(op('M'), h('span', { class: 'deu-quien__flecha deu-quien__flecha--neutra', id: 'deuFlecha', 'aria-hidden': 'true' }, icono('arrow_forward')), op('xB'));
+      /* [v4.3.0] Monto: los puntos de mil se ponen solos mientras se escribe (10000 → 10.000); la coma separa los centavos */
+      $('deuMonto').addEventListener('input', (ev) => { formatearMonto($('deuMonto'), ev); pintarPrevia(); });
       $('deuTituloCampo').addEventListener('input', () => { $('errorDeuda').textContent = ''; });
-      $('btnDeuImg').addEventListener('click', () => $('deuInputImg').click());
       $('deuInputImg').addEventListener('change', async (ev) => {
         const archivo = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!archivo) return;
         if (!/^image\//.test(archivo.type)) return void avisar('Elige una imagen.', 'error');
@@ -245,9 +262,10 @@
       $('btnDeuImg').hidden = !!F.img; $('deuTextoImg').textContent = 'Añadir una imagen';
     }
     function pintarForm() {
-      $('deuTipo').querySelectorAll('.segmento__btn').forEach((b) => { const a = b.dataset.t === F.tipo; b.classList.toggle('segmento__btn--activo', a); b.setAttribute('aria-checked', String(a)); });
       $('deuQuien').querySelectorAll('.deu-quien__op').forEach((b) => { const a = b.dataset.p === F.de; b.classList.toggle('deu-quien__op--activo', a); b.setAttribute('aria-checked', String(a)); });
-      $('deuTitulo').textContent = F.tipo === 'deuda' ? 'Anotar deuda' : 'Anotar pago';
+      /* [v4.3.0] El nombre y el icono de la operación (ya se sabe por el botón que se tocó); el círculo toma los colores de quien tiene la sesión (ver CSS .deu-hero) */
+      $('deuTitulo').textContent = F.tipo === 'deuda' ? 'Deuda' : 'Pago'; $('deuIcono').textContent = F.tipo === 'deuda' ? 'arrow_upward' : 'arrow_downward';
+      const fl = $('deuFlecha'); fl.className = `deu-quien__flecha deu-quien__flecha--${F.de || 'neutra'}`;   // apunta a quien cobra: si debe xB apunta a Mely (←), si debe M apunta a Bruu (→)
       $('deuEtiquetaQuien').textContent = F.tipo === 'deuda' ? '¿Quién debe?' : '¿Quién paga?';
       pintarPrevia();
     }
