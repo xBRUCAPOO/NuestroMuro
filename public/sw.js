@@ -11,11 +11,11 @@
    Para qué sirve: que sea una app instalable, rápida y que siempre muestre la última versión publicada.
    Cambiar VERSION fuerza a renovar las copias guardadas (no hace falta tocarlo en cada push: la red tiene prioridad).
    ============================================================ */
-const VERSION = 'v4.0.0';   // v4.0.0: álbum de fotos antiguas, avisos con barra de progreso, campo obligatorio que tiembla y fotos del álbum (/api/album/imagen/…) primero desde la copia guardada; v3.9.0: animaciones.js/style.css con salidas fluidas, confeti optimizado y cuadrado dorado de Completista; v3.8.0: JS nuevo (animaciones.js) y animaciones/récords/coronas nuevos; v3.7.0: JS de récords del mes y del aviso de logro (desbloqueados / totales); v3.6.0: logros nuevos (JS con el detector de Spamer y la lista con sección de ocultos); v3.5.1: CSS/JS con el aviso de logro nuevo y la lista estilo Steam (sonido logro.mp3 nuevo, sigue sin guardarse en la copia); v3.5.0: pantalla de logros, racha en perfiles y aviso de logro con sonido (/sounds/logro.mp3 no se guarda en la copia, igual que los otros sonidos); v3.4.1: CSS/JS con animaciones nuevas y cumpleaños del calendario; v3.4.0: script nuevo extras.js (cumpleaños, estadísticas, álbum, ideas) en el cascarón guardado; v3.3.0: publicaciones compartidas; v3.2.1: arreglos (historial de ventanas, casillas al cerrar sesión); v3.2: notificaciones apiladas en una sola (etiqueta muro-pila); v3.1: sonidos (/sounds) fuera de la copia guardada y aviso 'sonar' a la app abierta; v3.0: scripts nuevos (editor, editor de imágenes, calendario) en el cascarón e íconos de las notificaciones por tipo;   // v2.8: imágenes de los perfiles (/api/perfiles/imagen/…) también primero desde la copia guardada; v2.4: fotos de perfil en el cascarón guardado; v2.5: avisos del celular (push); v2.7: fotos en gris de la escena de inicio de sesión
+const VERSION = 'v4.1.0';   // v4.1.0: script nuevo deudas.js en el cascarón guardado (la foto de una deuda /api/deudas/imagen/… no se guarda aparte); v4.0.0: álbum de fotos antiguas, avisos con barra de progreso, campo obligatorio que tiembla y fotos del álbum (/api/album/imagen/…) primero desde la copia guardada; v3.9.0: animaciones.js/style.css con salidas fluidas, confeti optimizado y cuadrado dorado de Completista; v3.8.0: JS nuevo (animaciones.js) y animaciones/récords/coronas nuevos; v3.7.0: JS de récords del mes y del aviso de logro (desbloqueados / totales); v3.6.0: logros nuevos (JS con el detector de Spamer y la lista con sección de ocultos); v3.5.1: CSS/JS con el aviso de logro nuevo y la lista estilo Steam (sonido logro.mp3 nuevo, sigue sin guardarse en la copia); v3.5.0: pantalla de logros, racha en perfiles y aviso de logro con sonido (/sounds/logro.mp3 no se guarda en la copia, igual que los otros sonidos); v3.4.1: CSS/JS con animaciones nuevas y cumpleaños del calendario; v3.4.0: script nuevo extras.js (cumpleaños, estadísticas, álbum, ideas) en el cascarón guardado; v3.3.0: publicaciones compartidas; v3.2.1: arreglos (historial de ventanas, casillas al cerrar sesión); v3.2: notificaciones apiladas en una sola (etiqueta muro-pila); v3.1: sonidos (/sounds) fuera de la copia guardada y aviso 'sonar' a la app abierta; v3.0: scripts nuevos (editor, editor de imágenes, calendario) en el cascarón e íconos de las notificaciones por tipo;   // v2.8: imágenes de los perfiles (/api/perfiles/imagen/…) también primero desde la copia guardada; v2.4: fotos de perfil en el cascarón guardado; v2.5: avisos del celular (push); v2.7: fotos en gris de la escena de inicio de sesión
 const CACHE_ESTATICO = `muro-estatico-${VERSION}`;   // cascarón de la app
 const CACHE_DATOS = 'muro-datos';                     // listado del muro y fotos
 const CACHE_FUENTES = 'muro-fuentes';                 // Google Fonts
-const ESTATICOS = ['/', '/index.html', '/css/style.css', '/js/script.js', '/js/editor.js', '/js/editor-imagen.js', '/js/calendario.js', '/js/animaciones.js', '/js/extras.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-32.png', '/icons/apple-touch-icon.png', '/img/avatar-M.png', '/img/avatar-xB.png', '/img/avatar-M-gris.png', '/img/avatar-xB-gris.png'];
+const ESTATICOS = ['/', '/index.html', '/css/style.css', '/js/script.js', '/js/editor.js', '/js/editor-imagen.js', '/js/calendario.js', '/js/animaciones.js', '/js/extras.js', '/js/deudas.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-32.png', '/icons/apple-touch-icon.png', '/img/avatar-M.png', '/img/avatar-xB.png', '/img/avatar-M-gris.png', '/img/avatar-xB-gris.png'];
 
 /* Instalación: guarda el cascarón y se activa de inmediato */
 self.addEventListener('install', (e) => {
@@ -87,7 +87,7 @@ self.addEventListener('fetch', (e) => {
    Los avisos automáticos (calendario, novedades) usan la versión gris ("sistema"). "badge" es la silueta blanca chica de la barra de estado de Android. */
 const TIPOS_ICONO = ['post', 'corazon', 'comentario', 'voto', 'tarea', 'dia', 'editar', 'borrar', 'categoria', 'fecha', 'novedad'];
 const TAG_PILA = 'muro-pila';   // v3.2: etiqueta única: todos los avisos del celular se juntan en una sola notificación
-const TITULOS = { fecha: 'Calendario de amor', novedad: 'Novedades de Nuestro Muro' };
+const TITULOS = { fecha: 'Calendario de amor', novedad: 'Novedades de Nuestro Muro', deuda: 'Deudas' };   // [v4.1.0] aviso de Deudas
 function iconosDe(a) {
   if (!TIPOS_ICONO.includes(a.tipo)) return { icon: '/icons/icon-192.png', badge: '/icons/favicon-32.png' };
   const quien = a.de === 'M' || a.de === 'xB' ? a.de : 'sistema';
@@ -136,9 +136,9 @@ self.addEventListener('notificationclick', (e) => {
       const v = ventanas[0];
       await v.focus();
       if (post) v.postMessage({ tipo: 'ir-post', id: post });
-      else if (tipo === 'fecha' || tipo === 'novedad') v.postMessage({ tipo: 'ir-vista', vista: tipo === 'fecha' ? 'calendario' : 'novedades' });
+      else if (tipo === 'fecha' || tipo === 'novedad' || tipo === 'deuda') v.postMessage({ tipo: 'ir-vista', vista: tipo === 'fecha' ? 'calendario' : tipo === 'deuda' ? 'deudas' : 'novedades' });   // [v4.1.0] + Deudas
       return;
     }
-    await self.clients.openWindow(post ? `/?post=${encodeURIComponent(post)}` : tipo === 'fecha' ? '/?vista=calendario' : tipo === 'novedad' ? '/?vista=novedades' : '/');
+    await self.clients.openWindow(post ? `/?post=${encodeURIComponent(post)}` : tipo === 'fecha' ? '/?vista=calendario' : tipo === 'novedad' ? '/?vista=novedades' : tipo === 'deuda' ? '/?vista=deudas' : '/');   // [v4.1.0] + Deudas
   })());
 });

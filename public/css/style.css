@@ -2302,3 +2302,117 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
 .pol-info__borrar .material-symbols-rounded { font-size: 16px; }
 .pol-cerrar { position: fixed; z-index: 2; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--pol-chip); color: var(--pol-chip-texto); opacity: 0; transform: scale(0.8); transition: opacity 300ms var(--ease-suave) 250ms, transform 300ms var(--ease-rebote) 250ms; }
 html[data-anim="ninguna"] .pol-card { transition-duration: 1ms; }
+
+/* ============================================================================================================
+   v4.1.0 — DEUDAS (saldo compartido entre M y xB; lo dibuja js/deudas.js)
+   Qué hace: tarjeta del saldo (gris en 0, azul si M le debe a xB, roja si xB le debe a M), botones Pago / Deuda, historial con saldo antes y después,
+   detalle desplegable con comentarios y la ventana para anotar. Ningún color se escribe a mano: todo sale de las variables de abajo (que salen de las del :root).
+   ============================================================================================================ */
+:root {
+  --deu-m: var(--color-m-vivo);                  /* M le debe a xB: azul */
+  --deu-m-texto: var(--color-m-texto);
+  --deu-xb: var(--color-xb);                     /* xB le debe a M: rojo */
+  --deu-xb-texto: var(--color-xb-texto);
+  --deu-cero: var(--color-gris-claro);           /* a mano (0): gris */
+  --deu-cero-texto: var(--color-texto-suave);
+}
+/* Como las otras vistas: se esconden portada, filtros y muro; la campanita se cambia por "volver al muro" */
+body[data-vista="deudas"] [data-solo-muro] { display: none !important; }
+body[data-vista="deudas"] #btnNotif { display: none !important; }
+body[data-vista="deudas"] #btnVolver { display: inline-flex; }
+/* Ahora hay 4 accesos rápidos: se acomodan solos (2 por fila en el celular, 4 en pantallas anchas) */
+.accesos { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.acceso-rapido:nth-child(4) { animation-delay: 210ms; }
+
+/* ----- Tarjeta del saldo ----- */
+.deu-saldo { --c: var(--deu-cero); --ct: var(--deu-cero-texto); display: flex; flex-direction: column; align-items: center; gap: 8px; overflow: hidden; text-align: center;
+  border-color: color-mix(in srgb, var(--c) 55%, var(--color-gris)); transition: border-color var(--mov-lento) var(--ease-suave), box-shadow var(--mov-lento) var(--ease-suave); }
+.deu-saldo--M { --c: var(--deu-m); --ct: var(--deu-m-texto); box-shadow: 0 0 28px color-mix(in srgb, var(--c) 28%, transparent); }
+.deu-saldo--xB { --c: var(--deu-xb); --ct: var(--deu-xb-texto); box-shadow: 0 0 28px color-mix(in srgb, var(--c) 28%, transparent); }
+.deu-saldo__brillo { position: absolute; inset: -45% -10% auto -10%; height: 95%; pointer-events: none; background: radial-gradient(60% 60% at 50% 0, color-mix(in srgb, var(--c) 30%, transparent), transparent 72%); transition: background var(--mov-lento) var(--ease-suave); }
+.deu-saldo > * { position: relative; }
+.deu-saldo__etq { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--fuente-hud); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-texto-suave); }
+.deu-saldo__etq .material-symbols-rounded { font-size: 18px; }
+.deu-saldo__monto { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 0; font-family: var(--fuente-titulo); font-weight: 700; font-size: clamp(46px, 15vw, 72px); line-height: 1; color: var(--ct); transition: color var(--mov-lento) var(--ease-suave); }
+.deu-saldo__signo { font-size: .55em; opacity: .8; }
+.deu-saldo__quien { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-weight: 600; color: var(--ct); transition: color var(--mov-lento) var(--ease-suave); }
+.deu-saldo__linea { width: 100%; height: 1px; margin: 4px 0; background: var(--color-gris); }
+.deu-saldo__tot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.deu-tot { --p: var(--deu-m); display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; background: var(--color-fondo); border: 1px solid var(--color-gris); border-left: 3px solid var(--p); border-radius: var(--radio-md); }
+.deu-tot--xB { --p: var(--deu-xb); }
+.deu-tot__datos { display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--color-texto-suave); }
+.deu-tot__datos strong { font-size: 13px; color: var(--color-texto); }
+
+/* ----- Botones ----- */
+.deu-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.deu-btn { justify-content: center; padding-block: 14px; font-size: 16px; }
+.deu-saldar { text-align: center; }
+
+/* ----- Saldos con su color: iniciales de quien debe + monto ----- */
+.deu-bal { --ct: var(--deu-cero-texto); --ci: var(--deu-cero); display: inline-flex; align-items: center; gap: 5px; font-family: var(--fuente-hud); font-weight: 700; color: var(--ct); }
+.deu-bal--M { --ct: var(--deu-m-texto); --ci: var(--deu-m); }
+.deu-bal--xB { --ct: var(--deu-xb-texto); --ci: var(--deu-xb); }
+.deu-bal__ini { min-width: 18px; padding: 1px 5px; border-radius: 999px; background: var(--ci); color: var(--color-blanco); font-size: 10px; line-height: 1.5; text-align: center; }
+
+/* ----- Historial ----- */
+.deu-lista { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.deu-vacia { list-style: none; }
+.deu-item { --p: var(--deu-m); --pt: var(--deu-m-texto); display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--color-tarjeta); border: 1px solid var(--color-gris); border-left: 4px solid var(--p); border-radius: var(--radio-md); }
+.deu-item--xB { --p: var(--deu-xb); --pt: var(--deu-xb-texto); }
+.deu-item--entra { animation: nuevo-entra-izq 440ms var(--ease-rebote) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+.deu-item__cab { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; }
+.deu-item__ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--p) 18%, transparent); color: var(--pt); }
+.deu-item__info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.deu-item__titulo { font-family: var(--fuente-titulo); font-weight: 700; overflow-wrap: anywhere; }
+.deu-item__fecha, .deu-item__quien { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12px; color: var(--color-texto-suave); }
+.deu-item__fecha .material-symbols-rounded { font-size: 14px; }
+.deu-item__monto { font-family: var(--fuente-hud); font-weight: 700; font-size: 17px; white-space: nowrap; color: var(--pt); }
+/* La plata antes → monto → después: arriba las etiquetas con el monto en el medio y abajo los dos saldos (no se desarma en el celular) */
+.deu-linea { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--color-fondo); border-radius: var(--radio-sm); font-size: 13px; }
+.deu-linea__fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.deu-linea__medio { display: flex; align-items: center; gap: 4px; }
+.deu-linea__etq { font-family: var(--fuente-hud); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--color-texto-suave); }
+.deu-linea__flecha .material-symbols-rounded { font-size: 16px; color: var(--color-gris-claro); }
+.deu-linea__cambio { padding: 2px 8px; border-radius: 999px; font-family: var(--fuente-hud); font-weight: 700; font-size: 12px; }
+.deu-linea__cambio--M { color: var(--deu-m-texto); background: color-mix(in srgb, var(--deu-m) 18%, transparent); }
+.deu-linea__cambio--xB { color: var(--deu-xb-texto); background: color-mix(in srgb, var(--deu-xb) 18%, transparent); }
+.deu-item__foto { display: block; padding: 0; overflow: hidden; border: 1px solid var(--color-gris); border-radius: var(--radio-md); background: var(--color-tarjeta-2); cursor: zoom-in; }
+.deu-item__foto img { display: block; width: 100%; max-height: 180px; object-fit: cover; }
+.deu-item__mas { display: flex; align-items: center; align-self: flex-start; gap: 6px; padding: 6px 8px 6px 4px; border-radius: var(--radio-sm); font-size: 13px; color: var(--color-texto-suave); }
+.deu-item__mas:hover { color: var(--color-texto); background: var(--color-acento-suave); }
+.deu-item__mas .material-symbols-rounded { font-size: 18px; }
+.deu-item__mas .material-symbols-rounded:last-child { transition: transform var(--mov-medio) var(--ease-suave); }
+.deu-item--abierto .deu-item__mas .material-symbols-rounded:last-child { transform: rotate(180deg); }
+/* Detalle (descripción, comentarios y borrar): se despliega con animación */
+.deu-item__det { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--mov-medio) var(--ease-salida); }
+.deu-item--abierto .deu-item__det { grid-template-rows: 1fr; }
+.deu-item__det-in { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; visibility: hidden; opacity: 0; transition: opacity var(--mov-medio) var(--ease-suave), visibility 0s linear var(--mov-medio); }
+.deu-item--abierto .deu-item__det-in { visibility: visible; opacity: 1; transition-delay: 0s; }
+.deu-item__desc { margin: 0; }
+.deu-item__borrar { align-self: flex-start; }
+/* Comentarios */
+.deu-com { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--color-gris); }
+.deu-com__tit { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--fuente-hud); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--color-texto-suave); }
+.deu-com__tit .material-symbols-rounded { font-size: 16px; }
+.deu-com__lista { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.deu-com__item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+.deu-com__meta { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; font-size: 12px; color: var(--color-texto-suave); }
+.deu-com__item--M .deu-com__meta strong { color: var(--deu-m-texto); }
+.deu-com__item--xB .deu-com__meta strong { color: var(--deu-xb-texto); }
+.deu-com__txt { overflow-wrap: anywhere; }
+.deu-com__nuevo { display: flex; gap: 8px; }
+.deu-com__nuevo .btn { --c: var(--yo); padding-inline: 14px; }   /* botón de enviar con el color de quien tiene la sesión */
+
+/* ----- Ventana "Anotar" ----- */
+#deuTipo .segmento__btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.deu-quien { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.deu-quien__op { --p: var(--deu-m); display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--color-fondo); border: 1.5px solid var(--color-gris); border-radius: var(--radio-md); font-weight: 600; color: var(--color-texto);
+  transition: border-color var(--mov-rapido) var(--ease-suave), background-color var(--mov-rapido) var(--ease-suave), box-shadow var(--mov-medio) var(--ease-suave); }
+.deu-quien__op--xB { --p: var(--deu-xb); }
+.deu-quien__op--activo { border-color: var(--p); background: color-mix(in srgb, var(--p) 18%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--p) 30%, transparent); }
+.campo--falta .deu-quien__op { border-color: var(--falta); background: var(--falta-fondo); }
+.deu-monto { position: relative; display: block; }
+.deu-monto__signo { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-family: var(--fuente-titulo); font-size: 20px; color: var(--color-texto-suave); pointer-events: none; }
+.deu-monto__campo { padding-left: 34px; font-family: var(--fuente-hud); font-size: 22px; }
+.deu-previa { display: none; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; background: var(--color-fondo); border: 1px dashed var(--color-gris); border-radius: var(--radio-md); font-size: 14px; }
+.deu-previa--on { display: flex; animation: entrar var(--mov-medio) var(--ease-salida) backwards; }

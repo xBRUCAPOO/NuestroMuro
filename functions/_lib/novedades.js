@@ -8,6 +8,17 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.1.0] Entrada nueva: sección Deudas.
+    version: '4.1.0', fecha: '2026-12-03', titulo: 'Deudas entre los dos',
+    resumen: 'Nueva sección Deudas: un solo saldo compartido con Pago y Deuda, historial con la plata antes y después, comentarios y avisos.',
+    items: [
+      { t: 'nuevo', texto: 'Deudas: un único saldo entre los dos que empieza en 0 (gris). Si Mely le debe a Bruu se ve azul y si Bruu le debe a Mely, rojo.' },
+      { t: 'nuevo', texto: 'Los botones Pago y Deuda abren una ventana para anotar quién es, el monto, un título, una descripción con formato (opcional) y una imagen (opcional, no se guarda en el álbum). Cualquiera de los dos puede anotar por los dos.' },
+      { t: 'nuevo', texto: 'Historial con fecha, hora, quién lo anotó y la plata antes y después de cada movimiento; se puede filtrar por deudas o pagos, comentar cada movimiento y eliminarlo (el saldo se corrige solo).' },
+      { t: 'nuevo', texto: 'Para dos: botón Saldar (deja todo a mano de un toque), totales de lo que debió y pagó cada uno, y un aviso a la otra persona con cada movimiento o comentario.' },
+    ],
+  },
+  {
     // [v4.0.0] Entrada nueva: álbum de fotos antiguas, aviso de planes, barra de progreso en avisos, campo obligatorio y logros nuevos.
     version: '4.0.0', fecha: '2026-12-03', titulo: 'Álbum de fotos antiguas y más',
     resumen: 'El álbum ahora son fotos antiguas a color con título y descripción, se pueden agregar y recortar desde ahí; los planes avisan cuando eliges; y 4 logros nuevos.',

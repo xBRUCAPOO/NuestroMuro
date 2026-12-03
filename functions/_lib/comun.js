@@ -120,6 +120,14 @@ const TABLAS = [
   `CREATE TABLE IF NOT EXISTS album_fotos (id TEXT PRIMARY KEY, autor TEXT NOT NULL, creado INTEGER NOT NULL, w INTEGER, h INTEGER, recortada INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS album_imagenes (foto_id TEXT NOT NULL, tipo TEXT NOT NULL, imagen TEXT NOT NULL, PRIMARY KEY (foto_id, tipo))`,
   `CREATE TABLE IF NOT EXISTS album_notas (k TEXT PRIMARY KEY, titulo TEXT NOT NULL DEFAULT '', descripcion TEXT NOT NULL DEFAULT '', por TEXT, actualizado INTEGER NOT NULL DEFAULT 0)`,
+  /* [v4.1.0] DEUDAS entre M y xB. Hay UN solo saldo compartido, que se calcula sumando los movimientos (así nunca queda desfasado si se borra alguno).
+     deudas_mov: tipo = 'deuda' (suma lo que se debe) | 'pago' (lo resta); de = a quién se refiere (quien debe o quien paga); centavos = monto (siempre positivo, en centavos para
+     no tener errores de decimales); delta = efecto firmado en el saldo, en centavos (positivo = M le debe a xB · negativo = xB le debe a M); registro = quién lo anotó
+     (cualquiera de los dos puede anotar por los dos). deudas_img: la foto opcional de un movimiento (aparte del álbum: NO aparece en el Álbum). deudas_com: comentarios del historial. */
+  `CREATE TABLE IF NOT EXISTS deudas_mov (id TEXT PRIMARY KEY, tipo TEXT NOT NULL, de TEXT NOT NULL, centavos INTEGER NOT NULL, delta INTEGER NOT NULL, titulo TEXT NOT NULL, descripcion TEXT NOT NULL DEFAULT '', registro TEXT NOT NULL, creado INTEGER NOT NULL, w INTEGER, h INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS deudas_img (mov_id TEXT PRIMARY KEY, imagen TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS deudas_com (id TEXT PRIMARY KEY, mov_id TEXT NOT NULL, autor TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_deudas_com_mov ON deudas_com (mov_id)`,
 ];
 let preparada = null;   // promesa: la preparación corre una sola vez por instancia del servidor
 

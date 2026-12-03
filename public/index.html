@@ -27,6 +27,7 @@
   <script src="/js/editor-imagen.js"></script>   <!-- v3.0: editor de imágenes (recortar, dibujar, texto) -->   <!-- v3.0: formato en vivo + campos que crecen (lo usa script.js) -->
   <script src="/js/calendario.js"></script>   <!-- v3.0: calendario de fechas importantes (lo usa script.js) -->
   <script src="/js/animaciones.js"></script>   <!-- v3.8.0: animaciones grandes (ojo, corona del mes, llama que se apaga, Completista y confeti; lo usa extras.js) -->
+  <script src="/js/deudas.js"></script>   <!-- [v4.1.0] Deudas: saldo compartido, Pago / Deuda e historial con comentarios (lo usa script.js) -->
   <script src="/js/extras.js"></script>   <!-- v3.4: cumpleaños, banner de días importantes, estadísticas, álbum, ideas y "un día como hoy" (lo usa script.js) -->
   <script src="/js/script.js"></script>
 </head>
@@ -106,6 +107,8 @@
       <button class="acceso-rapido" type="button" data-ir-vista="estadisticas"><span class="material-symbols-rounded">monitoring</span><span>Estadísticas</span></button>
       <button class="acceso-rapido" type="button" data-ir-vista="album"><span class="material-symbols-rounded">photo_library</span><span>Álbum</span></button>
       <button class="acceso-rapido" type="button" data-ir-vista="ideas"><span class="material-symbols-rounded">lightbulb</span><span>¿Qué hacemos hoy?</span></button>
+      <!-- [v4.1.0] Deudas: un saldo compartido entre los dos (lo dibuja js/deudas.js) -->
+      <button class="acceso-rapido" type="button" data-ir-vista="deudas"><span class="material-symbols-rounded">payments</span><span>Deudas</span></button>
     </nav>
     <section class="tarjeta hoy" id="diaComoHoy" aria-label="Un día como hoy" data-solo-muro hidden></section>
 
@@ -146,6 +149,8 @@
     <section class="xv" id="vistaEstadisticas" aria-label="Estadísticas" hidden></section>
     <section class="xv" id="vistaAlbum" aria-label="Álbum de fotos" hidden></section>
     <section class="xv" id="vistaIdeas" aria-label="¿Qué hacemos hoy?" hidden></section>
+    <!-- [v4.1.0] DEUDAS: saldo único entre M y xB con Pago / Deuda e historial. Lo arma js/deudas.js al entrar -->
+    <section class="xv" id="vistaDeudas" aria-label="Deudas" hidden></section>
     <section class="xv" id="vistaLogros" aria-label="Logros" hidden></section>   <!-- [v3.5] pantalla de logros (la dibuja js/extras.js) -->
 
     <!-- Estado vacío / cargando -->
@@ -161,8 +166,8 @@
 
   <!-- Pie: versión y fecha de la última modificación de index.html (actualizar cada vez que se edite este archivo) -->
   <footer class="pie">
-    <!-- v4.0.0 (03/12/2026): álbum de fotos antiguas (título, descripción al dorso, agregar y recortar desde el álbum), aviso al crear un plan, barra de progreso en las notificaciones de listas, campo obligatorio que tiembla en rojo, 4 logros nuevos y respaldo diario de los recordatorios de días importantes; v3.9.0 (02/12/2026): todas las animaciones grandes ahora se van con una salida fluida, confeti optimizado para celulares lentos y el fondo dorado de Completista pasó a un cuadrado en el centro; v3.8.0 (02/12/2026): animaciones nuevas (ojo de logro oculto, corona del mes, llama que se apaga, Completista), contenedor de logros dorado al 100 %, récords nuevos y coronas, aviso al cerrar con cambios sin guardar, fotos de M a la izquierda y planes pasados sin verde (script nuevo animaciones.js); v3.7.0 (01/12/2026): los récords ahora son del mes (muestran quién hizo más en cada cosa y se reinician cada mes) y el aviso de logro muestra desbloqueados / totales en vez de faltantes; v3.6.0 (30/11/2026): 17 logros nuevos (Completista, Dedicado, Categorista, Personalizando, Lo puedo anotar?, Contestón, uno por cada tipo de post, Licenciado en Posteo, Cállese el hocico, ez, Spamer y Visto), los logros ocultos ya no cuentan para el porcentaje y las descripciones de racha dicen "días de racha"; v3.5.1 (29/11/2026): aviso de logro rehecho (cuadrado, del color de quien lo ve, ocupa todo el ancho, contador desbloqueados / faltantes), lista de logros estilo Steam, todo lo amarillo de los logros pasó al color de la persona en tono claro, logros reiniciados a 0 y sonido nuevo; v3.5.0: logros por persona que se reinician cada año (30, con logros ocultos), contenedor de progreso y racha de días en los perfiles y aviso de logro desbloqueado estilo trofeo con sonido; v3.4.1: animaciones fluidas en todo lo nuevo, animación blanca/gris de cumpleaños para los días con etiqueta "Cumpleaños" del calendario ("Hoy es: …") y arreglos de errores; v3.4.0: animación de cumpleaños, banner de días importantes, estadísticas, álbum, ¿qué hacemos hoy?, un día como hoy, publicaciones fijadas, botón "atrás" que vuelve al muro y arreglo de la pestaña Fechas en el celular; v3.3.0: interruptor "los 2 pueden editar" al publicar (Cancelar a la izquierda, interruptor al centro); v3.2.1: arreglo del cierre de la página al cerrar "Agregar fecha" (historial de ventanas), casillas pendientes que se guardan al cerrar sesión y respuestas 400 en vez de error 500 con datos inválidos; v3.2.0: editor visual (tablas dibujadas y editables, texto ya formateado por bloques), casillas que esperan 10 s antes de avisar, resaltado con el color de quien escribe, avisos flotantes dentro de la app, notificaciones del celular apiladas, ventanita del día clicable en los planes, líneas del calendario bien alineadas; v3.1.0: fechas importantes completas (CSV), líneas con flecha y rangos unidos en el calendario, barra de formato deslizable y funcional en celular, casillas transparentes, Ajustes con cerrar sesión / animaciones / sonidos, sonido de inicio de sesión y de avisos, animaciones nuevas; v3.0.0: calendario de amor (fechas importantes, avisos, líneas entre los días de un plan), editor con formato en vivo y barra completa, editor de imágenes, listas con responsables, estado "Expirado", orden de entradas del perfil, ajustes con novedades y notificaciones con ícono por tipo; v2.10.1: corrección de la animación de Like (corazoncitos que vuelan, corazón que ya no se ve cortado) y aparición de las entradas de perfil más fluida y una por una; v2.10.0: perfil estilo Steam (solo se ve el perfil, la campanita pasa a "volver al muro"), selector de perfiles con las cartas, entradas que aparecen desde los costados al verse, animación de Like con corazoncitos, M siempre a la derecha de xB en las fotos y más iconos; v2.9.0: respuestas a comentarios (hilos), barras de formato debajo del campo de texto y círculo de carga en las entradas de perfil; v2.8.1: buscador en los perfiles, entradas siempre en una columna con otro diseño (ícono de color, título como en el muro, texto en caja oscura) y barra de formato completa (links, viñetas, lista numerada); v2.8.0: perfiles (pestaña "Perfiles" y foto de cada persona: frase, entradas con ícono, título, texto con formato e imágenes), cerrar sesión pasa al perfil propio y el tachado de las listas se ve bien en varias líneas; v2.7.0: todo se actualiza al instante (si el servidor falla se deshace y avisa), lista completada en verde, descripción en lista y encuesta, formato de texto en todos los campos, menos color de la persona, animaciones más fluidas y escena de inicio de sesión; v2.6.0: cambio instantáneo de los días del plan y tipos de día al crear el plan; v2.5.0: notificaciones (campanita + avisos del celular); v2.4.0: fotos de perfil (carta azul M / roja xB) en vez de las iniciales; v2.3.0: tipo "plan" en lugar de "video" -->
-    <span id="pieVersion">Versión 4.0.0</span>
+    <!-- v4.1.0 (03/12/2026): sección Deudas (saldo compartido entre M y xB con Pago / Deuda, historial con saldo antes y después, comentarios, foto fuera del álbum y avisos), 4 accesos rápidos en la portada; v4.0.0 (03/12/2026): álbum de fotos antiguas (título, descripción al dorso, agregar y recortar desde el álbum), aviso al crear un plan, barra de progreso en las notificaciones de listas, campo obligatorio que tiembla en rojo, 4 logros nuevos y respaldo diario de los recordatorios de días importantes; v3.9.0 (02/12/2026): todas las animaciones grandes ahora se van con una salida fluida, confeti optimizado para celulares lentos y el fondo dorado de Completista pasó a un cuadrado en el centro; v3.8.0 (02/12/2026): animaciones nuevas (ojo de logro oculto, corona del mes, llama que se apaga, Completista), contenedor de logros dorado al 100 %, récords nuevos y coronas, aviso al cerrar con cambios sin guardar, fotos de M a la izquierda y planes pasados sin verde (script nuevo animaciones.js); v3.7.0 (01/12/2026): los récords ahora son del mes (muestran quién hizo más en cada cosa y se reinician cada mes) y el aviso de logro muestra desbloqueados / totales en vez de faltantes; v3.6.0 (30/11/2026): 17 logros nuevos (Completista, Dedicado, Categorista, Personalizando, Lo puedo anotar?, Contestón, uno por cada tipo de post, Licenciado en Posteo, Cállese el hocico, ez, Spamer y Visto), los logros ocultos ya no cuentan para el porcentaje y las descripciones de racha dicen "días de racha"; v3.5.1 (29/11/2026): aviso de logro rehecho (cuadrado, del color de quien lo ve, ocupa todo el ancho, contador desbloqueados / faltantes), lista de logros estilo Steam, todo lo amarillo de los logros pasó al color de la persona en tono claro, logros reiniciados a 0 y sonido nuevo; v3.5.0: logros por persona que se reinician cada año (30, con logros ocultos), contenedor de progreso y racha de días en los perfiles y aviso de logro desbloqueado estilo trofeo con sonido; v3.4.1: animaciones fluidas en todo lo nuevo, animación blanca/gris de cumpleaños para los días con etiqueta "Cumpleaños" del calendario ("Hoy es: …") y arreglos de errores; v3.4.0: animación de cumpleaños, banner de días importantes, estadísticas, álbum, ¿qué hacemos hoy?, un día como hoy, publicaciones fijadas, botón "atrás" que vuelve al muro y arreglo de la pestaña Fechas en el celular; v3.3.0: interruptor "los 2 pueden editar" al publicar (Cancelar a la izquierda, interruptor al centro); v3.2.1: arreglo del cierre de la página al cerrar "Agregar fecha" (historial de ventanas), casillas pendientes que se guardan al cerrar sesión y respuestas 400 en vez de error 500 con datos inválidos; v3.2.0: editor visual (tablas dibujadas y editables, texto ya formateado por bloques), casillas que esperan 10 s antes de avisar, resaltado con el color de quien escribe, avisos flotantes dentro de la app, notificaciones del celular apiladas, ventanita del día clicable en los planes, líneas del calendario bien alineadas; v3.1.0: fechas importantes completas (CSV), líneas con flecha y rangos unidos en el calendario, barra de formato deslizable y funcional en celular, casillas transparentes, Ajustes con cerrar sesión / animaciones / sonidos, sonido de inicio de sesión y de avisos, animaciones nuevas; v3.0.0: calendario de amor (fechas importantes, avisos, líneas entre los días de un plan), editor con formato en vivo y barra completa, editor de imágenes, listas con responsables, estado "Expirado", orden de entradas del perfil, ajustes con novedades y notificaciones con ícono por tipo; v2.10.1: corrección de la animación de Like (corazoncitos que vuelan, corazón que ya no se ve cortado) y aparición de las entradas de perfil más fluida y una por una; v2.10.0: perfil estilo Steam (solo se ve el perfil, la campanita pasa a "volver al muro"), selector de perfiles con las cartas, entradas que aparecen desde los costados al verse, animación de Like con corazoncitos, M siempre a la derecha de xB en las fotos y más iconos; v2.9.0: respuestas a comentarios (hilos), barras de formato debajo del campo de texto y círculo de carga en las entradas de perfil; v2.8.1: buscador en los perfiles, entradas siempre en una columna con otro diseño (ícono de color, título como en el muro, texto en caja oscura) y barra de formato completa (links, viñetas, lista numerada); v2.8.0: perfiles (pestaña "Perfiles" y foto de cada persona: frase, entradas con ícono, título, texto con formato e imágenes), cerrar sesión pasa al perfil propio y el tachado de las listas se ve bien en varias líneas; v2.7.0: todo se actualiza al instante (si el servidor falla se deshace y avisa), lista completada en verde, descripción en lista y encuesta, formato de texto en todos los campos, menos color de la persona, animaciones más fluidas y escena de inicio de sesión; v2.6.0: cambio instantáneo de los días del plan y tipos de día al crear el plan; v2.5.0: notificaciones (campanita + avisos del celular); v2.4.0: fotos de perfil (carta azul M / roja xB) en vez de las iniciales; v2.3.0: tipo "plan" en lugar de "video" -->
+    <span id="pieVersion">Versión 4.1.0</span>
     <span aria-hidden="true">·</span>
     <span id="pieFecha">03/12/2026</span>
   </footer>
@@ -365,6 +370,44 @@
       </div>
       <div class="modal__cuerpo" id="infoCuerpo"></div>
     </div>
+  </div>
+
+  <!-- ===================== ANOTAR UNA DEUDA O UN PAGO (NUEVO v4.1.0) =====================
+       Se elige si es Deuda o Pago, quién es (debe / paga), el monto, un título (obligatorio) y, si quieres, una descripción con formato y una imagen
+       (la imagen NO se guarda en el álbum). La lógica es de js/deudas.js; la barra de formato y la vista previa las maneja script.js (como en las entradas de perfil) -->
+  <div class="modal-fondo" id="modalDeuda" hidden>
+    <form class="modal" id="formDeuda" role="dialog" aria-modal="true" aria-labelledby="deuTitulo" novalidate>
+      <div class="modal__cabecera">
+        <h2 class="modal__titulo" id="deuTitulo">Anotar deuda</h2>
+        <button class="btn-icono" type="button" data-cerrar aria-label="Cerrar"><span class="material-symbols-rounded">close</span></button>
+      </div>
+      <div class="modal__cuerpo">
+        <div class="campo"><span class="campo__etiqueta">Qué es</span>
+          <div class="segmento segmento--ancho" id="deuTipo" role="radiogroup" aria-label="Deuda o pago"></div></div>
+        <div class="campo" id="deuCampoQuien"><span class="campo__etiqueta" id="deuEtiquetaQuien">¿Quién debe?</span>
+          <div class="deu-quien" id="deuQuien" role="radiogroup" aria-labelledby="deuEtiquetaQuien"></div></div>
+        <label class="campo" for="deuMonto"><span class="campo__etiqueta">Monto</span>
+          <span class="deu-monto"><span class="deu-monto__signo" aria-hidden="true">$</span>
+            <input class="campo__entrada deu-monto__campo" id="deuMonto" type="text" inputmode="decimal" placeholder="0" autocomplete="off" maxlength="14" aria-label="Monto en pesos"></span></label>
+        <label class="campo"><span class="campo__etiqueta">Título</span>
+          <textarea class="campo__entrada campo__linea" id="deuTituloCampo" rows="1" maxlength="80" placeholder="Ej.: Cena del sábado, Entradas del cine…" autocomplete="off" data-rico="flota" data-linea></textarea></label>
+        <div class="campo"><label class="campo__etiqueta" for="deuTexto">Descripción (opcional)</label>
+          <textarea class="campo__entrada" id="deuTexto" rows="4" maxlength="1500" placeholder="Si quieres, cuenta los detalles…" data-rico="completo"></textarea>
+          <div class="formato formato--abajo" id="deuBarraFormato" role="toolbar" aria-label="Formato de texto"></div>
+          <div class="md-previa" id="deuTextoPrevia" hidden aria-live="polite"></div></div>
+        <div class="campo"><span class="campo__etiqueta">Imagen (opcional)</span>
+          <input id="deuInputImg" type="file" accept="image/*" hidden>
+          <div class="ent-imgs" id="deuImg"></div>
+          <button class="foto-elegir" id="btnDeuImg" type="button"><span class="material-symbols-rounded">add_photo_alternate</span><span id="deuTextoImg">Añadir una imagen</span></button>
+          <p class="campo__ayuda">Se achica sola y no se guarda en el álbum.</p></div>
+        <div class="deu-previa" id="deuPrevia" aria-live="polite"></div>
+      </div>
+      <p class="mensaje-form" id="errorDeuda" role="alert"></p>
+      <div class="modal__acciones">
+        <button class="btn btn--fantasma" type="button" data-cerrar>Cancelar</button>
+        <button class="btn btn--yo" id="btnGuardarDeuda" type="submit"><span class="material-symbols-rounded">check</span><span>Anotar</span></button>
+      </div>
+    </form>
   </div>
 
   <!-- ===================== NUEVA ENTRADA / EDITAR ENTRADA DE UN PERFIL (NUEVO v2.8) =====================

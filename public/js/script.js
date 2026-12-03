@@ -424,6 +424,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function mostrarAcceso() {
     $('app').inert = true; $('btnNuevo').hidden = true; $('btnYo').hidden = true; $('btnNotif').hidden = true; $('btnCalendario').hidden = true;   // v2.5: sin sesión no hay campanita (v3.0: ni calendario)
     noLeidas = 0; pintarContador(); cerrarModal($('modalNotif'));
+    if (deudas) deudas.alCerrarSesion();                                    // [v4.1.0] Deudas: se descarta lo de esta sesión
     if (extras) extras.alCerrarSesion();                                   // [v3.4] se deja de registrar el uso y se limpian los avisos de arriba
     document.documentElement.removeAttribute('data-yo');
     let ultimo = 'M'; try { ultimo = localStorage.getItem('muro_quien') === 'xB' ? 'xB' : 'M'; } catch (e) { /* sin almacenamiento */ }
@@ -507,6 +508,7 @@ document.addEventListener('DOMContentLoaded', () => {
     avisos = []; noLeidas = 0; avisosVistos.clear(); primeraCargaAvisos = true; pintarContador();   // v2.5: notificaciones de la otra identidad
     $('btnNotif').hidden = false; $('btnCalendario').hidden = false; sincronizarPush();
     if (cal) { cal.reiniciar(); cal.cargar(); }
+    if (deudas) deudas.alIniciarSesion();                                   // [v4.1.0] Deudas: arranca limpio para quien entra
     if (extras) extras.alIniciarSesion();                                  // [v3.4] registro de uso, cumpleaños y banner
     if (Tema.actual() === 'claro') logroEvento('tema_claro');             // [v3.5] FLASHBANG también si la sesión se abre con el tema ya en claro
     $('ajustesPunto').hidden = true; revisarPuntoNovedad();                // v3.0: puntito si hay una actualización sin ver                         // v3.0: las fechas del calendario (también las usa el selector de días de un plan)
@@ -1463,7 +1465,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let primeraCargaAvisos = true;           // la primera vez no se muestran emergentes (serían los viejos pendientes)
   let resaltarAvisos = new Set();          // ids no leídos al abrir el panel (se ven resaltados aunque ya se marquen como leídos)
   const tituloBase = document.title;
-  const ICONO_AVISO = { fecha: 'calendar_month', novedad: 'campaign', post: 'add_circle', corazon: 'favorite', comentario: 'chat_bubble', voto: 'ballot', tarea: 'check_circle', dia: 'event', editar: 'edit', borrar: 'delete', categoria: 'label', oculto: 'visibility' };   // [v3.8.0] oculto: alguien descubrió un logro oculto
+  const ICONO_AVISO = { fecha: 'calendar_month', novedad: 'campaign', post: 'add_circle', corazon: 'favorite', comentario: 'chat_bubble', voto: 'ballot', tarea: 'check_circle', dia: 'event', editar: 'edit', borrar: 'delete', categoria: 'label', oculto: 'visibility', deuda: 'payments' };   // [v4.1.0] deuda: movimientos y comentarios de Deudas   // [v3.8.0] oculto: alguien descubrió un logro oculto
 
   /* Contador de la campanita, número en el título de la pestaña y globito en el icono de la app (si el navegador lo permite) */
   function pintarContador() {
@@ -1519,7 +1521,7 @@ document.addEventListener('DOMContentLoaded', () => {
      arriba) para descartarla; si no, se va sola a los 6 s (se pausa mientras se toca). Tocarla lleva a la publicación / calendario / novedades.
      Para qué sirve: enterarse de lo nuevo sin que un cartelito tape la pantalla ni haya que abrir la campanita. Máximo 3 a la vez.
      ============================================================ */
-  const TIPO_AVISO_TXT = { post: 'Nueva publicación', corazon: 'Corazón', comentario: 'Comentario', voto: 'Voto', tarea: 'Lista', dia: 'Día del plan', editar: 'Publicación editada', borrar: 'Publicación eliminada', categoria: 'Categoría', fecha: 'Calendario de amor', novedad: 'Novedades' };
+  const TIPO_AVISO_TXT = { post: 'Nueva publicación', corazon: 'Corazón', comentario: 'Comentario', voto: 'Voto', tarea: 'Lista', dia: 'Día del plan', editar: 'Publicación editada', borrar: 'Publicación eliminada', categoria: 'Categoría', fecha: 'Calendario de amor', novedad: 'Novedades', deuda: 'Deudas' };
   const MAX_AVISOS_FLOTANTES = 3, DURACION_AVISO = 6000;
   /* [v4.0.0] Barra de progreso de una lista dentro de la notificación (solo los avisos de "marcó / desmarcó" la traen en a.extra.prog = { antes, despues, total }).
      BLANCO = el progreso que había y se mantiene, VERDE = lo que avanzó al marcar, ROJO = lo que retrocedió al desmarcar. Devuelve null si el aviso no tiene progreso. */
@@ -1567,13 +1569,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   /* Lleva a donde apunta un aviso (la misma lógica que tocarlo en el panel de la campanita) */
   function abrirDesdeAviso(a) {
-    if (a.tipo === 'fecha') mostrarVista('calendario'); else if (a.tipo === 'novedad') abrirNovedades(); else if (a.post) irAPost(a.post);
+    if (a.tipo === 'fecha') mostrarVista('calendario'); else if (a.tipo === 'deuda') mostrarVista('deudas'); else if (a.tipo === 'novedad') abrirNovedades(); else if (a.post) irAPost(a.post);   // [v4.1.0] un aviso de Deudas lleva a Deudas
   }
   /* Dibuja la lista del panel */
   function pintarPanelAvisos() {
     $('notifVaciar').disabled = !avisos.length;
-    $('notifLista').replaceChildren(...(avisos.length ? avisos.map((a) => h('li', { class: 'notif' + (resaltarAvisos.has(a.id) ? ' notif--nueva' : '') + (a.post || a.tipo === 'fecha' || a.tipo === 'novedad' ? ' notif--enlace' : '') + ` notif--de-${a.de === 'M' || a.de === 'xB' ? a.de : 'sistema'}` },   // v3.0: el ícono toma el color de quien hizo el aviso
-      h('button', { class: 'notif__boton', type: 'button', disabled: !a.post && a.tipo !== 'fecha' && a.tipo !== 'novedad', onclick: () => { cerrarModal($('modalNotif')); if (a.tipo === 'fecha') mostrarVista('calendario'); else if (a.tipo === 'novedad') abrirNovedades(); else irAPost(a.post); } },   // v3.0: un aviso del calendario lleva al calendario
+    $('notifLista').replaceChildren(...(avisos.length ? avisos.map((a) => h('li', { class: 'notif' + (resaltarAvisos.has(a.id) ? ' notif--nueva' : '') + (a.post || a.tipo === 'fecha' || a.tipo === 'novedad' || a.tipo === 'deuda' ? ' notif--enlace' : '') + ` notif--de-${a.de === 'M' || a.de === 'xB' ? a.de : 'sistema'}` },   // v3.0: el ícono toma el color de quien hizo el aviso
+      h('button', { class: 'notif__boton', type: 'button', disabled: !a.post && a.tipo !== 'fecha' && a.tipo !== 'novedad' && a.tipo !== 'deuda', onclick: () => { cerrarModal($('modalNotif')); if (a.tipo === 'fecha') mostrarVista('calendario'); else if (a.tipo === 'deuda') mostrarVista('deudas'); else if (a.tipo === 'novedad') abrirNovedades(); else irAPost(a.post); } },   // v3.0: un aviso del calendario lleva al calendario
         a.de === 'M' || a.de === 'xB' ? avatar(a.de, 'avatar--chico') : h('span', { class: 'avatar avatar--chico avatar--sistema', title: 'Nuestro Muro' }, h('img', { src: '/icons/icon-192.png', alt: 'Nuestro Muro', decoding: 'async', draggable: 'false' })),   // v3.0: los avisos automáticos (calendario, novedades) llevan el ícono de la app, no la carta de M
         h('span', { class: 'notif__texto' }, h('span', { class: 'notif__msg', text: a.texto }), barraAviso(a), h('span', { class: 'notif__hora', text: hora(a.creado) })),   // [v4.0.0] + barra de progreso de la lista
         icono(ICONO_AVISO[a.tipo] || 'notifications', a.tipo === 'corazon')))) : [h('li', { class: 'notif__vacio', text: 'Todavía no hay notificaciones. Acá van a aparecer los comentarios, corazones, votos y demás que haga la otra persona.' })]));
@@ -1642,7 +1644,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let postPendiente = new URLSearchParams(location.search).get('post');
   if (postPendiente) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } }
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.tipo === 'sonar') Prefs.sonar('aviso'); /* v3.1: aviso llegó con la app oculta */ if (e.data && e.data.tipo === 'ir-post') { cargar().then(() => irAPost(e.data.id)); cargarAvisos(); }
-    if (e.data && e.data.tipo === 'ir-vista') { cargarAvisos(); if (e.data.vista === 'calendario') mostrarVista('calendario'); else if (e.data.vista === 'novedades') abrirNovedades(); }   // v3.0: avisos del calendario / novedades
+    if (e.data && e.data.tipo === 'ir-vista') { cargarAvisos(); if (e.data.vista === 'calendario') mostrarVista('calendario'); else if (e.data.vista === 'deudas') mostrarVista('deudas'); else if (e.data.vista === 'novedades') abrirNovedades(); }   // [v4.1.0] + Deudas   // v3.0: avisos del calendario / novedades
   });
   /* v3.0: si la app estaba cerrada, el aviso la abre con ?vista=calendario o ?vista=novedades */
   const vistaPendiente = new URLSearchParams(location.search).get('vista');
@@ -1830,7 +1832,8 @@ document.addEventListener('DOMContentLoaded', () => {
   /* [v3.3] Interruptor "los 2 pueden editar" del formulario: valor (activado o no) y si se muestra (solo al crear o si la publicación es propia) */
   function ponerCompartido(activo, visible) { $('switchCompartido').setAttribute('aria-checked', String(!!activo)); $('compartirCaja').hidden = !visible; }
   $('switchCompartido').addEventListener('click', () => { const b = $('switchCompartido'); b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); });
-  $('btnNuevo').addEventListener('click', () => (vista === 'perfiles' ? abrirEntrada() : vista === 'calendario' ? cal.nuevo() : vista === 'ideas' ? extras.nuevaIdea() : abrirNuevo()));   // [v3.4] en ¿Qué hacemos hoy? el + lleva al campo de la idea   // v3.0: en el calendario el + agrega una fecha   // v2.8: en la pestaña "Perfiles" el + añade una entrada al perfil que se está viendo
+  $('btnNuevo').addEventListener('click', () => (vista === 'perfiles' ? abrirEntrada() : vista === 'calendario' ? cal.nuevo() : vista === 'ideas' ? extras.nuevaIdea() : vista === 'deudas' && deudas ? deudas.nuevo('deuda') : abrirNuevo()));   // [v4.1.0] en Deudas el + anota una deuda
+  //   // [v3.4] en ¿Qué hacemos hoy? el + lleva al campo de la idea   // v3.0: en el calendario el + agrega una fecha   // v2.8: en la pestaña "Perfiles" el + añade una entrada al perfil que se está viendo
   document.querySelectorAll('#modalNuevo [data-cerrar]').forEach((b) => b.addEventListener('click', () => intentarCerrar($('modalNuevo'))));   // v3.0: pregunta si hay cambios sin guardar
   $('modalNuevo').addEventListener('mousedown', (e) => { if (e.target === $('modalNuevo')) intentarCerrar($('modalNuevo')); });   // clic afuera = cerrar
 
@@ -1883,7 +1886,8 @@ document.addEventListener('DOMContentLoaded', () => {
       h('button', { class: 'btn-icono', type: 'button', id: idVista, 'data-fmt': 'vista', 'aria-pressed': 'false', title: 'Ver cómo queda', 'aria-label': 'Ver cómo queda' }, icono('visibility')));
     caja.replaceChildren(...hijos);
   }
-  construirBarra($('barraFormato'), 'btnVistaTexto'); construirBarra($('entBarraFormato'), 'entBtnVista'); construirBarra($('barraFlota'), null);
+  construirBarra($('barraFormato'), 'btnVistaTexto'); construirBarra($('entBarraFormato'), 'entBtnVista'); construirBarra($('deuBarraFormato'), 'deuBtnVista');   // [v4.1.0] + la descripción de Deudas
+   construirBarra($('barraFlota'), null);
   window.Editor.config({ md });                                        // [v3.2] el editor por bloques usa md() para mostrar ya formateados los bloques que no se están editando
   document.querySelectorAll('textarea[data-rico]').forEach((t) => window.Editor.envolver(t));   // v3.0: los campos que ya están en la página (título, texto…) pasan a ser editores en vivo que crecen
   /* v2.7: sirve para cualquier campo con formato (t = el cuadro de texto grande por defecto, o un campo de una línea).
@@ -2539,6 +2543,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (!$('modalNotif').hidden) cerrarModal($('modalNotif'));          // v2.5
     else if (!$('modalDia').hidden) intentarCerrar($('modalDia'));            // v3.0: ventana de una fecha del calendario (pregunta si hay cambios)
     else if (!$('modalDiaInfo').hidden) cerrarModal($('modalDiaInfo'));       // v3.0: detalle de una fecha
+    else if (!$('modalDeuda').hidden) intentarCerrar($('modalDeuda'));       // [v4.1.0] ventana de Deudas (pregunta si hay cambios)
     else if (!$('modalEntrada').hidden) intentarCerrar($('modalEntrada'));      // v2.8: ventana de entrada de perfil (v3.0: pregunta si hay cambios)
     else if (!$('modalNuevo').hidden) intentarCerrar($('modalNuevo'));
   });
@@ -2637,6 +2642,13 @@ document.addEventListener('DOMContentLoaded', () => {
     /* tocar el banner de un día importante: va al calendario y abre la información de ese día */
     abrirDiaCalendario: (f) => { mostrarVista('calendario'); if (cal) cal.abrirDia(f); },
   }) : null;
+  /* ----- [v4.1.0] DEUDAS: saldo compartido entre los dos, con Pago / Deuda, historial y comentarios (js/deudas.js) -----
+     Qué hace: se le entrega lo que necesita (puente). La barra de formato y la vista previa de la descripción se arman más abajo (como en las entradas de perfil).
+     Para qué sirve: llevar las cuentas entre M y xB sin salir de la app. */
+  const deudas = window.Deudas ? window.Deudas.iniciar({
+    h, $, icono, api, avisar, avatar, uuid, confirmar, abrirVisor, falta: faltaCampo, abrirModal, cerrarModal, intentarCerrar, instantaneas, md, comprimir: comprimirFoto,
+    yo: () => yo, anim: () => Prefs.anim,
+  }) : null;
   if (cal && extras) cal.alCambiarDias(extras.alCambiarDias);
   /* [v3.4] Accesos rápidos de la portada: Estadísticas, Álbum y ¿Qué hacemos hoy? */
   document.querySelectorAll('[data-ir-vista]').forEach((b) => b.addEventListener('click', () => mostrarVista(b.dataset.irVista)));
@@ -2661,11 +2673,12 @@ document.addEventListener('DOMContentLoaded', () => {
     vista = v; document.body.dataset.vista = v;
     $('vistaPerfiles').hidden = v !== 'perfiles';
     $('vistaCalendario').hidden = v !== 'calendario';                  // v3.0: vista del calendario de amor
+    if (deudas) { if (v === 'deudas') deudas.mostrar(); else deudas.ocultar(); }   // [v4.1.0] Deudas: se arma y se refresca solo mientras está a la vista
     /* [v3.4] vistas nuevas (Estadísticas, Álbum, Ideas): extras.js muestra la que corresponde y esconde las demás */
     if (extras) { if (VISTAS_EXTRA.includes(v)) extras.mostrar(v); else extras.ocultar(); }
     if (cal && v !== 'calendario') cal.cerrarFlota();
     document.querySelectorAll('#filtroTipos .chip').forEach((x) => x.classList.toggle('chip--activo', v === 'perfiles' ? x === chipPerfiles : x !== chipPerfiles && x.dataset.tipo === filtro.tipo));
-    $('btnNuevo').setAttribute('aria-label', v === 'perfiles' ? 'Nueva entrada en el perfil' : v === 'calendario' ? 'Nueva fecha' : v === 'ideas' ? 'Nueva idea' : 'Nueva publicación');
+    $('btnNuevo').setAttribute('aria-label', v === 'perfiles' ? 'Nueva entrada en el perfil' : v === 'calendario' ? 'Nueva fecha' : v === 'ideas' ? 'Nueva idea' : v === 'deudas' ? 'Anotar una deuda' : 'Nueva publicación');
     if (v === 'perfiles') { marcarSelector(); pintarPerfil(); cargarPerfiles(); }
     if (v === 'calendario' && cal) { cal.mostrar(); window.scrollTo({ top: 0 }); }   // v3.0
   }
@@ -3008,6 +3021,25 @@ document.addEventListener('DOMContentLoaded', () => {
     aplicarFormato(b.dataset.fmt, $('entTexto'));
   });
   $('entTexto').addEventListener('input', actualizarVistaEntrada);
+  /* [v4.1.0] Misma barra de formato y vista previa para la descripción de una deuda o un pago (ventana "Anotar deuda") */
+  function actualizarVistaDeuda() {
+    const caja = $('deuTextoPrevia');
+    if (caja.hidden) return;
+    const v = $('deuTexto').value.trim();
+    caja.replaceChildren(v ? md(v, 'post__texto') : h('span', { class: 'campo__ayuda', text: 'Todavía no escribiste nada.' }));
+  }
+  $('deuBarraFormato').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });   // los botones no le quitan el foco (ni la selección) al texto
+  $('deuBarraFormato').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fmt]'); if (!b) return;
+    if (b.dataset.fmt === 'vista') {
+      const ver = $('deuTextoPrevia').hidden;
+      $('deuTextoPrevia').hidden = !ver; b.setAttribute('aria-pressed', String(ver));
+      b.querySelector('.material-symbols-rounded').textContent = ver ? 'visibility_off' : 'visibility';
+      actualizarVistaDeuda(); return;
+    }
+    aplicarFormato(b.dataset.fmt, $('deuTexto'));
+  });
+  $('deuTexto').addEventListener('input', actualizarVistaDeuda);
   /* Miniaturas de las imágenes de la ventana, cada una con su botón para quitarla */
   function pintarImgsEnt() {
     $('entImgs').replaceChildren(...entImgs.map((i) => h('div', { class: 'ent-img' },
@@ -3116,7 +3148,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const r = await api('/yo');
       iniciarSesion(r.quien);
-      if (vistaPendiente === 'calendario') mostrarVista('calendario'); else if (vistaPendiente === 'novedades') abrirNovedades();   // v3.0: la app se abrió desde un aviso del calendario o de novedades
+      if (vistaPendiente === 'calendario') mostrarVista('calendario'); else if (vistaPendiente === 'deudas') mostrarVista('deudas'); else if (vistaPendiente === 'novedades') abrirNovedades();   // [v4.1.0] + Deudas   // v3.0: la app se abrió desde un aviso del calendario o de novedades
     } catch (e) {
       if (e.status === 401) { $('cargando').hidden = true; mostrarAcceso(); }
       else {                                                              // sin conexión: si ya había sesión, se muestra lo último guardado
