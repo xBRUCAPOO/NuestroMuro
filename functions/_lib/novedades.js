@@ -8,6 +8,16 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.2.0] Entrada nueva: retoques del álbum.
+    version: '4.2.0', fecha: '2026-12-03', titulo: 'Retoques del álbum',
+    resumen: 'El marco de las fotos es más claro con letra negra, la fecha va abajo a la izquierda (y se puede cambiar) y los renglones del dorso aparecen solo al escribir.',
+    items: [
+      { t: 'mejora', texto: 'El marco de las fotos del álbum es más claro y el texto (título, fecha y descripción) es negro.' },
+      { t: 'nuevo', texto: 'Cada foto muestra abajo a la izquierda su fecha, que se pone sola (el día en que se subió). Al abrir la foto puedes tocarla para cambiarla a otro día; la foto se acomoda en el álbum según ese día.' },
+      { t: 'mejora', texto: 'Los renglones del dorso solo se ven mientras escribes la descripción.' },
+    ],
+  },
+  {
     // [v4.1.0] Entrada nueva: sección Deudas.
     version: '4.1.0', fecha: '2026-12-03', titulo: 'Deudas entre los dos',
     resumen: 'Nueva sección Deudas: un solo saldo compartido con Pago y Deuda, historial con la plata antes y después, comentarios y avisos.',

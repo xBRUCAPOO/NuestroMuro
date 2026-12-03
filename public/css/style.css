@@ -2209,14 +2209,14 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
    ============================================================ */
 :root {
   --fuente-polaroid: 'Playpen Sans', 'Comic Sans MS', cursive;   /* letra a mano del título y la descripción (fonts.google.com/specimen/Playpen+Sans) */
-  --pol-papel: #F6F0E0;            /* papel crema de la foto */
-  --pol-papel-2: #E8DEC4;          /* papel, parte más amarillenta (abajo) */
-  --pol-papel-borde: #CDBF9C;      /* borde gastado del papel */
-  --pol-dorso: #F1E8D1;            /* papel del dorso (descripción) */
-  --pol-tinta: #3A3326;            /* tinta del título y la descripción */
-  --pol-tinta-suave: #857A63;      /* tinta clara (placeholder, firma, iconos) */
-  --pol-linea: rgba(95, 72, 30, 0.22);   /* renglones del dorso */
-  --pol-grano: rgba(110, 85, 40, 0.10);  /* grano del papel */
+  --pol-papel: #FFFDF7;            /* papel de la foto (v4.2.0: más claro, casi blanco) */
+  --pol-papel-2: #F7F3E8;          /* papel, parte apenas más cálida (abajo) */
+  --pol-papel-borde: #E6DEC9;      /* borde gastado del papel */
+  --pol-dorso: #FFFCF3;            /* papel del dorso (descripción) */
+  --pol-tinta: var(--color-negro);   /* tinta del título, la fecha y la descripción (v4.2.0: negro) */
+  --pol-tinta-suave: #6B6455;      /* tinta clara (placeholder, firma, iconos) */
+  --pol-linea: rgba(0, 0, 0, 0.2);   /* renglones del dorso (solo se ven mientras se escribe) */
+  --pol-grano: rgba(110, 85, 40, 0.06);  /* grano del papel */
   --pol-foto-fondo: #17140E;       /* detrás de la foto (mientras carga / al verla completa) */
   --pol-calido: rgba(255, 190, 110, 0.20);   /* tinte cálido de foto vieja (sin quitar el color) */
   --pol-vineta: rgba(40, 24, 0, 0.34);       /* esquinas oscuras de la foto */
@@ -2251,9 +2251,10 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
 .pol__foto[data-listo] img { opacity: 1; animation: nuevo-foto 520ms var(--ease-salida) backwards; }
 .pol__foto::after, .pol-marco::after { content: ''; position: absolute; inset: 0; pointer-events: none;   /* aspecto de foto vieja: esquinas oscuras, tinte cálido y un brillo (todo a color) */
   background: radial-gradient(ellipse at 50% 45%, transparent 55%, var(--pol-vineta) 100%), linear-gradient(140deg, var(--pol-calido), transparent 55%), linear-gradient(200deg, var(--pol-brillo), transparent 35%); }
-.pol__pie { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 6px 24px 8px; }   /* margen a los lados para que la notita de descripción no tape el título */
+.pol__pie { position: relative; display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 6px 24px 22px; }   /* v4.2.0: lugar abajo para la fecha (izquierda) */   /* margen a los lados para que la notita de descripción no tape el título */
 .pol__titulo { font-family: var(--fuente-polaroid); font-weight: 600; font-size: 14px; line-height: 1.2; color: var(--pol-tinta); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.pol__titulo--vacio { font-weight: 400; font-size: 12px; color: var(--pol-tinta-suave); }
+.pol__titulo:empty { display: none; }
+.pol__fecha { position: absolute; left: 9px; bottom: 6px; font-family: var(--fuente-polaroid); font-size: 10.5px; line-height: 1; color: var(--pol-tinta); }   /* [v4.2.0] fecha abajo a la izquierda */
 .pol__nota { position: absolute; right: 7px; bottom: 6px; color: var(--pol-tinta-suave); font-size: 17px; line-height: 1; }
 .pol__nota[hidden] { display: none; }
 .alb--quieto .pol { animation: none; }
@@ -2290,7 +2291,22 @@ html[data-rend="baja"] .an-corona .material-symbols-rounded, html[data-rend="baj
 .pol-btn:hover { background: var(--pol-grano); transform: translateY(-1px); }
 .pol-btn:active { transform: scale(0.95); }
 .pol-dorso__tit { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-family: var(--fuente-polaroid); font-weight: 600; font-size: 15px; color: var(--pol-tinta-suave); }
-.pol-desc { flex: 1; width: 100%; min-height: 0; padding: 0 2px; resize: none; border: 0; outline: none; background: repeating-linear-gradient(transparent 0 27px, var(--pol-linea) 27px 28px); font-family: var(--fuente-polaroid); font-size: 16px; line-height: 28px; color: var(--pol-tinta); }
+.pol-desc { --pol-linea-ahora: transparent; flex: 1; width: 100%; min-height: 0; padding: 0 2px; resize: none; border: 0; outline: none; background: repeating-linear-gradient(transparent 0 27px, var(--pol-linea-ahora) 27px 28px); font-family: var(--fuente-polaroid); font-size: 16px; line-height: 28px; color: var(--pol-tinta); transition: --pol-linea-ahora 320ms var(--ease-suave); }
+/* [v4.2.0] Los renglones del dorso aparecen (con un suave fundido) solo mientras se escribe */
+@property --pol-linea-ahora { syntax: '<color>'; inherits: false; initial-value: transparent; }
+.pol-desc:focus { --pol-linea-ahora: var(--pol-linea); }
+/* [v4.2.0] Fecha de la foto (abajo a la izquierda del marco, se puede cambiar) */
+.pol-pie__fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.pol-fecha-caja { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.pol-fecha { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px 5px 4px; border: 0; border-radius: 8px; background: transparent; color: var(--pol-tinta); font: 600 13px var(--fuente-polaroid); text-align: left; transition: background-color 200ms var(--ease-suave), transform 200ms var(--ease-rebote); }
+.pol-fecha .material-symbols-rounded { font-size: 18px; }
+.pol-fecha:hover { background: var(--pol-grano); }
+.pol-fecha:active { transform: scale(0.96); }
+.pol-fecha__in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.pol-fecha__auto { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--pol-tinta-suave); }
+.pol-fecha__auto .material-symbols-rounded { font-size: 18px; }
+.pol-fecha__auto:hover { background: var(--pol-grano); }
+.pol-fecha__auto[hidden] { display: none; }
 .pol-desc::placeholder { color: var(--pol-tinta-suave); opacity: 0.6; }
 .pol-dorso__pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; }
 .pol-dorso__firma { font-family: var(--fuente-polaroid); font-size: 12px; color: var(--pol-tinta-suave); }

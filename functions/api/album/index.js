@@ -1,7 +1,7 @@
 /* ============================================================
    album/index.js — GET / POST /api/album   [NUEVO v4.0.0]
    Qué hace:
-   - GET  → { fotos: [{ id, autor, creado, w, h, recortada }], notas: { k: { titulo, descripcion, por, t } } }: las fotos que se agregaron DESDE el álbum y el título /
+   - GET  → { fotos: [{ id, autor, creado, w, h, recortada }], notas: { k: { titulo, descripcion, por, t, fecha } } }: las fotos que se agregaron DESDE el álbum y el título /
             descripción (dorso) de todas las fotos del álbum (las del muro, las de los perfiles y las propias del álbum).
    - POST → agrega una foto al álbum: { id?, recorte: 'data:image/…', original?: 'data:image/…', w, h } (original solo si se recortó). Avisa a la otra persona.
    Para qué sirve: la pantalla "Álbum" (fotos antiguas con título y descripción, y alta de fotos desde el mismo álbum).
@@ -19,9 +19,9 @@ export async function onRequestGet({ env }) {
   const db = await bd(env);
   const [{ results: fotos }, { results: notas }] = await Promise.all([
     db.prepare('SELECT id, autor, creado, w, h, recortada FROM album_fotos ORDER BY creado DESC').all(),
-    db.prepare('SELECT k, titulo, descripcion, por, actualizado FROM album_notas').all(),
+    db.prepare('SELECT k, titulo, descripcion, por, actualizado, fecha FROM album_notas').all(),   // [v4.2.0] + fecha
   ]);
-  const mapa = {}; notas.forEach((n) => { mapa[n.k] = { titulo: n.titulo, descripcion: n.descripcion, por: n.por, t: n.actualizado }; });
+  const mapa = {}; notas.forEach((n) => { mapa[n.k] = { titulo: n.titulo, descripcion: n.descripcion, por: n.por, t: n.actualizado, fecha: n.fecha || '' }; });
   return json({ fotos: fotos.map((f) => ({ id: f.id, autor: f.autor, creado: f.creado, w: f.w, h: f.h, recortada: !!f.recortada })), notas: mapa });
 }
 

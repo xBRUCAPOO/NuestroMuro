@@ -119,7 +119,7 @@ const TABLAS = [
      (el dorso de la foto) de CUALQUIER foto del álbum: k = 'a' + id (foto del álbum) · 'p' + id (foto del muro) · 'f' + id (foto de un perfil). */
   `CREATE TABLE IF NOT EXISTS album_fotos (id TEXT PRIMARY KEY, autor TEXT NOT NULL, creado INTEGER NOT NULL, w INTEGER, h INTEGER, recortada INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS album_imagenes (foto_id TEXT NOT NULL, tipo TEXT NOT NULL, imagen TEXT NOT NULL, PRIMARY KEY (foto_id, tipo))`,
-  `CREATE TABLE IF NOT EXISTS album_notas (k TEXT PRIMARY KEY, titulo TEXT NOT NULL DEFAULT '', descripcion TEXT NOT NULL DEFAULT '', por TEXT, actualizado INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS album_notas (k TEXT PRIMARY KEY, titulo TEXT NOT NULL DEFAULT '', descripcion TEXT NOT NULL DEFAULT '', por TEXT, actualizado INTEGER NOT NULL DEFAULT 0, fecha TEXT)`,   // [v4.2.0] + fecha (día que se le puso a la foto; NULL = el día en que se subió)
   /* [v4.1.0] DEUDAS entre M y xB. Hay UN solo saldo compartido, que se calcula sumando los movimientos (así nunca queda desfasado si se borra alguno).
      deudas_mov: tipo = 'deuda' (suma lo que se debe) | 'pago' (lo resta); de = a quién se refiere (quien debe o quien paga); centavos = monto (siempre positivo, en centavos para
      no tener errores de decimales); delta = efecto firmado en el saldo, en centavos (positivo = M le debe a xB · negativo = xB le debe a M); registro = quién lo anotó
@@ -136,6 +136,9 @@ async function preparar(env) {
   /* v3.0: columna "orden" de las entradas de perfil (orden elegido arrastrando; NULL = sin orden propio). Se agrega una sola vez a las bases ya existentes. */
   const tieneOrden = await env.DB.prepare(`SELECT 1 AS x FROM pragma_table_info('perfil_entradas') WHERE name = 'orden'`).first();
   if (!tieneOrden) await env.DB.prepare('ALTER TABLE perfil_entradas ADD COLUMN orden REAL').run();
+  /* [v4.2.0] columna "fecha" de las notas del álbum (el día de la foto, que se puede cambiar). Se agrega una sola vez a las bases que ya tenían la tabla. */
+  const tieneFecha = await env.DB.prepare(`SELECT 1 AS x FROM pragma_table_info('album_notas') WHERE name = 'fecha'`).first();
+  if (!tieneFecha) await env.DB.prepare('ALTER TABLE album_notas ADD COLUMN fecha TEXT').run();
   /* [v4.0.0] columna "extra" de las notificaciones (JSON con datos para dibujarlas; por ahora el progreso de una lista al marcar / desmarcar). Se agrega una sola vez a las bases ya existentes. */
   const tieneExtra = await env.DB.prepare(`SELECT 1 AS x FROM pragma_table_info('notificaciones') WHERE name = 'extra'`).first();
   if (!tieneExtra) await env.DB.prepare('ALTER TABLE notificaciones ADD COLUMN extra TEXT').run();

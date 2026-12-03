@@ -412,7 +412,9 @@
     const A = { autor: '', armada: false, cuerpo: null, firma: '', filtro: null, srv: { fotos: [], notas: {} }, cargado: false, quieto: false, entrada: null };
     const LIM_TIT_ALBUM = 60, LIM_DESC_ALBUM = 1200;
     const quitarMarcas = (t) => String(t || '').replace(/[*_~`#>]/g, '').replace(/\s+/g, ' ').trim();
-    const notaDe = (k) => A.srv.notas[k] || { titulo: '', descripcion: '' };
+    const notaDe = (k) => A.srv.notas[k] || { titulo: '', descripcion: '', fecha: '' };
+    /* [v4.2.0] Día de la foto: el que se le puso a mano o, si no, el día en que se subió (AAAA-MM-DD). Se ve abajo a la izquierda, en la parte blanca. */
+    const fechaDeFoto = (f) => notaDe(f.k).fecha || aLocal(f.creado);
     /* Ángulo fijo de cada foto (de -3° a 3°, siempre el mismo para la misma foto) */
     const giroDe = (k) => { let n = 0; for (const c of String(k)) n = (n * 31 + c.charCodeAt(0)) | 0; return ((Math.abs(n) % 61) - 30) / 10; };
     const factorAnim = () => ({ completas: 1, reducidas: 0.55, ninguna: 0 }[M.anim()] ?? 1);   // misma regla que animaciones.js: reducidas = más rápidas, ninguna = sin movimiento
@@ -422,7 +424,7 @@
       M.posts().filter((p) => p.imagen).forEach((p) => lista.push({ k: 'p' + p.id, src: M.srcFoto(p), autor: p.autor, creado: p.creado, pie: quitarMarcas(p.titulo || p.texto).slice(0, LIM_TIT_ALBUM) }));
       M.fotosPerfil().forEach((i) => lista.push({ ...i, pie: quitarMarcas(i.pie).slice(0, LIM_TIT_ALBUM) }));
       A.srv.fotos.forEach((f) => lista.push({ k: 'a' + f.id, id: f.id, propia: true, src: f._src || `/api/album/imagen/${f.id}`, srcOrig: f._srcOrig || `/api/album/imagen/${f.id}?v=original`, autor: f.autor, creado: f.creado, pie: '' }));
-      return lista.sort((a, b) => b.creado - a.creado);
+      return lista.sort((a, b) => (fechaDeFoto(a) < fechaDeFoto(b) ? 1 : fechaDeFoto(a) > fechaDeFoto(b) ? -1 : b.creado - a.creado));   // [v4.2.0] ordenadas por el día de la foto (si se cambia, se mueve)
     }
     /* Pide al servidor las fotos propias del álbum y los títulos / descripciones. Lo que está guardándose todavía (foto recién agregada, texto recién escrito) no se pisa. */
     async function cargarAlbumServidor() {
@@ -449,27 +451,27 @@
     function tarjetaFoto(f, i) {
       const n = notaDe(f.k), titulo = n.titulo || f.pie;
       return h('button', { class: `pol pol--${f.autor}`, type: 'button', 'data-k': f.k, style: `--giro:${giroDe(f.k)}deg;--i:${Math.min(i, 12)}`,
-        'aria-label': `Foto de ${nombreDe(f.autor)}, ${fmtFecha(aLocal(f.creado))}${titulo ? ', ' + titulo : ''}`, onclick: (e) => abrirPolaroid(f, e.currentTarget) },
+        'aria-label': `Foto de ${nombreDe(f.autor)}, ${fmtFecha(fechaDeFoto(f))}${titulo ? ', ' + titulo : ''}`, onclick: (e) => abrirPolaroid(f, e.currentTarget) },
         h('span', { class: 'pol__foto' }, h('img', { onload: (e) => e.currentTarget.parentNode.setAttribute('data-listo', '1'), onerror: (e) => e.currentTarget.parentNode.setAttribute('data-listo', '1'), src: f.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })),
-        h('span', { class: 'pol__pie' }, h('span', { class: 'pol__titulo' + (titulo ? '' : ' pol__titulo--vacio'), text: titulo || fmtFecha(aLocal(f.creado)) })),
+        h('span', { class: 'pol__pie' }, h('span', { class: 'pol__titulo', text: titulo }), h('span', { class: 'pol__fecha', text: fmtFecha(fechaDeFoto(f)) })),   // [v4.2.0] el título al centro y la fecha abajo a la izquierda
         h('span', { class: 'pol__nota', title: 'Tiene descripción', hidden: !n.descripcion }, icono('notes')));
     }
     /* Actualiza el título / la notita de UNA tarjeta sin volver a dibujar todo el álbum (así la foto abierta sigue sabiendo de dónde salió) */
     function refrescarTarjeta(k) {
       const t = A.cuerpo && A.cuerpo.querySelector(`.pol[data-k="${CSS.escape(k)}"]`); if (!t) return;
       const f = fotosDelAlbum().find((x) => x.k === k), n = notaDe(k), titulo = n.titulo || (f ? f.pie : '');
-      const el = t.querySelector('.pol__titulo'); el.textContent = titulo || (f ? fmtFecha(aLocal(f.creado)) : ''); el.classList.toggle('pol__titulo--vacio', !titulo);
+      const el = t.querySelector('.pol__titulo'); el.textContent = titulo; if (f) t.querySelector('.pol__fecha').textContent = fmtFecha(fechaDeFoto(f));   // [v4.2.0] + la fecha
       t.querySelector('.pol__nota').hidden = !n.descripcion;
     }
     function pintarAlbum() {
       A.filtro.querySelectorAll('.segmento__btn').forEach((b) => { const a = b.dataset.a === A.autor; b.classList.toggle('segmento__btn--activo', a); b.setAttribute('aria-checked', String(a)); });
       if (P) return;                                                      // con una foto abierta no se vuelve a dibujar (se pintará al cerrarla si hace falta)
       const todas = fotosDelAlbum(), lista = todas.filter((f) => !A.autor || f.autor === A.autor);
-      const firma = JSON.stringify([A.autor, lista.map((f) => [f.k, notaDe(f.k).titulo, !!notaDe(f.k).descripcion])]);
+      const firma = JSON.stringify([A.autor, lista.map((f) => [f.k, notaDe(f.k).titulo, !!notaDe(f.k).descripcion, fechaDeFoto(f)])]);   // [v4.2.0] + el día de la foto
       if (firma === A.firma) return; A.firma = firma;
       if (!lista.length) { A.cuerpo.replaceChildren(vacioMsg('photo_library', todas.length ? 'No hay fotos de esta persona.' : 'Todavía no hay fotos. Las que subas al muro, a un perfil o con "Agregar foto" aparecen acá.')); return; }
       const grupos = new Map();
-      lista.forEach((f) => { const d = new Date(f.creado), k = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f); });
+      lista.forEach((f) => { const k = fechaDeFoto(f).slice(0, 7); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f); });   // [v4.2.0] el mes sale del día de la foto
       A.cuerpo.classList.toggle('alb--quieto', A.quieto);                  // desde la segunda vez que se dibuja en esta visita las fotos no vuelven a "entrar"
       A.cuerpo.replaceChildren(h('p', { class: 'alb__cuenta', text: `${lista.length} ${lista.length === 1 ? 'foto' : 'fotos'}` }),
         ...[...grupos].map(([k, fs]) => { const [a, m] = k.split('-').map(Number);
@@ -527,11 +529,18 @@
       } }, imgCom, imgRec, h('span', { class: 'pol-chip' }, chipIc, chipTx));
       const btnDesc = h('button', { class: 'pol-btn', type: 'button', onclick: () => girar(true) }, icono('description'), h('span', { text: 'Descripción' }));
       const btnVolver = h('button', { class: 'pol-btn', type: 'button', onclick: () => girar(false) }, icono('image'), h('span', { text: 'Ver la foto' }));
-      const frente = h('div', { class: 'pol-cara pol-frente' }, marco, h('div', { class: 'pol-pie' }, titulo, btnDesc));
+      /* [v4.2.0] Fecha abajo a la izquierda: se pone sola (el día en que se subió la foto) y se puede cambiar a otro día tocándola (calendario del teléfono); el botón de al lado vuelve al día automático */
+      const fechaIn = h('input', { class: 'pol-fecha__in', type: 'date', min: '1900-01-01', max: '2100-12-31', 'aria-label': 'Día de la foto', tabindex: '-1' });
+      const fechaTx = h('span', { class: 'pol-fecha__txt' }), fechaAuto = f.creado ? aLocal(f.creado) : '';
+      const btnFecha = h('button', { class: 'pol-fecha', type: 'button', title: 'Cambiar el día de la foto', 'aria-label': 'Cambiar el día de la foto', onclick: () => { try { fechaIn.showPicker(); } catch (e) { fechaIn.focus(); fechaIn.click(); } } }, icono('calendar_month'), fechaTx, fechaIn);
+      const btnFechaAuto = h('button', { class: 'pol-fecha__auto', type: 'button', title: 'Volver al día en que se subió', 'aria-label': 'Volver al día en que se subió la foto', onclick: () => ponerFecha('') }, icono('restart_alt'));
+      const pintarFecha = () => { const fe = fechaDeFoto(f); fechaTx.textContent = fmtFecha(fe); fechaIn.value = fe; btnFechaAuto.hidden = !notaDe(f.k).fecha || notaDe(f.k).fecha === fechaAuto; };
+      pintarFecha();
+      const frente = h('div', { class: 'pol-cara pol-frente' }, marco, h('div', { class: 'pol-pie' }, titulo, h('div', { class: 'pol-pie__fila' }, h('div', { class: 'pol-fecha-caja' }, btnFecha, btnFechaAuto), btnDesc)));
       const dorso = h('div', { class: 'pol-cara pol-dorso', inert: true }, h('p', { class: 'pol-dorso__tit' }, icono('edit_note'), h('span', { text: 'Descripción' })), desc,
         h('div', { class: 'pol-dorso__pie' }, h('span', { class: 'pol-dorso__firma', text: '' }), btnVolver));
       const card = h('div', { class: 'pol-card' }, frente, dorso), volando = h('div', { class: 'pol-flip' }, card);
-      const info = h('div', { class: 'pol-info' }, h('span', { class: `pol-info__quien pol-info__quien--${f.autor}`, text: nombreDe(f.autor) }), h('span', { text: ` · ${fmtFecha(aLocal(f.creado))}` }));
+      const info = h('div', { class: 'pol-info' }, h('span', { class: `pol-info__quien pol-info__quien--${f.autor}`, text: nombreDe(f.autor) }), h('span', { text: ` · subida el ${fmtFecha(aLocal(f.creado))}` }));   // [v4.2.0] la fecha de abajo del marco es la de la foto (editable); acá queda la de subida
       if (f.propia && f.autor === yoMismo) info.append(h('button', { class: 'pol-info__borrar', type: 'button', onclick: borrar }, icono('delete'), h('span', { text: 'Borrar' })));
       const cerrarBtn = h('button', { class: 'pol-cerrar', type: 'button', 'aria-label': 'Cerrar', onclick: () => cerrarPolaroid() }, icono('close'));
       el.append(h('div', { class: 'pol-foco__escena' }, volando, info), cerrarBtn);
@@ -539,7 +548,7 @@
       /* Guardado del título / la descripción: se manda 0,7 s después de dejar de escribir (y al cerrar); se ve al instante */
       const timers = {}, guardar = (campo) => {
         const valor = (campo === 'titulo' ? titulo : desc).value.trim(); clearTimeout(timers[campo]); delete timers[campo];
-        A.srv.notas[f.k] = { ...notaDe(f.k), [campo]: valor, por: yoMismo, t: Date.now() }; if (!A.srv.notas[f.k].titulo && !A.srv.notas[f.k].descripcion) delete A.srv.notas[f.k];
+        A.srv.notas[f.k] = { ...notaDe(f.k), [campo]: valor, por: yoMismo, t: Date.now() }; if (!A.srv.notas[f.k].titulo && !A.srv.notas[f.k].descripcion && !A.srv.notas[f.k].fecha) delete A.srv.notas[f.k];   // [v4.2.0] con un día puesto a mano la nota se conserva
         A.notasPend.add(f.k); refrescarTarjeta(f.k);
         M.api('/album/nota', { metodo: 'POST', cuerpo: { k: f.k, [campo]: valor } }).then(() => { if (!Object.keys(timers).length) A.notasPend.delete(f.k); }).catch((e) => M.avisar(e.message || 'No se pudo guardar.', 'error'));
       };
@@ -547,6 +556,16 @@
       titulo.addEventListener('input', alEscribir('titulo')); desc.addEventListener('input', alEscribir('descripcion'));
       titulo.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); titulo.blur(); } });
       P.vaciar = () => Object.keys(timers).forEach((c) => guardar(c));
+      /* [v4.2.0] Cambiar el día: se ve al instante y se guarda enseguida. '' (o el mismo día en que se subió) = vuelve al día automático. */
+      function ponerFecha(valor) {
+        if (valor === fechaAuto) valor = '';
+        const previa = notaDe(f.k);
+        A.srv.notas[f.k] = { ...previa, fecha: valor }; if (!A.srv.notas[f.k].titulo && !A.srv.notas[f.k].descripcion && !valor) delete A.srv.notas[f.k];
+        A.notasPend.add(f.k); pintarFecha(); refrescarTarjeta(f.k); A.firma = '';
+        M.api('/album/nota', { metodo: 'POST', cuerpo: { k: f.k, fecha: valor } }).then(() => { if (!Object.keys(timers).length) A.notasPend.delete(f.k); })
+          .catch((e) => { A.srv.notas[f.k] = previa; if (!previa.titulo && !previa.descripcion && !previa.fecha) delete A.srv.notas[f.k]; pintarFecha(); refrescarTarjeta(f.k); A.firma = ''; M.avisar(e.message || 'No se pudo guardar la fecha.', 'error'); });
+      }
+      fechaIn.addEventListener('change', () => { if (fechaIn.value) ponerFecha(fechaIn.value); else pintarFecha(); });
       /* Firma del dorso: quién escribió la descripción y cuándo */
       P.firmar = () => { const nn = notaDe(f.k); dorso.querySelector('.pol-dorso__firma').textContent = nn.descripcion && nn.por ? `Escrito por ${nombreDe(nn.por)}` : ''; };
       P.firmar();
