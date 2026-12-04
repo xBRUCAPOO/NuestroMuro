@@ -166,6 +166,7 @@
   --resaltado-pct: 38%;                                                                      /* [v3.2] ==resaltado==: cuánto del color de quien escribió se mezcla (el fondo usa --resalta, ver abajo) */
   --color-codigo-fondo: color-mix(in srgb, var(--color-texto-suave) 22%, transparent);      /* fondo del código dentro del editor */
   --color-seleccion: color-mix(in srgb, var(--yo) 38%, transparent);                        /* texto seleccionado dentro del editor */
+  --color-faq-resalte: color-mix(in srgb, var(--color-warning) 42%, transparent);            /* [v4.6.0] fondo de lo encontrado por el buscador de Preguntas frecuentes (amarillo suave, como un marcador) */
   /* ---- v3.0: casillas de las listas y tarjetas vencidas ("Expirado") ---- */
   --color-casilla-vacia: transparent;                                                       /* [v3.1] casilla sin completar: fondo transparente (solo se ve el borde) */
   --color-exp: #4A4A51;                                                                     /* tarjeta vencida: escala de grises oscuros */
@@ -206,6 +207,7 @@
   --color-xb-texto: #B3121F;
   --color-success-texto: #15803d;
   --color-warning-texto: #a16207;
+  --color-faq-resalte: color-mix(in srgb, var(--color-warning) 60%, transparent);        /* [v4.6.0] sobre fondo claro el marcador necesita más cuerpo para notarse */
   --racha-color: #C2410C;                               /* [v3.5] la llama se oscurece sobre fondo claro */
   --color-error-texto: #dc2626;
   --color-halo: color-mix(in srgb, var(--color-acento) 16%, transparent);
@@ -2686,3 +2688,73 @@ html[data-anim="ninguna"] .wg-entra, html[data-anim="ninguna"] .wg-cambio { anim
 
 
 /* [v4.4.0] Las entradas escalonadas se topan en el 8.º objeto (min(--i, 8)): antes, bajar rápido a una lista larga (ej.: logros) hacía esperar 2-3 s a que aparecieran los de abajo */
+
+
+/* ============================================================================================================
+   [v4.6.0] PREGUNTAS FRECUENTES (Ajustes → Preguntas frecuentes; las dibuja js/faq.js)
+   Qué hace: ventana alta con la parte de arriba fija (título, buscador, fichas de secciones, contador) y las preguntas desplegables con scroll propio debajo.
+   Para qué sirve: encontrar rápido cómo se usa cada función. Colores = variables del :root; tipografías = las del :root; iconos = Material Symbols Rounded.
+   ============================================================================================================ */
+.modal.modal--faq { overflow: hidden; gap: 10px; height: 92dvh; max-width: min(720px, 94vw); }          /* la ventana no hace scroll: lo hace .faq-lista (así el buscador y las fichas quedan siempre a la vista) */
+@media (min-width: 600px) { .modal.modal--faq { height: min(86dvh, 820px); } }
+.faq-titulo { display: flex; align-items: center; gap: 8px; }
+.faq-titulo .material-symbols-rounded { color: var(--yo-texto); }
+.faq-buscador { flex: none; }                                                                          /* .buscador trae flex:1 y aquí estiraría el campo a lo alto */
+.faq-buscador .campo__entrada { padding-right: 46px; }
+.faq-limpiar { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; }
+.faq-limpiar[hidden], .faq-sugerencias[hidden] { display: none; }
+/* Búsquedas de ejemplo (solo con el buscador vacío) y fichas de secciones: una fila que se desliza hacia los lados */
+.faq-sugerencias, .faq-fichas { flex: none; display: flex; align-items: center; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.faq-sugerencias::-webkit-scrollbar, .faq-fichas::-webkit-scrollbar { display: none; }
+.faq-sug, .faq-ficha { flex: none; white-space: nowrap; padding: 6px 12px; font-size: 13px; }
+.faq-sug { padding: 3px 10px; color: var(--color-texto-suave); }
+.faq-ficha .material-symbols-rounded { font-size: 17px; }
+.faq-ficha--vacia { opacity: .38; }
+.faq-ficha__n { font-family: var(--fuente-hud); font-size: 12px; line-height: 1; padding: 2px 6px; border-radius: 10px; background: var(--color-acento-suave); }
+.faq-cuenta { flex: none; margin: 0; }
+/* Lista con scroll propio */
+.faq-lista { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; padding: 2px 4px 8px 0; scrollbar-width: thin; }
+.faq-grupo { display: flex; flex-direction: column; gap: 8px; }
+.faq-grupo__titulo { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font-family: var(--fuente-titulo); font-size: 15px; font-weight: 700; color: var(--yo-texto); }
+.faq-grupo__titulo .material-symbols-rounded { font-size: 20px; }
+/* Cada pregunta: tarjeta con la pregunta arriba (botón) y la respuesta que se despliega con una transición de alto */
+.faq-item { background: var(--color-fondo); border: 1px solid var(--color-gris); border-radius: var(--radio-md); transition: border-color var(--mov-rapido) var(--ease-suave), background-color var(--mov-rapido) var(--ease-suave); }
+.faq-item:hover { border-color: var(--color-acento-borde); }
+.faq-item--abierta, .faq-item--abierta:hover { border-color: var(--yo); background: color-mix(in srgb, var(--yo) 6%, var(--color-fondo)); }
+.faq-item__cab { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 10px 12px 14px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: inherit; cursor: pointer; }
+.faq-item__texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.faq-item__pregunta { font-family: var(--fuente-titulo); font-size: 15px; font-weight: 600; line-height: 1.3; }
+.faq-item__seccion { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--color-texto-suave); }
+.faq-item__seccion .material-symbols-rounded { font-size: 14px; }
+.faq-item__cab > .material-symbols-rounded { flex: none; color: var(--color-texto-suave); transition: transform var(--mov-medio) var(--ease-suave), color var(--mov-rapido) var(--ease-suave); }
+.faq-item--abierta .faq-item__cab > .material-symbols-rounded { transform: rotate(180deg); color: var(--yo-texto); }
+.faq-item__cuerpo { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--mov-medio) var(--ease-suave), visibility 0s linear var(--mov-medio); }   /* cerrado: alto 0 y sin foco con el teclado */
+.faq-item--abierta .faq-item__cuerpo { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows var(--mov-medio) var(--ease-suave), visibility 0s; }
+.faq-item__interior { min-height: 0; overflow: hidden; padding-inline: 14px; }
+.faq-item__interior::before { content: ''; display: block; height: 1px; margin-bottom: 10px; background: var(--color-gris); }
+.faq-item__interior::after { content: ''; display: block; height: 12px; }
+/* Texto de la respuesta */
+.faq-p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.55; }
+.faq-pasos, .faq-vinetas { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding-left: 22px; font-size: 14.5px; line-height: 1.5; }
+.faq-pasos li::marker { font-family: var(--fuente-hud); font-weight: 700; color: var(--yo-texto); }
+.faq-vinetas li::marker { color: var(--yo-texto); }
+.faq-ico { font-size: 1.2em; vertical-align: -.22em; color: var(--yo-texto); }                         /* un icono dentro de la frase ([[nombre]]) */
+.faq-codigo { padding: 1px 6px; border-radius: var(--radio-sm); background: var(--color-codigo-fondo); font-family: var(--fuente-mono); font-size: .88em; }
+.faq-marca { padding: 0 1px; border-radius: 3px; background: var(--color-faq-resalte); color: inherit; }   /* lo que encontró el buscador */
+/* Cuadros de consejo y de atención */
+.faq-caja { display: flex; align-items: flex-start; gap: 10px; margin: 2px 0 10px; padding: 10px 12px; border: 1px solid; border-radius: var(--radio-md); font-size: 14px; line-height: 1.45; }
+.faq-caja > .material-symbols-rounded { flex: none; font-size: 20px; }
+.faq-caja--tip { border-color: var(--color-acento-borde); background: color-mix(in srgb, var(--yo) 10%, transparent); }
+.faq-caja--tip > .material-symbols-rounded { color: var(--yo-texto); }
+.faq-caja--aviso { border-color: color-mix(in srgb, var(--color-warning) 55%, transparent); background: color-mix(in srgb, var(--color-warning) 10%, transparent); }
+.faq-caja--aviso > .material-symbols-rounded { color: var(--color-warning-texto); }
+.faq-ir { display: inline-flex; margin: 0 0 2px; }
+.faq-vacio { padding: 28px 12px; }
+/* Arreglos de la primera prueba: el texto "Prueba con:" no se parte en dos líneas, el icono del botón de "sin resultados" no hereda los 64 px del icono grande y, con mouse, las filas de fichas muestran su barra para poder deslizarlas */
+.faq-sugerencias > .campo__ayuda { flex: none; white-space: nowrap; }
+.faq-vacio .btn .material-symbols-rounded { font-size: 20px; color: currentColor; opacity: 1; }
+@media (pointer: fine) {
+  .faq-sugerencias, .faq-fichas { scrollbar-width: thin; padding-bottom: 6px; }
+  .faq-sugerencias::-webkit-scrollbar, .faq-fichas::-webkit-scrollbar { display: block; height: 6px; }
+  .faq-sugerencias::-webkit-scrollbar-thumb, .faq-fichas::-webkit-scrollbar-thumb { background: var(--color-gris); border-radius: 3px; }
+}

@@ -2595,6 +2595,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!menuAj.hidden) cerrarAjustes();                                      // v3.0: menú de ajustes
     else if (!$('modalNovedades').hidden) cerrarModal($('modalNovedades'));  // v3.0: novedades
     else if (!$('modalWidgets').hidden) cerrarModal($('modalWidgets'));      // [v4.4.0] ventana de widgets
+    else if (!$('modalFaq').hidden) cerrarModal($('modalFaq'));              // [v4.6.0] preguntas frecuentes (Esc con el buscador vacío la cierra; con texto, Esc solo lo borra: lo hace js/faq.js)
     else if (!$('visor').hidden) cerrarVisor();
     else if (!$('modalConfirmar').hidden) { if ($('confNo').onclick) $('confNo').onclick(); }
     else if (!$('modalCategoria').hidden) intentarCerrar($('modalCategoria'));   // v2.1: la ventana de nueva categoría está por encima del formulario
@@ -2731,6 +2732,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cal) cal.alCambiarDias(widgets.refrescar);
     $('btnWidgets').addEventListener('click', () => { cerrarAjustes(); widgets.abrirPanel(); logroEvento('widgets'); });   // [v4.5.0] logro "Widgetable?": entrar al apartado de Widgets   // Ajustes → Widgets abre la ventana para elegirlos
   } else $('btnWidgets').hidden = true;
+  /* ----- [v4.6.0] PREGUNTAS FRECUENTES (js/faq.js + texto en js/faq-datos.js) -----
+     Qué hace: conecta Ajustes → Preguntas frecuentes con la ventana que explica, con buscador, cada función de la app paso a paso.
+     El botón "Ir a…" de las respuestas llama a ir(destino): cierra la ventana (lo hace faq.js) y lleva a esa parte de la app.
+     Para qué sirve: que cualquiera de los dos pueda aprender o recordar cómo se usa algo sin preguntarle al otro. */
+  const faq = window.Faq ? window.Faq.iniciar({
+    h, $, icono, abrirModal, cerrarModal,
+    ir: (destino) => {
+      if (destino === 'perfiles') { if (yo) abrirPerfil(yo); }                 // los perfiles se abren con el propio (arriba se cambia de persona)
+      else if (destino === 'widgets') { if (widgets) widgets.abrirPanel(); }   // ventana para elegir y ordenar los widgets
+      else if (destino === 'novedades') abrirNovedades();                      // historial de novedades
+      else if (destino === 'notificaciones') $('btnNotif').click();            // panel de la campanita
+      else mostrarVista(destino);                                              // muro, calendario, estadisticas, album, ideas, deudas, logros
+    },
+  }) : null;
+  if (faq) $('btnFaq').addEventListener('click', () => { cerrarAjustes(); faq.abrir(); });   // Ajustes → Preguntas frecuentes
+  else $('btnFaq').hidden = true;
   /* [v3.4] Accesos rápidos de la portada: Estadísticas, Álbum y ¿Qué hacemos hoy? */
   document.querySelectorAll('[data-ir-vista]').forEach((b) => b.addEventListener('click', () => mostrarVista(b.dataset.irVista)));
 

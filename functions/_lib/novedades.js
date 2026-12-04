@@ -8,6 +8,16 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.6.0] Entrada nueva: Ajustes → Preguntas frecuentes con buscador (qué hace: avisa a los dos de la novedad y la muestra en Ajustes → Novedades).
+    version: '4.6.0', fecha: '2026-12-04', titulo: 'Preguntas frecuentes con buscador',
+    resumen: 'Nuevo apartado en Ajustes que explica cada función de la app paso a paso, con un buscador para encontrar la duda al instante.',
+    items: [
+      { t: 'nuevo', texto: 'Ajustes → Preguntas frecuentes: más de 100 preguntas en 18 secciones (muro, tipos de publicación, planes, perfiles, calendario, álbum, ideas, deudas, estadísticas, logros, notificaciones, widgets, ajustes y problemas comunes), cada una con instrucciones paso a paso.' },
+      { t: 'nuevo', texto: 'Buscador que ignora mayúsculas y tildes, entiende plurales ("fotos" encuentra "foto"), pide todas las palabras escritas y subraya lo encontrado. Con Esc se borra la búsqueda.' },
+      { t: 'nuevo', texto: 'Fichas para ver una sección a la vez (con el número de resultados cuando buscas) y botones "Ir a…" que te llevan directo a la parte de la app que explica la respuesta.' }
+    ]
+  },
+  {
     // [v4.5.1] Retoque de la animación de la foto rasgada.
     version: '4.5.1', fecha: '2026-12-03', titulo: 'Foto rasgada con bordes de papel',
     resumen: 'Arreglé los bordes de la foto al romperse: ahora se ven como papel arrancado de verdad.',
