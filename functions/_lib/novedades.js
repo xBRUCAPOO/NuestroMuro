@@ -8,6 +8,14 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.5.1] Retoque de la animación de la foto rasgada.
+    version: '4.5.1', fecha: '2026-12-03', titulo: 'Foto rasgada con bordes de papel',
+    resumen: 'Arreglé los bordes de la foto al romperse: ahora se ven como papel arrancado de verdad.',
+    items: [
+      { t: 'arreglo', texto: 'Al borrar una foto, los bordes del rasgón eran rayos largos y las líneas blancas quedaban flotando. Ahora son bordes irregulares y finos con la franja blanca de papel arrancado pegada a cada pedazo.' }
+    ]
+  },
+  {
     // [v4.5.0] Entrada nueva: imágenes en los planes, foto rasgada, vista previa del álbum, editor en Deudas y logro Widgetable?.
     version: '4.5.0', fecha: '2026-12-03', titulo: 'Imágenes en los planes y fotos que se rasgan',
     resumen: 'Los planes ahora pueden llevar hasta 4 imágenes, al agregar una foto al álbum se ve una vista previa, y borrar una foto la rasga de verdad. Nuevo logro: Widgetable?',

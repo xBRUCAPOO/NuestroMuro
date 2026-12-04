@@ -2465,9 +2465,12 @@ body[data-vista="deudas"] #btnVolver { display: inline-flex; }
 .pol-rasga__mitad { position: absolute; inset: 0; transform-origin: 50% 100%; filter: drop-shadow(0 2px 3px var(--pol-rasga-sombra));   /* la sombra va en la mitad (no en cada pedazo) para que no se marque una línea donde se tocan */ animation: pol-rasga-mitad var(--rasga-ms) var(--ease-suave) both; will-change: transform; }
 .pol-rasga__trozo { position: absolute; inset: 0; animation: pol-rasga-trozo var(--rasga-ms) linear both; will-change: transform, opacity; }
 .pol-rasga__c1, .pol-rasga__c2 { position: absolute; inset: 0; }
+.pol-rasga .pol-btn, .pol-rasga .pol-chip { visibility: hidden; }   /* [v4.5.1] los botones "Voltear" y "Ver completa" no viajan en los pedazos rasgados (la foto, que también es un botón, sí) */
 .pol-fibras { position: absolute; inset: 0; }
 .pol-fibras svg { width: 100%; height: 100%; overflow: visible; }
-.pol-fibras polyline { fill: none; stroke: var(--pol-papel); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* [v4.5.1] Borde de papel arrancado: la franja va dentro del recorte del pedazo (solo se ve la mitad que cae de su lado). La ancha es translúcida y entrecortada (fibras). */
+.pol-fibras polyline { --fo: 1; fill: none; stroke: var(--pol-papel); stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pol-fibras .pol-fibra-ancha { --fo: 0.5; stroke-width: 10; stroke-dasharray: 5 3 11 2 4 6 2 4; stroke-linecap: butt; }
 .pol-fibra--1 { animation: pol-fibra-1 var(--rasga-ms) linear both; }
 .pol-fibra--2 { animation: pol-fibra-2 var(--rasga-ms) linear both; }
 /* Sacudón (se agarra y se tira) → se abre en V → sigue de largo */
@@ -2487,8 +2490,8 @@ body[data-vista="deudas"] #btnVolver { display: inline-flex; }
   54%  { transform: translate(calc(var(--tx) * 0.15), calc(var(--ty) * 0.08)) rotate(calc(var(--tr) * 0.2)); opacity: 1; animation-timing-function: ease-in; }
   100% { transform: translate(var(--tx), var(--ty)) rotate(var(--tr)); opacity: 0; }
 }
-@keyframes pol-fibra-1 { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 1; } }
-@keyframes pol-fibra-2 { 0%, 45% { opacity: 0; } 47%, 100% { opacity: 1; } }
+@keyframes pol-fibra-1 { 0% { stroke-opacity: 0; } 18%, 100% { stroke-opacity: var(--fo); } }
+@keyframes pol-fibra-2 { 0%, 45% { stroke-opacity: 0; } 47%, 100% { stroke-opacity: var(--fo); } }
 
 /* [v4.5.0] Vista previa al agregar una foto al álbum: igual que la foto abierta, con el botón "Añadir al Álbum" debajo (la foto se achica un poco para que todo entre en pantalla) */
 .pol-foco--previa .pol-foco__escena { width: min(90vw, 400px, calc((100dvh - 215px) * 0.76)); }

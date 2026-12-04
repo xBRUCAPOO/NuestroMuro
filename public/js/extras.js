@@ -661,23 +661,26 @@
       const { card, frente, volando } = P;
       if (P.atras) { P.atras = false; card.classList.remove('pol-card--girada'); frente.inert = false; await espera(330 * k); }
       const R = (a, b) => a + Math.random() * (b - a), r1 = (v) => Math.round(v * 10) / 10;
-      /* Línea de rasgado de arriba a abajo (x en %, y de 0 a 100) con dientes irregulares */
-      const rasgo1 = (() => { const n = 13, x0 = R(40, 50), x1 = R(50, 60); return Array.from({ length: n + 1 }, (_, i) => [r1(x0 + (x1 - x0) * i / n + (i % 2 ? 1 : -1) * R(1.5, 5.5)), r1(100 * i / n)]); })();
-      /* Línea de rasgado de lado a lado (una por mitad), también dentada */
-      const rasgo2 = () => { const n = 11, y0 = R(36, 62), y1 = R(36, 62); return Array.from({ length: n + 1 }, (_, i) => [r1(100 * i / n), r1(y0 + (y1 - y0) * i / n + (i % 2 ? 1 : -1) * R(1.5, 5))]); };
+      /* [v4.5.1] Líneas de rasgado más naturales: muchos puntos con una ondulación lenta (la mano que tira) más un temblor fino (las fibras que se cortan),
+         en vez de unos pocos dientes grandes que parecían rayos. t va de 0 a 100 a lo largo de la línea y "dev" es cuánto se aparta de la recta, en %. */
+      const rasgar = (n, ini, fin, ondaMax, ruido) => { const f1 = R(0.9, 1.6), f2 = R(2.2, 3.6), a1 = R(0.5, 1) * ondaMax, a2 = R(0.2, 0.5) * ondaMax, p1 = R(0, 6.3), p2 = R(0, 6.3);
+        return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, borde = i === 0 || i === n ? 0.4 : 1; return [t * 100, (ini + (fin - ini) * t + (Math.sin(t * 6.283 * f1 + p1) * a1 + Math.sin(t * 6.283 * f2 + p2) * a2 + R(-ruido, ruido)) * borde)]; }); };
+      const rasgo1 = rasgar(40, R(44, 50), R(50, 56), 5, 1.3).map(([y, x]) => [r1(x), r1(y)]);         // de arriba a abajo: [x, y]
+      const rasgo2 = () => rasgar(34, R(40, 58), R(40, 58), 4, 0.9).map(([x, y]) => [r1(x), r1(y)]);   // de lado a lado: [x, y]
       const lista = (pts) => pts.map(([x, y]) => `${x}% ${y}%`).join(', '), inv = (pts) => pts.slice().reverse();
       const poli = (pts) => pts.map(([x, y]) => `${x},${y}`).join(' ');
       const clon = () => { const c = frente.cloneNode(true); c.removeAttribute('inert'); c.setAttribute('aria-hidden', 'true'); c.querySelectorAll('button,textarea,input').forEach((x) => { x.tabIndex = -1; x.disabled = true; }); return c; };
-      const fibra = (...lineas) => { const f = h('div', { class: 'pol-fibras' }); f.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${lineas.map(([pts, cls]) => `<polyline class="${cls}" points="${poli(pts)}" pathLength="1"/>`).join('')}</svg>`; return f; };
+      /* Borde de papel arrancado: franja blanca (con una segunda más ancha, translúcida y entrecortada que imita las fibras) que sigue EXACTAMENTE la línea de rasgado. Va DENTRO de los recortes
+         del pedazo, así solo se ve la mitad de la franja que cae del lado del pedazo y nunca queda una línea suelta flotando donde ya no hay papel. */
+      const fibra = (...lineas) => { const f = h('div', { class: 'pol-fibras' }); f.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${lineas.map(([pts, cls]) => `<polyline class="pol-fibra-ancha ${cls}" points="${poli(pts)}"/><polyline class="${cls}" points="${poli(pts)}"/>`).join('')}</svg>`; return f; };
       const mitad = (lado) => {
         const izq = lado === 'a', r2 = rasgo2(), dir = izq ? -1 : 1;
         const c1 = `polygon(${izq ? '0% 0%' : '100% 0%'}, ${lista(rasgo1)}, ${izq ? '0% 100%' : '100% 100%'})`;   // la mitad (izquierda o derecha) de la línea 1
         const arriba = `polygon(0% 0%, 100% 0%, ${lista(inv(r2))})`, abajo = `polygon(0% 100%, 100% 100%, ${lista(inv(r2))})`;   // antes / después de la línea 2
-        const dentro = (rasgo2Poly) => h('div', { class: 'pol-rasga__c1', style: `clip-path:${c1}` }, h('div', { class: 'pol-rasga__c2', style: `clip-path:${rasgo2Poly}` }, clon()));
-        const bordeMio = r2.filter(([x]) => (izq ? x <= 58 : x >= 42));
+        const dentro = (rasgo2Poly) => h('div', { class: 'pol-rasga__c1', style: `clip-path:${c1}` }, h('div', { class: 'pol-rasga__c2', style: `clip-path:${rasgo2Poly}` }, clon(), fibra([rasgo1, 'pol-fibra--1'], [r2, 'pol-fibra--2'])));
         const trozo = (esArriba) => h('div', { class: 'pol-rasga__trozo pol-rasga__trozo--' + (esArriba ? 'arriba' : 'abajo'),
           style: `--tx:${r1(dir * (esArriba ? R(70, 120) : R(10, 50)))}px; --ty:${r1(esArriba ? R(-30, 10) : R(150, 230))}px; --tr:${r1(dir * (esArriba ? R(18, 40) : R(-30, 30)))}deg;` },
-          dentro(esArriba ? arriba : abajo), fibra([rasgo1, 'pol-fibra--1'], [bordeMio, 'pol-fibra--2']));
+          dentro(esArriba ? arriba : abajo));
         return h('div', { class: 'pol-rasga__mitad pol-rasga__mitad--' + lado, style: `--dx:${r1(dir * R(26, 44))}px; --dy:${r1(R(-8, 12))}px; --rot:${r1(dir * R(10, 17))}deg; --sac:${r1(R(2, 4))}px;` }, trozo(true), trozo(false));
       };
       const capa = h('div', { class: 'pol-rasga', 'aria-hidden': 'true', style: `--rasga-ms:${Math.round(1100 * k)}ms` }, mitad('a'), mitad('b'));
