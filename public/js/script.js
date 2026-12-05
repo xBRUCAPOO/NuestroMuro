@@ -703,7 +703,8 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (c.tipo === 'encuesta') { datos.opciones = c.datos.opciones.map((t) => ({ t, votos: [] })); if (c.datos.limite) datos.limite = c.datos.limite; }
     else if (c.tipo === 'foto') { datos.w = c.datos.w; datos.h = c.datos.h; }
     else if (c.tipo === 'link') datos.vista = {};                                          // la vista previa del sitio llega cuando responde el servidor
-    else if (c.tipo === 'plan') { Object.assign(datos, planLocal({}, c.datos)); if (Array.isArray(c.imagenes) && c.imagenes.length) datos.imgs = c.imagenes.map((i) => ({ id: i.id, w: i.w, h: i.h })); }   // [v4.4.0] + imágenes del plan
+    else if (c.tipo === 'plan') Object.assign(datos, planLocal({}, c.datos));
+    if (c.tipo !== 'foto' && Array.isArray(c.imagenes) && c.imagenes.length) datos.imgs = c.imagenes.map((i) => ({ id: i.id, w: i.w, h: i.h }));   // [v4.7.0] imágenes de la publicación (cualquier tipo menos foto; antes solo planes)
     if (c.compartido) datos.compartido = true;                                              // [v3.3] los 2 pueden editarla
     return { id: op.id, autor: op.quien, tipo: c.tipo, titulo: c.titulo || '', texto: c.texto || '', url: c.url || '', datos, imagen: c.tipo === 'foto', creado: op.t, actualizado: op.t };
   }
@@ -716,14 +717,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (p.tipo === 'lista' && c.datos && c.datos.items) d.items = c.datos.items.map(itemLocal);
     if ((p.tipo === 'lista' || p.tipo === 'encuesta') && c.datos && 'limite' in c.datos) { if (c.datos.limite) d.limite = c.datos.limite; else delete d.limite; }   // v3.0: fecha límite
     if (p.tipo === 'plan' && c.datos) Object.assign(d, planLocal(p.datos, c.datos));
-    if (p.tipo === 'plan' && c.imagenes && !Array.isArray(c.imagenes)) {                 // [v4.4.0] imágenes quitadas y añadidas
+    if (p.tipo !== 'foto' && c.imagenes && !Array.isArray(c.imagenes)) {                 // [v4.4.0] imágenes quitadas y añadidas ([v4.7.0] ahora en todos los tipos menos foto)
       const quedan = (p.datos.imgs || []).filter((i) => !c.imagenes.quitar.includes(i.id));
       const todas = [...quedan, ...c.imagenes.nuevas.map((i) => ({ id: i.id, w: i.w, h: i.h }))]; if (todas.length) d.imgs = todas; else delete d.imgs;
     }
     if (c.categorias !== undefined) d.categorias = c.categorias.filter((id) => cats.some((x) => x.id === id));
     if (c.compartido !== undefined) { if (c.compartido) d.compartido = true; else delete d.compartido; }   // [v3.3] solo quien la subió cambia esto (el servidor lo comprueba)
     const cambio = q.titulo !== p.titulo || q.texto !== p.texto || q.url !== p.url || JSON.stringify(d.items || null) !== JSON.stringify(p.datos.items || null)
-      || JSON.stringify(d.categorias || []) !== JSON.stringify(p.datos.categorias || []) || (p.tipo === 'plan' && (claveDePlan(d) !== claveDePlan(p.datos) || JSON.stringify(d.imgs || []) !== JSON.stringify(p.datos.imgs || [])));
+      || JSON.stringify(d.categorias || []) !== JSON.stringify(p.datos.categorias || []) || (p.tipo === 'plan' && claveDePlan(d) !== claveDePlan(p.datos)) || JSON.stringify(d.imgs || []) !== JSON.stringify(p.datos.imgs || []);   // [v4.7.0] cambiar las imágenes cuenta como edición en cualquier tipo
     if (cambio) d.editado = op.t;
     return q;
   }
@@ -1132,6 +1133,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (d.w && d.h) img.style.aspectRatio = `${d.w} / ${d.h}`;       // reserva el alto: el muro no "salta" al cargar la foto
       partes.push(img);
     }
+    if (p.tipo !== 'plan' && p.tipo !== 'foto') { const gi = gridImagenes(p); if (gi) partes.push(gi); }   // [v4.7.0] imágenes (hasta 4) de nota, lista, encuesta y link (el plan las pone dentro de su cuerpo; la foto es su propia imagen)
     if (p.tipo === 'plan') partes.push(cuerpoPlan(p));   // v2.3: días con estados, hora y lugar
     if (p.tipo === 'link') partes.push(tarjetaEnlace(p, d.vista || {}, 'open_in_new'));
 
@@ -1181,6 +1183,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (p.tipo === 'lista' || p.tipo === 'encuesta') return !!d.limite && d.limite < hoy;
     return false;
   }
+  /* [v4.4.0] Imágenes de una publicación: una grilla de 1 a 4 miniaturas; tocar una la abre en grande (visor).
+     [v4.7.0] Sacada a su propia función para que la usen todos los tipos (antes estaba dentro del plan). Devuelve null si no hay imágenes. */
+  function gridImagenes(p) {
+    const d = p.datos;
+    if (!Array.isArray(d.imgs) || !d.imgs.length) return null;
+    return h('div', { class: `plan__imgs plan__imgs--${Math.min(d.imgs.length, 4)}` }, d.imgs.map((i) => {
+      const src = fotosLocales.get(i.id) || `/api/planes/imagen/${i.id}`;
+      const img = h('img', { class: 'plan__img', src, alt: `Imagen de la publicación ${p.titulo || ''}`.trim(), loading: 'lazy', decoding: 'async', draggable: 'false' });
+      if (d.imgs.length === 1 && i.w && i.h) img.style.aspectRatio = `${i.w} / ${i.h}`;   // reserva el alto: el muro no "salta" al cargar
+      return h('button', { class: 'plan__img-btn', type: 'button', 'aria-label': 'Ver la imagen en grande', onclick: () => abrirVisor(src, p.titulo || 'Imagen') }, img);
+    }));
+  }
   function cuerpoPlan(p) {
     const d = p.datos || {}, dias = Array.isArray(d.dias) ? d.dias : [], seguro = dias.find((x) => x.e === 'seguro'), hoy = hoyISO();
     const partes = [];
@@ -1209,15 +1223,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return h('button', { class: `dia dia--${dia.e}` + (dia.f < hoy ? ' dia--pasado' : ''), type: 'button', title: ayuda, 'aria-label': `${etiquetaDia(dia.f)}: ${est.nombre.toLowerCase()}. ${ayuda}`, onclick: () => tocarDia(p, dia.f) },   // v2.6: cambio instantáneo, se guarda al dejar de tocar
         icono(est.icono, dia.e === 'seguro' || dia.e === 'ideal'), h('span', { class: 'dia__fecha', text: etiquetaDia(dia.f) }), h('span', { class: 'dia__estado', text: est.nombre }));
     })));
-    /* [v4.4.0] Imágenes del plan: una grilla de 1 a 4 miniaturas; tocar una la abre en grande (visor) */
-    if (Array.isArray(d.imgs) && d.imgs.length) {
-      partes.push(h('div', { class: `plan__imgs plan__imgs--${Math.min(d.imgs.length, 4)}` }, d.imgs.map((i) => {
-        const src = fotosLocales.get(i.id) || `/api/planes/imagen/${i.id}`;
-        const img = h('img', { class: 'plan__img', src, alt: `Imagen del plan ${p.titulo || ''}`.trim(), loading: 'lazy', decoding: 'async', draggable: 'false' });
-        if (d.imgs.length === 1 && i.w && i.h) img.style.aspectRatio = `${i.w} / ${i.h}`;   // reserva el alto: el muro no "salta" al cargar
-        return h('button', { class: 'plan__img-btn', type: 'button', 'aria-label': 'Ver la imagen en grande', onclick: () => abrirVisor(src, p.titulo || 'Imagen del plan') }, img);
-      })));
-    }
+    const gi = gridImagenes(p); if (gi) partes.push(gi);   // [v4.4.0] imágenes del plan ([v4.7.0] la grilla ahora la arma gridImagenes y sirve para todos los tipos)
     if (!seguro && dias.length) partes.push(h('span', { class: 'progreso__texto', text: 'Toca un día para cambiar su estado: posible, ideal, descartado o seguro.' }));
     /* [v3.8.0] Si el día seguro ya pasó, el plan deja de verse en verde: la clase plan--paso apaga el color "seguro" (grises) en el estado y en el botón del día */
     return h('div', { class: 'plan' + (seguro && seguro.f < hoy ? ' plan--paso' : '') }, partes);
@@ -1509,7 +1515,13 @@ document.addEventListener('DOMContentLoaded', () => {
       primeraCargaAvisos = false;
       avisos = r.notificaciones; noLeidas = r.noLeidas;
       pintarContador();
-      if (!$('modalNotif').hidden) { avisos.forEach((a) => { if (!a.leida) resaltarAvisos.add(a.id); }); pintarPanelAvisos(); marcarLeidas(); }
+      /* [v4.7.0] Arreglo de la animación doble: al abrir el panel se dibuja la lista y esta consulta al servidor la volvía a dibujar mientras las notificaciones todavía
+         entraban escalonadas, y la animación arrancaba de nuevo. Ahora solo se redibuja si de verdad cambió algo (llegó o se borró un aviso) y, si se redibuja, ya sin la animación de entrada. */
+      if (!$('modalNotif').hidden) {
+        avisos.forEach((a) => { if (!a.leida) resaltarAvisos.add(a.id); });
+        if (firmaPanelAvisos !== avisos.map((a) => a.id).join(',')) { $('notifLista').classList.remove('notif-lista--entra'); pintarPanelAvisos(); }
+        marcarLeidas();
+      }
     } catch (e) { /* sin conexión: se reintenta en el próximo ciclo */ }
     finally { cargandoAvisos = false; }
   }
@@ -1593,7 +1605,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (a.tipo === 'fecha') mostrarVista('calendario'); else if (a.tipo === 'deuda') mostrarVista('deudas'); else if (a.tipo === 'novedad') abrirNovedades(); else if (a.post) irAPost(a.post);   // [v4.1.0] un aviso de Deudas lleva a Deudas
   }
   /* Dibuja la lista del panel */
+  let firmaPanelAvisos = '';                // [v4.7.0] ids de los avisos que se ven dibujados en el panel (para no redibujar lo mismo y repetir la animación)
   function pintarPanelAvisos() {
+    firmaPanelAvisos = avisos.map((a) => a.id).join(',');
     $('notifVaciar').disabled = !avisos.length;
     $('notifLista').replaceChildren(...(avisos.length ? avisos.map((a) => h('li', { class: 'notif' + (resaltarAvisos.has(a.id) ? ' notif--nueva' : '') + (a.post || a.tipo === 'fecha' || a.tipo === 'novedad' || a.tipo === 'deuda' ? ' notif--enlace' : '') + ` notif--de-${a.de === 'M' || a.de === 'xB' ? a.de : 'sistema'}` },   // v3.0: el ícono toma el color de quien hizo el aviso
       h('button', { class: 'notif__boton', type: 'button', disabled: !a.post && a.tipo !== 'fecha' && a.tipo !== 'novedad' && a.tipo !== 'deuda', onclick: () => { cerrarModal($('modalNotif')); if (a.tipo === 'fecha') mostrarVista('calendario'); else if (a.tipo === 'deuda') mostrarVista('deudas'); else if (a.tipo === 'novedad') abrirNovedades(); else irAPost(a.post); } },   // v3.0: un aviso del calendario lleva al calendario
@@ -1742,6 +1756,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('campoTexto').hidden = false;                                       // v2.7: TODOS los tipos tienen texto; en la lista y la encuesta es la descripción
     $('etiquetaTexto').textContent = tipo === 'nota' ? 'Texto' : (tipo === 'link' ? 'Comentario (opcional)' : 'Descripción (opcional)');
     $('campoUrl').hidden = tipo !== 'link';
+    if ($('campoPlanImgs')) $('campoPlanImgs').hidden = tipo === 'foto';   // [v4.7.0] las imágenes (hasta 4) valen en todos los tipos menos Foto
     if ($('campoAvisoPlan')) $('campoAvisoPlan').hidden = tipo !== 'plan';   // [v4.0.0] el selector de aviso solo se ve en los planes
     if ($('campoPlan')) $('campoPlan').hidden = tipo !== 'plan';   // v2.4.1: tolera un index.html viejo sin el campo del plan                              // v2.3: calendario de días + hora y lugar opcionales
     if (tipo === 'plan') { pintarCalendario(); if (cal) cal.cargar().then(pintarCalendario); }   // v3.0: se vuelven a pedir las fechas importantes para marcarlas en el selector de días
@@ -2489,7 +2504,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function reiniciarPlanImgs(p) { planImgs = p && p.datos && Array.isArray(p.datos.imgs) ? p.datos.imgs.map((i) => ({ id: i.id, w: i.w, h: i.h })) : []; planQuitar = []; pintarPlanImgs(); }
   $('planInputImg').addEventListener('change', async () => {
     const elegidos = [...$('planInputImg').files].slice(0, Math.max(0, LIM_PLAN_IMGS - planImgs.length)); $('planInputImg').value = '';
-    if (!elegidos.length) return void ($('errorNuevo').textContent = `Máximo ${LIM_PLAN_IMGS} imágenes por plan.`);
+    if (!elegidos.length) return void ($('errorNuevo').textContent = `Máximo ${LIM_PLAN_IMGS} imágenes por publicación.`);
     const archivos = [];
     for (let k = 0; k < elegidos.length; k++) { const ed = await window.EditorImagen.abrir(elegidos[k], elegidos.length > 1 ? { contador: `${k + 1} de ${elegidos.length}` } : {}); if (ed) archivos.push(ed); }
     if (!archivos.length) return;
@@ -2523,7 +2538,10 @@ document.addEventListener('DOMContentLoaded', () => {
       /* v2.6: al crear se mandan los días con su tipo; al editar solo si se tocó el calendario (si no, solo las fechas y se conservan los tipos guardados) */
       const diasEnviar = !editando || formDiasTocados ? formDias.dias.map((x) => ({ f: x.f, e: x.e })) : formDias.dias.map((x) => x.f);
       cuerpo.datos = { dias: diasEnviar, antes: formDias.antes, hora: $('planHora') ? $('planHora').value : '', lugar: $('planLugar') ? $('planLugar').value.trim() : '', aviso: leerAvisoPlan() };   // [v4.0.0] + aviso (días antes; null = sin aviso)
-      /* [v4.4.0] imágenes: al crear se mandan todas; al editar solo lo que cambió (las que se quitaron y las nuevas) */
+    }
+    /* [v4.4.0] imágenes: al crear se mandan todas; al editar solo lo que cambió (las que se quitaron y las nuevas).
+       [v4.7.0] ahora para todos los tipos menos foto (antes solo los planes) */
+    if (tipo !== 'foto') {
       const nuevasImgs = planImgs.filter((i) => i.nuevo).map((i) => ({ id: i.id, imagen: i.dataUrl, w: i.w, h: i.h }));
       if (!editando && nuevasImgs.length) cuerpo.imagenes = nuevasImgs;
       else if (editando && (planQuitar.length || nuevasImgs.length)) cuerpo.imagenes = { quitar: [...planQuitar], nuevas: nuevasImgs };
@@ -2574,8 +2592,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if ($('planHora')) { $('planHora').value = c.datos.hora || ''; $('planLugar').value = c.datos.lugar || ''; ponerAvisoPlan(c.datos.aviso); }   // [v4.0.0] + aviso
       if (formDias.dias.length) mesCalendario = primerDiaDelMes(aFecha(formDias.dias[0].f));
       pintarCalendario();
-      if (Array.isArray(c.imagenes)) { planImgs = c.imagenes.map((i) => ({ id: i.id, w: i.w, h: i.h, nuevo: true, dataUrl: i.imagen })); planQuitar = []; pintarPlanImgs(); }   // [v4.4.0]
     }
+    if (c.tipo !== 'foto' && Array.isArray(c.imagenes)) { planImgs = c.imagenes.map((i) => ({ id: i.id, w: i.w, h: i.h, nuevo: true, dataUrl: i.imagen })); planQuitar = []; pintarPlanImgs(); }   // [v4.4.0] ([v4.7.0] todos los tipos menos foto)
     if (c.tipo === 'foto' && op.form.foto) { foto = op.form.foto; $('fotoPrevia').src = foto.dataUrl; $('fotoPrevia').hidden = false; $('textoFoto').textContent = 'Cambiar foto'; }
     catsElegidas = new Set(c.categorias || []); pintarCatsComposer(); actualizarVistaTexto();
     ponerCompartido(!!c.compartido, true);                              // [v3.3]
@@ -2699,6 +2717,12 @@ document.addEventListener('DOMContentLoaded', () => {
     ir: (v) => mostrarVista(v), sonar: (n) => Prefs.sonar(n),   // [v3.5] extras.js abre pantallas (Logros) y reproduce el sonido de logro
     posts: () => posts, irAPost: (id) => { mostrarVista('muro', false); setTimeout(() => irAPost(id), 60); },
     srcFoto: (p) => fotosLocales.get(p.id) || `/api/imagen/${p.id}`,
+    /* [v4.7.0] Pestaña "Muro" del Álbum: todas las imágenes de las publicaciones (la foto de las de tipo foto y las hasta 4 de los demás tipos), de la más nueva a la más vieja */
+    imagenesMuro: () => posts.flatMap((p) => {
+      const base = { post: p.id, autor: p.autor, creado: p.creado, tipo: p.tipo, pie: p.titulo || p.texto || '' };
+      if (p.imagen) return [{ ...base, k: 'm' + p.id, src: fotosLocales.get(p.id) || `/api/imagen/${p.id}` }];
+      return (p.datos.imgs || []).map((i) => ({ ...base, k: 'm' + i.id, src: fotosLocales.get(i.id) || `/api/planes/imagen/${i.id}` }));
+    }).sort((x, y) => y.creado - x.creado),
     /* fotos de las entradas de los perfiles (para el Álbum) */
     fotosPerfil: () => perfServidor.entradas.flatMap((e) => (e.imagenes || []).map((i) => ({ k: 'f' + i.id, src: srcImg(i), autor: e.autor, creado: e.creado, pie: e.titulo || '' }))),
     cargarPerfiles,

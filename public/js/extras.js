@@ -409,7 +409,7 @@
        · Las fotos también se agregan desde el mismo álbum (botón "Agregar foto"): se abre el editor de imágenes directo en RECORTAR (cuadrado 1:1, como el marco de la foto; se puede cambiar) para elegir la parte preferida; se guarda lo
          recortado (lo que se ve en el álbum) y el original completo (lo que se ve al tocar la imagen). Esas fotos NO son publicaciones del muro.
        · Título y descripción valen para cualquier foto del álbum (muro, perfiles y propias) y los pueden escribir los dos (se guardan en /api/album/nota). */
-    const A = { autor: '', armada: false, cuerpo: null, firma: '', filtro: null, srv: { fotos: [], notas: {} }, cargado: false, quieto: false, entrada: null };
+    const A = { pestana: 'recuerdos', tabs: null, acciones: null, cab: null, autor: '', armada: false, cuerpo: null, firma: '', filtro: null, srv: { fotos: [], notas: {} }, cargado: false, quieto: false, entrada: null };
     const LIM_TIT_ALBUM = 60, LIM_DESC_ALBUM = 1200;
     /* [v4.4.0] TÍTULO DE LA FOTO SIN "…": el texto siempre entra en 2 líneas del marco, igual en la foto chica y en la grande.
        Cómo: el tamaño de la letra se mide como un % del ancho de la imagen (unidad cqw) y el mismo tamaño se usa en las dos vistas, así corta las líneas en los mismos lugares.
@@ -466,8 +466,38 @@
       A.entrada = h('input', { id: 'albEntrada', type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) agregarFotos(fs); } });
       /* [v4.3.0] Es un <label> del campo de archivos: el navegador abre el selector de fotos al instante (antes pasaba por JavaScript y se sentía con retraso) */
       const agregar = h('label', { class: 'btn btn--yo alb__agregar', for: 'albEntrada', role: 'button', tabindex: '0' }, icono('add_a_photo'), h('span', { text: 'Agregar foto' }));
-      vistas.album.replaceChildren(cabecera('photo_library', 'Álbum de fotos', 'Las fotos del muro y de los perfiles, más las que agregues acá. Toca una para verla de cerca, ponerle título y escribirle una descripción.'),
-        h('div', { class: 'xs-selector' }, A.filtro), h('div', { class: 'alb__acciones' }, agregar, A.entrada), A.cuerpo);
+      /* [v4.7.0] Dos pestañas: "Recuerdos" (el álbum de siempre, con todo) y "Muro" (solo las imágenes que se subieron en publicaciones del muro, que suelen ser de planes y no de recuerdos) */
+      A.tabs = h('div', { class: 'segmento xs-periodo alb__pestanas', role: 'radiogroup', 'aria-label': 'Qué ver en el álbum' }, [['recuerdos', 'photo_library', 'Recuerdos'], ['muro', 'dashboard', 'Muro']].map(([id, ic, txt]) =>
+        h('button', { class: 'segmento__btn' + (id === A.pestana ? ' segmento__btn--activo' : ''), type: 'button', role: 'radio', 'aria-checked': String(id === A.pestana), 'data-p': id, onclick: () => { A.pestana = id; A.firma = ''; A.quieto = false; pintarAlbum(); } }, icono(ic), h('span', { text: txt }))));
+      A.acciones = h('div', { class: 'alb__acciones' }, agregar, A.entrada);
+      A.cab = cabecera('photo_library', 'Álbum de fotos', SUB_ALBUM.recuerdos);
+      vistas.album.replaceChildren(A.cab, h('div', { class: 'xs-selector' }, A.tabs),
+        h('div', { class: 'xs-selector' }, A.filtro), A.acciones, A.cuerpo);
+    }
+    const SUB_ALBUM = { recuerdos: 'Las fotos del muro y de los perfiles, más las que agregues acá. Toca una para verla de cerca, ponerle título y escribirle una descripción.',
+      muro: 'Las imágenes que se subieron en las publicaciones del muro (notas, listas, planes…). Toca una para verla en grande o el botón de la esquina para ir a su publicación.' };   // [v4.7.0]
+    const ICONO_TIPO_IMG = { nota: 'sticky_note_2', lista: 'checklist', encuesta: 'ballot', foto: 'photo_camera', link: 'link', plan: 'event' };
+    /* [v4.7.0] Pestaña "Muro" del álbum: una grilla cuadrada por mes con TODAS las imágenes de las publicaciones (las de tipo foto y las que llevan los demás tipos).
+       Cada imagen muestra el color de quien la subió, el tipo de publicación y su título; tocarla la abre en grande y el botón de la esquina lleva a la publicación. */
+    function pintarMuro() {
+      const todas = (M.imagenesMuro ? M.imagenesMuro() : []), lista = todas.filter((i) => !A.autor || i.autor === A.autor);
+      const firma = 'muro' + JSON.stringify([A.autor, lista.map((i) => i.k)]);
+      if (firma === A.firma) return; A.firma = firma;
+      A.cuerpo.classList.remove('alb--quieto');
+      if (!lista.length) { A.cuerpo.replaceChildren(vacioMsg('dashboard', todas.length ? 'No hay imágenes de esta persona.' : 'Todavía no hay imágenes en el muro. Las que subas en una publicación (nota, lista, plan…) aparecen acá.')); return; }
+      const grupos = new Map();
+      lista.forEach((i) => { const k = aLocal(i.creado).slice(0, 7); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); });
+      A.cuerpo.replaceChildren(h('p', { class: 'alb__cuenta', text: `${lista.length} ${lista.length === 1 ? 'imagen' : 'imágenes'}` }),
+        ...[...grupos].map(([k, is]) => { const [a, m] = k.split('-').map(Number);
+          return h('section', { class: 'alb__mes' }, h('h3', { class: 'alb__mes-tit', text: `${MESES_LARGOS[m - 1]} ${a}` }), h('div', { class: 'mur__grilla' }, is.map((i, n) => {
+            const titulo = quitarMarcas(i.pie).slice(0, 80);
+            return h('div', { class: 'mur__item', 'data-autor': i.autor, style: `--i:${Math.min(n, 12)}` },
+              h('button', { class: 'mur__img', type: 'button', 'aria-label': `Imagen de ${nombreDe(i.autor)}${titulo ? ': ' + titulo : ''}. Ver en grande`, onclick: () => M.abrirVisor(i.src, `${titulo ? titulo + ' · ' : ''}${nombreDe(i.autor)} · ${fmtFecha(aLocal(i.creado))}`) },
+                h('img', { src: i.src, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }),
+                h('span', { class: 'mur__tipo', 'aria-hidden': 'true' }, icono(ICONO_TIPO_IMG[i.tipo] || 'image')),
+                titulo ? h('span', { class: 'mur__pie', text: titulo }) : null),
+              h('button', { class: 'btn-icono mur__ir', type: 'button', title: 'Ir a la publicación', 'aria-label': 'Ir a la publicación', onclick: () => M.irAPost(i.post) }, icono('open_in_new')));
+          }))); }));
     }
     /* Una foto del álbum (la tarjeta chica): marco de papel, imagen, título (o la fecha si no tiene) y, si tiene descripción, una notita en la esquina */
     function tarjetaFoto(f, i) {
@@ -488,6 +518,10 @@
     }
     function pintarAlbum() {
       A.filtro.querySelectorAll('.segmento__btn').forEach((b) => { const a = b.dataset.a === A.autor; b.classList.toggle('segmento__btn--activo', a); b.setAttribute('aria-checked', String(a)); });
+      A.tabs.querySelectorAll('.segmento__btn').forEach((b) => { const a = b.dataset.p === A.pestana; b.classList.toggle('segmento__btn--activo', a); b.setAttribute('aria-checked', String(a)); });   // [v4.7.0] pestaña elegida
+      A.acciones.hidden = A.pestana === 'muro';                          // "Agregar foto" es solo de Recuerdos
+      A.cab.querySelector('.calv__sub').textContent = SUB_ALBUM[A.pestana];
+      if (A.pestana === 'muro') return pintarMuro();                      // [v4.7.0] la otra pestaña tiene su propio dibujo
       if (P) return;                                                      // con una foto abierta no se vuelve a dibujar (se pintará al cerrarla si hace falta)
       const todas = fotosDelAlbum(), lista = todas.filter((f) => !A.autor || f.autor === A.autor);
       const firma = JSON.stringify([A.autor, lista.map((f) => [f.k, notaDe(f.k).titulo, !!notaDe(f.k).descripcion, fechaDeFoto(f)])]);   // [v4.2.0] + el día de la foto
@@ -964,6 +998,21 @@
         hechos.length ? h('h4', { class: 'xs-sub', text: `Desbloqueados (${hechos.length})` }) : null, hechos.length ? h('ul', { class: 'lg-lista' }, hechos.map(fila)) : null,
         faltan.length ? h('h4', { class: 'xs-sub', text: `Por desbloquear (${faltan.length})` }) : null, faltan.length ? h('ul', { class: 'lg-lista' }, faltan.map(fila)) : null,
         ocultos.length ? h('h4', { class: 'xs-sub', text: `Ocultos (${ocultos.length})` }) : null, ocultos.length ? h('ul', { class: 'lg-lista' }, ocultos.map(fila)) : null].filter(Boolean));
+      /* [v4.7.0] La animación de las filas (y el destello de los desbloqueados) ahora arranca CUANDO CADA FILA ENTRA EN PANTALLA y no todas juntas al abrir:
+         antes corría de golpe en toda la lista y las filas de más abajo ya la habían terminado sin que nadie las viera, por eso solo se notaba en las primeras.
+         Las filas esperan ocultas (CSS .lg--anim .lg-fila:not(.lg-fila--ve)); al aparecer se les pone .lg-fila--ve con un pequeño escalón (--d) entre las que entran a la vez. */
+      if (anim) {
+        const filas = [...L.cuerpo.querySelectorAll('.lg-fila')];
+        const revelar = (el, k) => { el.style.setProperty('--d', `${Math.min(k, 8) * 55}ms`); el.classList.add('lg-fila--ve'); };
+        if (!('IntersectionObserver' in window)) filas.forEach((el, k) => revelar(el, k));
+        else {
+          const obs = new IntersectionObserver((entradas) => {
+            let k = 0;
+            entradas.filter((e) => e.isIntersecting).forEach((e) => { revelar(e.target, k++); obs.unobserve(e.target); });
+          }, { rootMargin: '0px 0px -6% 0px', threshold: 0.12 });
+          filas.forEach((el) => obs.observe(el));
+        }
+      }
     }
     function mostrarLogros() {
       armarLogros(); if (!L.de) L.de = quien(); L.animar = true; L.firma = '';

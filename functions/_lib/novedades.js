@@ -8,6 +8,18 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.7.0] Entrada nueva (imágenes en todas las publicaciones, pestaña Muro del Álbum y arreglos).
+    version: '4.7.0', fecha: '2026-12-05', titulo: 'Imágenes en todas las publicaciones y pestaña Muro',
+    resumen: 'Ahora notas, listas, encuestas y links también llevan imágenes, y el Álbum tiene una pestaña "Muro" con todas las del muro.',
+    items: [
+      { t: 'nuevo', texto: 'Todas las publicaciones (nota, lista, encuesta, link y plan) pueden llevar hasta 4 imágenes, con el editor de imágenes y la misma grilla de los planes.' },
+      { t: 'nuevo', texto: 'Álbum → pestaña "Muro": todas las imágenes que se subieron en publicaciones del muro, por mes, con el color de quien la subió, el tipo de publicación y un botón para ir a ella. "Recuerdos" queda como el álbum de siempre.' },
+      { t: 'arreglo', texto: 'Notificaciones: la animación de aparición ya no se repite dos veces al abrir el panel.' },
+      { t: 'arreglo', texto: 'Logros: la animación especial de los desbloqueados ahora se ejecuta en todos, cada uno al aparecer en pantalla (antes solo en los primeros).' },
+      { t: 'arreglo', texto: 'Listas: el texto resaltado de una tarea ya no sale amarillo; lleva el color de quien escribió, como en el resto de la app.' }
+    ]
+  },
+  {
     // [v4.6.0] Entrada nueva: Ajustes → Preguntas frecuentes con buscador (qué hace: avisa a los dos de la novedad y la muestra en Ajustes → Novedades).
     version: '4.6.0', fecha: '2026-12-04', titulo: 'Preguntas frecuentes con buscador',
     resumen: 'Nuevo apartado en Ajustes que explica cada función de la app paso a paso, con un buscador para encontrar la duda al instante.',

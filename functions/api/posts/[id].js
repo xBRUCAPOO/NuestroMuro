@@ -60,7 +60,8 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
   if (previo.datos.comentarios) r.datos.comentarios = previo.datos.comentarios;
   /* [v4.4.0] Imágenes del plan: c.imagenes = { quitar: [ids], nuevas: [{ id, imagen, w, h }] } (como mucho 4 en total). Si no se manda, se conservan las que ya tenía */
   let imgsQuitar = [], imgsNuevas = [], imgsFinal = Array.isArray(previo.datos.imgs) ? previo.datos.imgs : [];
-  if (previo.tipo === 'plan' && c.imagenes && typeof c.imagenes === 'object') {
+  /* [v4.7.0] vale para todos los tipos salvo 'foto' (antes solo planes) */
+  if (previo.tipo !== 'foto' && c.imagenes && typeof c.imagenes === 'object') {
     imgsQuitar = (Array.isArray(c.imagenes.quitar) ? c.imagenes.quitar : []).filter((x) => imgsFinal.some((i) => i.id === x));
     const quedan = imgsFinal.filter((i) => !imgsQuitar.includes(i.id));
     const v = validarImagenes(c.imagenes.nuevas, Math.max(0, 4 - quedan.length));
@@ -69,7 +70,7 @@ export async function onRequestPatch({ request, env, data, params, waitUntil }) 
     for (const i of imgsNuevas) { if (usados.has(i.id) || await db.prepare('SELECT 1 AS x FROM plan_imagenes WHERE id = ?').bind(i.id).first()) i.id = crypto.randomUUID(); usados.add(i.id); }
     imgsFinal = [...quedan, ...imgsNuevas.map((i) => ({ id: i.id, w: i.w, h: i.h }))];
   }
-  if (previo.tipo === 'plan') { if (imgsFinal.length) r.datos.imgs = imgsFinal; else delete r.datos.imgs; }
+  if (previo.tipo !== 'foto') { if (imgsFinal.length) r.datos.imgs = imgsFinal; else delete r.datos.imgs; }   // [v4.7.0] todos los tipos menos foto
   if (previo.datos.fijado) r.datos.fijado = previo.datos.fijado;                            // [v3.4] editar no desfija la publicación (las listas se reconstruyen desde cero)
 
   /* NUEVO v2.1: "editado". Solo se marca si de verdad cambió algo del contenido (título, texto, link, elementos de la lista o

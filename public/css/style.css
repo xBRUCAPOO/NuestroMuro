@@ -1104,7 +1104,8 @@ textarea.campo__entrada.campo__linea { min-height: 0; max-height: min(40dvh, 320
 
 /* Texto con formato ampliado (md): línea separadora, tablas, resaltado, subrayado y notas al pie */
 .md-hr { border: 0; border-top: 1px solid var(--color-gris-claro); margin: 6px 0; width: 100%; }
-.md mark.md-res { background: color-mix(in srgb, var(--resalta, var(--yo)) var(--resaltado-pct), transparent); color: inherit; border-radius: 2px; padding: 0 2px; }
+/* [v4.7.0] El resaltado también vale fuera de .md (elementos de listas, opciones, etc.): antes solo estaba definido dentro de .md y en las tareas de una lista salía amarillo con letras negras (el estilo por defecto del navegador). Ahora lleva el color de quien escribió */
+mark.md-res, .md mark.md-res { background: color-mix(in srgb, var(--resalta, var(--yo)) var(--resaltado-pct), transparent); color: inherit; border-radius: 2px; padding: 0 2px; }
 .md u { text-underline-offset: 2px; }
 .md-tabla { overflow-x: auto; max-width: 100%; }
 .md-tabla table { border-collapse: collapse; font-size: 13.5px; }
@@ -1961,9 +1962,12 @@ html[data-anim="ninguna"] .cumple__centro::before, html[data-anim="ninguna"] .cu
   .lg-fila__ic { width: 56px; height: 56px; }
   .lg-fila__lado { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 12px; text-align: left; }
 }
-.lg--anim .lg-fila { animation: nuevo-entra-izq 440ms var(--ease-salida) backwards; animation-delay: calc(120ms + min(var(--i, 0), 8) * 45ms); }
-.lg--anim .lg-fila--si .lg-fila__ic { animation: nuevo-destello 800ms var(--ease-rebote) backwards; animation-delay: calc(300ms + min(var(--i, 0), 8) * 45ms); }
-.lg--anim .lg-fila__barra { animation: xs-ancho 900ms var(--ease-salida) backwards; animation-delay: calc(300ms + min(var(--i, 0), 8) * 45ms); }
+/* [v4.7.0] Las animaciones de cada fila arrancan cuando la fila entra en pantalla (extras.js le pone .lg-fila--ve y su escalón --d); hasta entonces espera oculta.
+   Antes corrían todas al abrir la pantalla y las filas de más abajo ya habían terminado cuando se las veía. */
+.lg--anim .lg-fila:not(.lg-fila--ve) { opacity: 0; }
+.lg--anim .lg-fila--ve { animation: nuevo-entra-izq 440ms var(--ease-salida) backwards; animation-delay: calc(60ms + var(--d, 0ms)); }
+.lg--anim .lg-fila--ve.lg-fila--si .lg-fila__ic { animation: nuevo-destello 800ms var(--ease-rebote) backwards; animation-delay: calc(240ms + var(--d, 0ms)); }
+.lg--anim .lg-fila--ve .lg-fila__barra { animation: xs-ancho 900ms var(--ease-salida) backwards; animation-delay: calc(240ms + var(--d, 0ms)); }
 
 /* ----- Aviso de logro desbloqueado: cuadrado redondeado del color de quien tiene la sesión (fases por data-fase, ver extras.js) ----- */
 .trofeo { position: fixed; z-index: 200; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px); display: flex; justify-content: center; pointer-events: none; transform: translateY(-180%); }
@@ -2004,8 +2008,8 @@ html[data-anim="reducidas"] .trofeo[data-fase="sale"] { transition-duration: 250
 html[data-anim="reducidas"] .trofeo__caja { transition-duration: 250ms !important; }
 html[data-anim="reducidas"] .trofeo__ic--logro, html[data-anim="reducidas"] .trofeo[data-fase="info"] .trofeo__ic--trofeo { transform: none; }
 html[data-anim="reducidas"] .trofeo--pulso .trofeo__icono, html[data-anim="reducidas"] .trofeo--pulso .trofeo__t--info > *, html[data-anim="reducidas"] .trofeo[data-fase="abre"] .trofeo__caja::after, html[data-anim="reducidas"] .perfil__racha .material-symbols-rounded { animation: none; }
-html[data-anim="reducidas"] .perfil__logros, html[data-anim="reducidas"] .lg-resumen, html[data-anim="reducidas"] .perfil__racha, html[data-anim="reducidas"] .lg--anim .lg-fila { animation: aparecer var(--mov-medio) var(--ease-suave); }
-html[data-anim="reducidas"] .lg--anim > .material-symbols-rounded, html[data-anim="reducidas"] .lg--anim .lg-fila--si .lg-fila__ic, html[data-anim="reducidas"] .lg--anim .lg-fila__barra, html[data-anim="reducidas"] .perfil__logros-barra { animation: none; }
+html[data-anim="reducidas"] .perfil__logros, html[data-anim="reducidas"] .lg-resumen, html[data-anim="reducidas"] .perfil__racha, html[data-anim="reducidas"] .lg--anim .lg-fila--ve { animation: aparecer var(--mov-medio) var(--ease-suave); }
+html[data-anim="reducidas"] .lg--anim > .material-symbols-rounded, html[data-anim="reducidas"] .lg--anim .lg-fila--ve.lg-fila--si .lg-fila__ic, html[data-anim="reducidas"] .lg--anim .lg-fila--ve .lg-fila__barra, html[data-anim="reducidas"] .perfil__logros-barra { animation: none; }
 
 /* ============================================================
    [v3.8.0] ANIMACIONES NUEVAS (js/animaciones.js) · CONTENEDOR DORADO · CORONA · PLAN PASADO
@@ -2758,3 +2762,29 @@ html[data-anim="ninguna"] .wg-entra, html[data-anim="ninguna"] .wg-cambio { anim
   .faq-sugerencias::-webkit-scrollbar, .faq-fichas::-webkit-scrollbar { display: block; height: 6px; }
   .faq-sugerencias::-webkit-scrollbar-thumb, .faq-fichas::-webkit-scrollbar-thumb { background: var(--color-gris); border-radius: 3px; }
 }
+
+
+/* ============================================================================================================
+   [v4.7.0] ÁLBUM → pestaña "Muro": grilla cuadrada con las imágenes de las publicaciones del muro
+   Qué hace: separa visualmente las imágenes del muro (planes, notas…) de los recuerdos del álbum. Cada imagen lleva el borde del color de quien la subió.
+   Para qué sirve: ver de un vistazo todo lo que se subió en el muro sin tener que recorrer las publicaciones. Colores = variables del :root; iconos = Material Symbols.
+   ============================================================================================================ */
+.alb__pestanas .segmento__btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.alb__pestanas .material-symbols-rounded { font-size: 18px; }
+.alb__acciones[hidden] { display: none; }
+.mur__grilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 640px) { .mur__grilla { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } }
+@media (min-width: 1000px) { .mur__grilla { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.mur__item { --c: var(--color-acento); position: relative; aspect-ratio: 1; animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+.mur__item[data-autor="M"] { --c: var(--color-m-vivo); }
+.mur__item[data-autor="xB"] { --c: var(--color-xb); }
+.mur__img { position: relative; display: block; width: 100%; height: 100%; padding: 0; overflow: hidden; background: var(--color-gris); border: 2px solid var(--c); border-radius: var(--radio-md); cursor: zoom-in; transition: transform var(--mov-rapido) var(--ease-rebote), box-shadow var(--mov-rapido) var(--ease-suave); }
+.mur__img:hover { transform: scale(1.03); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent); }
+.mur__img:active { transform: scale(.97); }
+.mur__img > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mur__tipo { position: absolute; left: 5px; top: 5px; display: inline-flex; padding: 3px; border-radius: 8px; background: var(--color-visor); color: var(--color-sobre-visor); }
+.mur__tipo .material-symbols-rounded { font-size: 16px; }
+.mur__pie { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 6px 5px; text-align: left; font-size: 11.5px; line-height: 1.2; color: var(--color-sobre-visor); background: linear-gradient(to top, var(--color-visor), transparent); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mur__ir { position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; background: var(--color-visor); color: var(--color-sobre-visor); border-radius: 50%; }
+.mur__ir .material-symbols-rounded { font-size: 17px; }
+

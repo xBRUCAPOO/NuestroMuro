@@ -55,7 +55,8 @@ export async function onRequestPost({ request, env, data, waitUntil }) {
   if (tipo === 'link') datos.vista = await vistaPrevia(url);   // título, descripción e imagen del sitio (si se pueden leer)
   /* [v4.4.0] Un plan puede llevar hasta 4 imágenes (van en la tabla plan_imagenes; en datos.imgs quedan solo sus ids y medidas) */
   let imgsPlan = [];
-  if (tipo === 'plan') { const v = validarImagenes(c.imagenes, 4); if (v.error) return json({ error: v.error }, 400); imgsPlan = v.imgs; }
+  /* [v4.7.0] Ahora TODOS los tipos (nota, lista, encuesta, link y plan) pueden llevar hasta 4 imágenes; la publicación de tipo foto ya es una imagen y no lleva extra */
+  if (tipo !== 'foto') { const v = validarImagenes(c.imagenes, 4); if (v.error) return json({ error: v.error }, 400); imgsPlan = v.imgs; }
 
   /* v2.7: el navegador publica al instante (sin esperar) y ya le puso un id a la publicación; se usa ese mismo id para que la tarjeta que ya se ve
      sea la definitiva (sin parpadeo al confirmarse). Si el id no tiene formato de UUID se genera uno. Si ya existía una publicación propia con ese

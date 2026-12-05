@@ -185,9 +185,12 @@
       a: ['Los dos son opcionales y se ven en la publicación solo si los cargaste.',
         { lista: ['La **hora** se elige con el selector de la app (ruedas de hora y minutos).', 'El **lugar** puede ser un nombre ("Cine Hoyts") o un link. Si es un link, se abre tal cual; si es un nombre, aparece un botón [[map]] que lo busca en el mapa.'] }] },
 
-    { c: 'planes', q: '¿Puedo agregar imágenes a un plan?', k: 'fotos imágenes plan adjuntar cuatro 4',
-      a: [{ pasos: ['En el formulario del plan, busca **Imágenes (opcional, hasta 4)**.', 'Toca **Añadir imágenes** y elige una o varias. Cada una pasa por el **editor de imágenes** (recortar, dibujar, texto) antes de agregarse.', 'Para quitar una, toca la X de su miniatura.'] },
-        'Al **editar** el plan puedes cambiar las imágenes: quitar las que no quieras y añadir otras (siempre hasta 4 en total). En la publicación se ven en una grilla y, al tocar una, se abre en pantalla completa.'] },
+    { c: 'muro', q: '¿Puedo agregar imágenes a una publicación?', k: 'fotos imágenes adjuntar cuatro 4 nota lista encuesta link plan galería',
+      a: ['Sí: **todas las publicaciones menos Foto** (nota, lista, encuesta, link y plan) pueden llevar hasta **4 imágenes**. La publicación de tipo Foto ya es una imagen en sí.',
+        { pasos: ['En el formulario de la publicación (nuevo o al editar), busca **Imágenes (opcional, hasta 4)**, arriba de las categorías.', 'Toca **Añadir imágenes** y elige una o varias. Cada una pasa por el **editor de imágenes** (recortar, dibujar, texto) antes de agregarse.', 'Para quitar una, toca la X [[close]] de su miniatura.'] },
+        'Al **editar** la publicación puedes quitar las que no quieras y añadir otras (siempre hasta 4 en total). En el muro se ven en una grilla y, al tocar una, se abre en pantalla completa.',
+        { tip: 'Todas las imágenes de las publicaciones se juntan en **Álbum → pestaña Muro**, separadas de los recuerdos.' }],
+      ir: ['album', 'Ir al Álbum'] },
 
     { c: 'planes', q: '¿Cómo hago que la app me avise antes de un plan?', k: 'notificar aviso recordatorio plan días antes',
       a: ['Al crear o editar un plan, abajo de todo está **Notificar el plan**. Elige cuántos días antes quieres el aviso (mismo día, 1, 2, 3 días, 1 semana, 15 días o 1 mes antes, o ninguno).',
@@ -265,7 +268,7 @@
 
     { c: 'texto', q: '¿Cuánto texto puedo escribir en cada campo?', k: 'límites caracteres máximo largo',
       a: [{ lista: ['Título de una publicación: 120 · Texto de una nota: 5.000', 'Comentario: 500 · Descripción de una fecha: 1.500', 'Frase de perfil: 120 · Título de una entrada: 80 · Texto de una entrada: 3.000', 'Idea: 120 · Título de una deuda: 80 · Descripción de una deuda: 1.500', 'Título de una foto del álbum: 60 · Descripción de una foto del álbum: 1.200', 'Nombre de una categoría: 30 · Nombre de una fecha: 80'] },
-        'Imágenes: hasta 4 en las entradas de perfil y en los planes, y una en cada foto, deuda o publicación de foto. Todas se achican solas para que pesen poco.'] },
+        'Imágenes: hasta 4 en las entradas de perfil y en las publicaciones (todos los tipos menos Foto), y una en cada foto, deuda o publicación de foto. Todas se achican solas para que pesen poco.'] },
 
     /* ===================================================== PERFILES ===================================================== */
     { c: 'perfiles', q: '¿Qué es un perfil y cómo entro?', k: 'perfil mi perfil ver perfil foto steam',
@@ -327,7 +330,13 @@
     /* ===================================================== ÁLBUM ===================================================== */
     { c: 'album', q: '¿Qué es el álbum de fotos?', k: 'álbum fotos polaroid recuerdos galería',
       a: ['Reúne **todas las fotos** del muro, de los perfiles y las que agregues directamente al álbum. Cada una se ve como una **foto antigua a color**, con su título escrito a mano en la parte blanca de abajo y su fecha. Están agrupadas por mes y puedes filtrarlas por persona: **Todas, Mely o Bruu**.',
-        'Entra desde el acceso rápido **Álbum** de la portada.'],
+        'Entra desde el acceso rápido **Álbum** de la portada. Arriba hay dos pestañas: **Recuerdos** (lo de siempre) y **Muro** (solo las imágenes de las publicaciones; mira "¿Qué es la pestaña Muro del Álbum?").'],
+      ir: ['album', 'Ir al Álbum'] },
+
+    { c: 'album', q: '¿Qué es la pestaña Muro del Álbum?', k: 'muro galería imágenes planes pestaña recuerdos separar fotos del muro',
+      a: ['El Álbum tiene dos pestañas arriba: **Recuerdos** y **Muro**. Recuerdos es el álbum de fotos antiguas de siempre; **Muro** junta, en una grilla cuadrada, **todas las imágenes que se subieron en publicaciones del muro** (fotos y las imágenes de notas, listas, encuestas, links y planes), que suelen ser de planes y no de recuerdos.',
+        { lista: ['Están agrupadas por mes y se pueden filtrar por persona: **Todas, Mely o Bruu**.', 'Cada imagen tiene el borde del color de quien la subió, un iconito del tipo de publicación y su título.', 'Toca una imagen para verla en **pantalla completa**; el botón [[open_in_new]] de la esquina te lleva a la **publicación** donde está.'] },
+        'Esta pestaña no se edita: las imágenes se agregan o se quitan desde su publicación.'],
       ir: ['album', 'Ir al Álbum'] },
 
     { c: 'album', q: '¿Cómo agrego una foto al álbum?', k: 'agregar foto álbum subir recortar vista previa título descripción añadir al álbum',
