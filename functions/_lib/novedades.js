@@ -8,6 +8,16 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.7.1] Entrada nueva (arreglo de avisos duplicados y del ícono cuadrado en las notificaciones del celular).
+    version: '4.7.1', fecha: '2026-12-10', titulo: 'Avisos sin repetidos y sin ícono cuadrado',
+    resumen: 'Los avisos de días ("Faltan N días…", "HOY es el gran día…") ya no llegan dos veces y las notificaciones del celular muestran su ícono en vez de un cuadrado.',
+    items: [
+      { t: 'arreglo', texto: 'Los recordatorios del calendario ya no se repiten: cuando varias cosas los disparaban a la vez (el reloj diario, abrir la app, abrir el calendario) cada una guardaba su copia. Ahora se guarda una sola, y los repetidos que ya había se limpian solos.' },
+      { t: 'arreglo', texto: 'Notificaciones del celular: el ícono chico de la barra de estado era un cuadrado en el aviso genérico ("Hay novedades en el muro") y cuando se juntan varios avisos; ahora es la silueta de un corazón.' },
+      { t: 'arreglo', texto: 'Cuando llegan varios avisos seguidos ya no se agrega un "Hay novedades en el muro" de más junto a los reales.' }
+    ]
+  },
+  {
     // [v4.7.0] Entrada nueva (imágenes en todas las publicaciones, pestaña Muro del Álbum y arreglos).
     version: '4.7.0', fecha: '2026-12-05', titulo: 'Imágenes en todas las publicaciones y pestaña Muro',
     resumen: 'Ahora notas, listas, encuestas y links también llevan imágenes, y el Álbum tiene una pestaña "Muro" con todas las del muro.',

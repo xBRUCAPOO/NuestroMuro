@@ -146,6 +146,13 @@ async function preparar(env) {
   /* [v4.0.0] columna "extra" de las notificaciones (JSON con datos para dibujarlas; por ahora el progreso de una lista al marcar / desmarcar). Se agrega una sola vez a las bases ya existentes. */
   const tieneExtra = await env.DB.prepare(`SELECT 1 AS x FROM pragma_table_info('notificaciones') WHERE name = 'extra'`).first();
   if (!tieneExtra) await env.DB.prepare('ALTER TABLE notificaciones ADD COLUMN extra TEXT').run();
+  /* [v4.7.1] Limpieza única de avisos repetidos: los recordatorios de días ("HOY es el gran día…", "Faltan N días…") y los de novedades llevan una clave única por día / versión,
+     así que si quedó más de un aviso con la misma clave para la misma persona fue por el error de los avisos duplicados. Se deja solo el primero. Se hace UNA vez
+     (marca "notif_sin_repetidos" en meta: el INSERT solo cambia una fila la primera vez). */
+  const limpiada = await env.DB.prepare(`INSERT INTO meta (clave, valor) VALUES ('notif_sin_repetidos', '1') ON CONFLICT(clave) DO NOTHING`).run();
+  if (limpiada.meta && limpiada.meta.changes === 1) {
+    await env.DB.prepare(`DELETE FROM notificaciones WHERE (clave LIKE 'dia:%' OR clave LIKE 'novedad:%') AND rowid NOT IN (SELECT MIN(rowid) FROM notificaciones WHERE clave LIKE 'dia:%' OR clave LIKE 'novedad:%' GROUP BY para, clave)`).run();
+  }
   /* [v3.5.1] Reinicio único de los logros: la primera vez que arranca esta versión se borran todos los logros desbloqueados (todos vuelven a 0) y se guarda el
      momento en la marca "logros_reinicio": desde ahí lo que se haga cuenta para los logros (lo hecho antes ya no). Se hace UNA sola vez en la vida de la base
      (mismo truco de la semilla). Para volver a reiniciar: borrar esa marca (DELETE FROM meta WHERE clave = 'logros_reinicio'). */

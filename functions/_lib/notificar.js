@@ -43,12 +43,20 @@ export const articuloTipo = (tipo) => CON_ARTICULO[tipo] || 'una publicación';
 export async function notificar(ctx, db, ev) {
   try {
     const para = ev.para || otraPersona(ev.de), ahora = Date.now();   // v3.0: ev.para = avisos del sistema (recordatorios, novedades), que llegan a cada persona por separado
+    /* [v4.7.1] ANTI-DUPLICADOS ATÓMICO. Antes se hacía "buscar si ya existe" y DESPUÉS "insertar" en dos consultas separadas: si varias peticiones disparaban
+       el mismo aviso a la vez (el reloj de GitHub, abrir el calendario, la primera petición del día…), todas pasaban la búsqueda antes de que se guardara la
+       primera y el aviso salía repetido ("HOY es el gran día de…" ×2). Ahora es UNA sola consulta (INSERT … SELECT … WHERE NOT EXISTS): la base la ejecuta de a una,
+       así que solo la primera inserta y el resto no hace nada. Si no insertó (era repetido) no se empuja nada al celular. */
+    const cols = 'id, para, de, tipo, post_id, texto, creado, leida, empujada, clave, extra';   // [v4.0.0] + extra (JSON opcional: progreso de la lista)
+    const vals = [crypto.randomUUID(), para, ev.de, ev.tipo, ev.post_id || null, recortar(ev.texto, LIM_NOTIF.texto), ahora, ev.clave || null, ev.extra ? JSON.stringify(ev.extra) : null];
+    let r;
     if (ev.clave && ev.ventana) {
-      const rep = await db.prepare('SELECT id FROM notificaciones WHERE para = ? AND clave = ? AND creado > ?').bind(para, ev.clave, ahora - ev.ventana).first();
-      if (rep) return;
+      r = await db.prepare(`INSERT INTO notificaciones (${cols}) SELECT ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ? WHERE NOT EXISTS (SELECT 1 FROM notificaciones WHERE para = ? AND clave = ? AND creado > ?)`)
+        .bind(...vals, para, ev.clave, ahora - ev.ventana).run();
+    } else {
+      r = await db.prepare(`INSERT INTO notificaciones (${cols}) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`).bind(...vals).run();
     }
-    await db.prepare('INSERT INTO notificaciones (id, para, de, tipo, post_id, texto, creado, leida, empujada, clave, extra) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)')   // [v4.0.0] + extra (JSON opcional: progreso de la lista)
-      .bind(crypto.randomUUID(), para, ev.de, ev.tipo, ev.post_id || null, recortar(ev.texto, LIM_NOTIF.texto), ahora, ev.clave || null, ev.extra ? JSON.stringify(ev.extra) : null).run();
+    if (r.meta && r.meta.changes === 0) return;   // era un aviso repetido: no se guarda ni se manda otro al celular
     /* Se guardan como máximo LIM_NOTIF.porPersona avisos por persona (los más viejos se borran) */
     await db.prepare('DELETE FROM notificaciones WHERE para = ? AND id NOT IN (SELECT id FROM notificaciones WHERE para = ? ORDER BY creado DESC LIMIT ?)')
       .bind(para, para, LIM_NOTIF.porPersona).run();

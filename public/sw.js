@@ -11,7 +11,7 @@
    Para qué sirve: que sea una app instalable, rápida y que siempre muestre la última versión publicada.
    Cambiar VERSION fuerza a renovar las copias guardadas (no hace falta tocarlo en cada push: la red tiene prioridad).
    ============================================================ */
-const VERSION = 'v4.7.0';   // v4.7.0: nuevos estilos/scripts (pestaña Muro del Álbum, imágenes en todas las publicaciones) → se renueva el cascarón guardado; v4.6.0: scripts nuevos faq.js y faq-datos.js en el cascarón guardado (Ajustes → Preguntas frecuentes, también sin conexión); v4.5.1: CSS/JS con la foto rasgada de bordes más naturales; v4.5.0: foto rasgada al borrar, vista previa del álbum, imágenes de los planes (/api/planes/imagen/ en caché), editor en Deudas y retoques de animaciones; v4.4.0: scripts nuevos visibles.js, selectores.js y widgets.js en el cascarón guardado (widgets de la portada, selectores propios, animaciones que esperan a verse); v4.3.0: CSS/JS con álbum más fluido (corte al borrar), Deudas con ventana nueva y avisos de confirmación con icono; v4.2.0: CSS/JS del álbum con marco más claro, fecha editable y renglones solo al escribir; v4.1.0: script nuevo deudas.js en el cascarón guardado (la foto de una deuda /api/deudas/imagen/… no se guarda aparte); v4.0.0: álbum de fotos antiguas, avisos con barra de progreso, campo obligatorio que tiembla y fotos del álbum (/api/album/imagen/…) primero desde la copia guardada; v3.9.0: animaciones.js/style.css con salidas fluidas, confeti optimizado y cuadrado dorado de Completista; v3.8.0: JS nuevo (animaciones.js) y animaciones/récords/coronas nuevos; v3.7.0: JS de récords del mes y del aviso de logro (desbloqueados / totales); v3.6.0: logros nuevos (JS con el detector de Spamer y la lista con sección de ocultos); v3.5.1: CSS/JS con el aviso de logro nuevo y la lista estilo Steam (sonido logro.mp3 nuevo, sigue sin guardarse en la copia); v3.5.0: pantalla de logros, racha en perfiles y aviso de logro con sonido (/sounds/logro.mp3 no se guarda en la copia, igual que los otros sonidos); v3.4.1: CSS/JS con animaciones nuevas y cumpleaños del calendario; v3.4.0: script nuevo extras.js (cumpleaños, estadísticas, álbum, ideas) en el cascarón guardado; v3.3.0: publicaciones compartidas; v3.2.1: arreglos (historial de ventanas, casillas al cerrar sesión); v3.2: notificaciones apiladas en una sola (etiqueta muro-pila); v3.1: sonidos (/sounds) fuera de la copia guardada y aviso 'sonar' a la app abierta; v3.0: scripts nuevos (editor, editor de imágenes, calendario) en el cascarón e íconos de las notificaciones por tipo;   // v2.8: imágenes de los perfiles (/api/perfiles/imagen/…) también primero desde la copia guardada; v2.4: fotos de perfil en el cascarón guardado; v2.5: avisos del celular (push); v2.7: fotos en gris de la escena de inicio de sesión
+const VERSION = 'v4.7.1';   // v4.7.1: avisos del celular sin repetidos ni ícono cuadrado (sw.js nuevo); v4.7.0: nuevos estilos/scripts (pestaña Muro del Álbum, imágenes en todas las publicaciones) → se renueva el cascarón guardado; v4.6.0: scripts nuevos faq.js y faq-datos.js en el cascarón guardado (Ajustes → Preguntas frecuentes, también sin conexión); v4.5.1: CSS/JS con la foto rasgada de bordes más naturales; v4.5.0: foto rasgada al borrar, vista previa del álbum, imágenes de los planes (/api/planes/imagen/ en caché), editor en Deudas y retoques de animaciones; v4.4.0: scripts nuevos visibles.js, selectores.js y widgets.js en el cascarón guardado (widgets de la portada, selectores propios, animaciones que esperan a verse); v4.3.0: CSS/JS con álbum más fluido (corte al borrar), Deudas con ventana nueva y avisos de confirmación con icono; v4.2.0: CSS/JS del álbum con marco más claro, fecha editable y renglones solo al escribir; v4.1.0: script nuevo deudas.js en el cascarón guardado (la foto de una deuda /api/deudas/imagen/… no se guarda aparte); v4.0.0: álbum de fotos antiguas, avisos con barra de progreso, campo obligatorio que tiembla y fotos del álbum (/api/album/imagen/…) primero desde la copia guardada; v3.9.0: animaciones.js/style.css con salidas fluidas, confeti optimizado y cuadrado dorado de Completista; v3.8.0: JS nuevo (animaciones.js) y animaciones/récords/coronas nuevos; v3.7.0: JS de récords del mes y del aviso de logro (desbloqueados / totales); v3.6.0: logros nuevos (JS con el detector de Spamer y la lista con sección de ocultos); v3.5.1: CSS/JS con el aviso de logro nuevo y la lista estilo Steam (sonido logro.mp3 nuevo, sigue sin guardarse en la copia); v3.5.0: pantalla de logros, racha en perfiles y aviso de logro con sonido (/sounds/logro.mp3 no se guarda en la copia, igual que los otros sonidos); v3.4.1: CSS/JS con animaciones nuevas y cumpleaños del calendario; v3.4.0: script nuevo extras.js (cumpleaños, estadísticas, álbum, ideas) en el cascarón guardado; v3.3.0: publicaciones compartidas; v3.2.1: arreglos (historial de ventanas, casillas al cerrar sesión); v3.2: notificaciones apiladas en una sola (etiqueta muro-pila); v3.1: sonidos (/sounds) fuera de la copia guardada y aviso 'sonar' a la app abierta; v3.0: scripts nuevos (editor, editor de imágenes, calendario) en el cascarón e íconos de las notificaciones por tipo;   // v2.8: imágenes de los perfiles (/api/perfiles/imagen/…) también primero desde la copia guardada; v2.4: fotos de perfil en el cascarón guardado; v2.5: avisos del celular (push); v2.7: fotos en gris de la escena de inicio de sesión
 const CACHE_ESTATICO = `muro-estatico-${VERSION}`;   // cascarón de la app
 const CACHE_DATOS = 'muro-datos';                     // listado del muro y fotos
 const CACHE_FUENTES = 'muro-fuentes';                 // Google Fonts
@@ -88,19 +88,32 @@ self.addEventListener('fetch', (e) => {
 const TIPOS_ICONO = ['post', 'corazon', 'comentario', 'voto', 'tarea', 'dia', 'editar', 'borrar', 'categoria', 'fecha', 'novedad'];
 const TAG_PILA = 'muro-pila';   // v3.2: etiqueta única: todos los avisos del celular se juntan en una sola notificación
 const TITULOS = { fecha: 'Calendario de amor', novedad: 'Novedades de Nuestro Muro', deuda: 'Deudas' };   // [v4.1.0] aviso de Deudas
+/* [v4.7.1] Ícono chico de la barra de estado cuando el aviso no tiene un tipo conocido (aviso genérico "Hay novedades…" o varios avisos juntos).
+   Antes se usaba favicon-32.png, que es casi todo opaco: Android pinta de blanco todo lo que no es transparente, así que salía un CUADRADO.
+   Ahora es la silueta blanca del corazón (la misma de los avisos de "corazón", que sí se ve bien): solo ella es opaca, el resto es transparente. */
+const BADGE_GENERICO = '/icons/notif/badge-corazon.png';
 function iconosDe(a) {
-  if (!TIPOS_ICONO.includes(a.tipo)) return { icon: '/icons/icon-192.png', badge: '/icons/favicon-32.png' };
+  if (!TIPOS_ICONO.includes(a.tipo)) return { icon: '/icons/icon-192.png', badge: BADGE_GENERICO };
   const quien = a.de === 'M' || a.de === 'xB' ? a.de : 'sistema';
   return { icon: `/icons/notif/${a.tipo}-${quien}.png`, badge: `/icons/notif/badge-${a.tipo}.png` };
 }
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
-    let avisos = [];
+    let avisos = [], consultaOk = false;
     try {
       const r = await fetch('/api/notificaciones?push=1', { cache: 'no-store', credentials: 'same-origin' });
       if (r.status === 401) return;                                   // no hay sesión en este navegador: nada que mostrar
-      if (r.ok) avisos = (await r.json()).notificaciones || [];
+      if (r.ok) { avisos = (await r.json()).notificaciones || []; consultaOk = true; }
     } catch (err) { /* sin conexión: se muestra el aviso genérico */ }
+    /* [v4.7.1] Cuando se mandan varios avisos seguidos (ej. los recordatorios del día) llegan varios "toques" juntos: el primero se lleva todos los avisos pendientes y los
+       demás encuentran la lista vacía. Antes cada uno de esos toques vacíos dejaba otro aviso genérico "Hay novedades en el muro." (con ícono cuadrado) junto al verdadero.
+       Ahora, si la consulta salió bien y no hay nada nuevo, no se agrega nada: se vuelve a mostrar la misma notificación que ya estaba (sin sonar de nuevo). */
+    const previasVacio = !avisos.length && consultaOk ? await self.registration.getNotifications({ tag: TAG_PILA }) : [];
+    if (previasVacio.length) {
+      const n = previasVacio[previasVacio.length - 1];
+      await self.registration.showNotification(n.title, { body: n.body, tag: TAG_PILA, renotify: false, silent: true, icon: n.icon, badge: n.badge, data: n.data });
+      return;
+    }
     if (!avisos.length) avisos = [{ id: 'novedades', texto: 'Hay novedades en el muro.', post: '' }];
     const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (ventanas.some((v) => v.visibilityState === 'visible')) return; // la app está a la vista: ya se ve dentro de ella
@@ -120,7 +133,7 @@ self.addEventListener('push', (e) => {
     } else {
       await self.registration.showNotification('Nuestro Muro', {
         body: `${lista.length} notificaciones nuevas\n` + lista.slice(-4).map((x) => '• ' + x.texto).join('\n'),   // varias líneas: al expandirla en Android se leen
-        tag: TAG_PILA, renotify: true, icon: '/icons/icon-192.png', badge: '/icons/favicon-32.png', data: { post: '', tipo: '', avisos: lista },
+        tag: TAG_PILA, renotify: true, icon: '/icons/icon-192.png', badge: BADGE_GENERICO, data: { post: '', tipo: '', avisos: lista },   // [v4.7.1] badge: silueta (no cuadrado)
       });
     }
   })());
