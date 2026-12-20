@@ -472,7 +472,7 @@
     /* ===================================================== AJUSTES ===================================================== */
     { c: 'ajustes', q: '¿Qué hay en el menú de Ajustes?', k: 'ajustes engranaje menú configuración opciones',
       a: ['Toca el engranaje [[settings]] de arriba a la derecha. El menú tiene:',
-        { lista: ['**Modo oscuro:** interruptor del tema.', '**Animaciones:** Completas, Reducidas o Ninguna.', '**Sonidos:** interruptor.', '**Widgets:** elegir y ordenar los widgets de la portada.', '**Novedades:** lo último que cambió, con un botón para ver todas.', '**Preguntas frecuentes:** esta ventana.', '**Cerrar sesión.**'] },
+        { lista: ['**Modo oscuro:** interruptor del tema.', '**Animaciones:** Completas, Reducidas o Ninguna.', '**Sonidos:** interruptor.', '**Descargar en el celular:** Todo, Solo texto o No (qué se guarda para ver la app sin conexión).', '**Widgets:** elegir y ordenar los widgets de la portada.', '**Novedades:** lo último que cambió, con un botón para ver todas.', '**Preguntas frecuentes:** esta ventana.', '**Cerrar sesión.**'] },
         'El modo oscuro, las animaciones y los sonidos se guardan en **ese dispositivo**.'] },
 
     { c: 'ajustes', q: '¿Cómo cambio entre modo oscuro y claro?', k: 'tema oscuro claro modo noche flashbang',
@@ -485,6 +485,17 @@
 
     { c: 'ajustes', q: '¿Cómo activo o apago los sonidos?', k: 'sonido volumen silenciar audio tono',
       a: ['Con el interruptor **Sonidos** de Ajustes. Controla el tono de inicio de sesión (suena justo cuando tu foto recupera el color), el de las notificaciones nuevas dentro de la app y el del aviso de logro.'] },
+
+    /* [v4.8.0] Modo sin conexión · [v4.8.1] opción "Descargar en el celular" */
+    { c: 'ajustes', q: '¿Puedo ver el muro y las imágenes sin Wi-Fi ni datos?', k: 'sin conexión offline sin internet sin wifi sin datos guardar imágenes fotos avión descargar celular caché modo avión todo solo texto',
+      a: ['**Sí.** Cuando abres la app con internet, en segundo plano guarda en tu celular las publicaciones (con sus comentarios), el calendario, el álbum, las ideas, las deudas, los perfiles y **las imágenes**, de las más nuevas a las más viejas. Después, sin Wi-Fi ni datos, lo ves igual que con conexión.',
+        { lista: ['Abajo aparece el aviso [[cloud_off]] **Sin conexión · viendo lo último guardado** mientras no haya internet. Al volver, la app se actualiza sola.', 'Cuánto se guarda lo eliges en **Ajustes → Descargar en el celular** (mira la pregunta de abajo).', 'Las imágenes se bajan por adelantado **solo con Wi-Fi** (no con datos del celular), hasta 300 por vez, las más nuevas primero. Las que ya abriste antes también quedan guardadas.'] },
+        { tip: 'Sin conexión solo se puede **mirar**: publicar, comentar, votar o tildar tareas necesita internet (la app avisa y deshace la acción). Para ver una sección sin conexión tiene que haberse cargado antes con internet. Al cerrar sesión se borran las copias guardadas.' }] },
+
+    { c: 'ajustes', q: '¿Qué significa Todo, Solo texto y No en "Descargar en el celular"?', k: 'descargar celular todo solo texto no ajustes sin conexión espacio almacenamiento imágenes ahorrar datos memoria',
+      a: ['Está en **Ajustes → Descargar en el celular** y se guarda en ese dispositivo. Elige qué baja la app por adelantado para que puedas verla sin conexión:',
+        { lista: ['**Todo (viene así):** textos de todas las secciones **y** las imágenes (con Wi-Fi). Es lo más parecido a tener la app completa sin internet.', '**Solo texto:** baja las publicaciones, comentarios, calendario, etc., pero **no** las imágenes por adelantado: solo quedan guardadas las que abras. Ocupa muy poco espacio.', '**No:** no baja nada por adelantado. Solo queda guardado lo que vas viendo (el muro y las fotos que abriste), como antes de existir esta opción.'] },
+        'Debajo del título ves cuántas imágenes hay guardadas y cuánto ocupan.'] },
 
     { c: 'ajustes', q: '¿Dónde veo las novedades de cada actualización?', k: 'novedades actualizaciones cambios versión patch notes qué hay de nuevo',
       a: [{ pasos: ['Abre **Ajustes**.', 'En **Novedades** ves el resumen de la última versión.', 'Toca **Ver todas las novedades** para recorrer el historial: una tarjeta por versión con etiquetas **Nuevo**, **Mejora** y **Arreglo**.'] },

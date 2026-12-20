@@ -8,6 +8,28 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.8.1] Entrada nueva: opción "Descargar en el celular" y arreglo del aviso de logros (qué hace: avisa a los dos y se ve en Ajustes → Novedades).
+    version: '4.8.1', fecha: '2026-12-19', titulo: 'Tú eliges cuánto descargar en el celular',
+    resumen: 'Nueva opción en Ajustes para decidir qué se guarda por adelantado y poder ver la app sin conexión: Todo, Solo texto o No.',
+    items: [
+      { t: 'nuevo', texto: 'Ajustes → Descargar en el celular: "Todo" (viene así: textos e imágenes), "Solo texto" (las imágenes se guardan solo al abrirlas) o "No" (no se baja nada por adelantado). Se recuerda en cada dispositivo.' },
+      { t: 'nuevo', texto: 'Debajo de la opción ves cuántas imágenes hay guardadas y cuánto espacio ocupan.' },
+      { t: 'arreglo', texto: 'Logros: con una conexión muy lenta el aviso de trofeo de un logro nuevo podía perderse; ya no.' }
+    ]
+  },
+  {
+    // [v4.8.0] Entrada nueva: modo sin conexión (qué hace: avisa a los dos de la novedad y la muestra en Ajustes → Novedades).
+    version: '4.8.0', fecha: '2026-12-19', titulo: 'Ver el muro y las imágenes sin conexión',
+    resumen: 'Ahora puedes abrir la app sin Wi-Fi ni datos y ver las publicaciones, los comentarios y las imágenes que ya se habían cargado.',
+    items: [
+      { t: 'nuevo', texto: 'Cuando abres la app con internet, guarda en tu celular las publicaciones con sus comentarios, el calendario, el álbum, las ideas, las deudas y los perfiles para que se vean sin conexión.' },
+      { t: 'nuevo', texto: 'Las imágenes se descargan solas por adelantado cuando hay Wi-Fi (las más nuevas primero), así las ves aunque después te quedes sin internet.' },
+      { t: 'nuevo', texto: 'Ajustes → Ver sin conexión: un interruptor para activar o apagar la descarga de imágenes, y cuántas hay guardadas y cuánto espacio ocupan.' },
+      { t: 'mejora', texto: 'Aviso "Sin conexión" mientras no hay internet, y al volver la app se actualiza al instante.' },
+      { t: 'mejora', texto: 'Sin conexión solo se puede mirar: publicar, comentar o votar sigue necesitando internet. Al cerrar sesión se borran las copias guardadas del celular.' }
+    ]
+  },
+  {
     // [v4.7.1] Entrada nueva (arreglo de avisos duplicados y del ícono cuadrado en las notificaciones del celular).
     version: '4.7.1', fecha: '2026-12-10', titulo: 'Avisos sin repetidos y sin ícono cuadrado',
     resumen: 'Los avisos de días ("Faltan N días…", "HOY es el gran día…") ya no llegan dos veces y las notificaciones del celular muestran su ícono en vez de un cuadrado.',

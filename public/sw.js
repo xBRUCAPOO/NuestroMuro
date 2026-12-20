@@ -7,15 +7,20 @@
    - Fotos (/api/imagen/… y, v2.8, /api/perfiles/imagen/… de los perfiles): primero la copia guardada (una imagen nunca cambia).
    - Fuentes de Google: se guardan y se refrescan en segundo plano.
    - Avisos del celular (v2.5): cuando el servidor manda un "toque" de push se piden los avisos nuevos y se muestran como notificación.
+   - [v4.8.0] Modo sin conexión: además del muro, también se guardan (internet primero, copia guardada si no hay red) las demás secciones que solo se leen
+     (categorías, calendario, álbum, ideas, deudas, perfiles, notificaciones, logros, estadísticas, novedades) y las imágenes de deudas. js/offline.js las baja por adelantado.
+     Al iniciar o cerrar sesión se borran estas copias (para que otra persona en el mismo celular no vea lo de la anterior).
    - Todo lo demás de la API (login, votos, publicar…): siempre a internet, nunca se guarda.
    Para qué sirve: que sea una app instalable, rápida y que siempre muestre la última versión publicada.
    Cambiar VERSION fuerza a renovar las copias guardadas (no hace falta tocarlo en cada push: la red tiene prioridad).
    ============================================================ */
-const VERSION = 'v4.7.1';   // v4.7.1: avisos del celular sin repetidos ni ícono cuadrado (sw.js nuevo); v4.7.0: nuevos estilos/scripts (pestaña Muro del Álbum, imágenes en todas las publicaciones) → se renueva el cascarón guardado; v4.6.0: scripts nuevos faq.js y faq-datos.js en el cascarón guardado (Ajustes → Preguntas frecuentes, también sin conexión); v4.5.1: CSS/JS con la foto rasgada de bordes más naturales; v4.5.0: foto rasgada al borrar, vista previa del álbum, imágenes de los planes (/api/planes/imagen/ en caché), editor en Deudas y retoques de animaciones; v4.4.0: scripts nuevos visibles.js, selectores.js y widgets.js en el cascarón guardado (widgets de la portada, selectores propios, animaciones que esperan a verse); v4.3.0: CSS/JS con álbum más fluido (corte al borrar), Deudas con ventana nueva y avisos de confirmación con icono; v4.2.0: CSS/JS del álbum con marco más claro, fecha editable y renglones solo al escribir; v4.1.0: script nuevo deudas.js en el cascarón guardado (la foto de una deuda /api/deudas/imagen/… no se guarda aparte); v4.0.0: álbum de fotos antiguas, avisos con barra de progreso, campo obligatorio que tiembla y fotos del álbum (/api/album/imagen/…) primero desde la copia guardada; v3.9.0: animaciones.js/style.css con salidas fluidas, confeti optimizado y cuadrado dorado de Completista; v3.8.0: JS nuevo (animaciones.js) y animaciones/récords/coronas nuevos; v3.7.0: JS de récords del mes y del aviso de logro (desbloqueados / totales); v3.6.0: logros nuevos (JS con el detector de Spamer y la lista con sección de ocultos); v3.5.1: CSS/JS con el aviso de logro nuevo y la lista estilo Steam (sonido logro.mp3 nuevo, sigue sin guardarse en la copia); v3.5.0: pantalla de logros, racha en perfiles y aviso de logro con sonido (/sounds/logro.mp3 no se guarda en la copia, igual que los otros sonidos); v3.4.1: CSS/JS con animaciones nuevas y cumpleaños del calendario; v3.4.0: script nuevo extras.js (cumpleaños, estadísticas, álbum, ideas) en el cascarón guardado; v3.3.0: publicaciones compartidas; v3.2.1: arreglos (historial de ventanas, casillas al cerrar sesión); v3.2: notificaciones apiladas en una sola (etiqueta muro-pila); v3.1: sonidos (/sounds) fuera de la copia guardada y aviso 'sonar' a la app abierta; v3.0: scripts nuevos (editor, editor de imágenes, calendario) en el cascarón e íconos de las notificaciones por tipo;   // v2.8: imágenes de los perfiles (/api/perfiles/imagen/…) también primero desde la copia guardada; v2.4: fotos de perfil en el cascarón guardado; v2.5: avisos del celular (push); v2.7: fotos en gris de la escena de inicio de sesión
+const VERSION = 'v4.8.1';   // v4.8.1: logros sin corte a los 5 s (no se pierde el aviso de trofeo); v4.8.0: modo sin conexión (offline.js nuevo en el cascarón; más secciones y tipos de imagen guardados); v4.7.1: avisos del celular sin repetidos ni ícono cuadrado (sw.js nuevo); v4.7.0: nuevos estilos/scripts (pestaña Muro del Álbum, imágenes en todas las publicaciones) → se renueva el cascarón guardado; v4.6.0: scripts nuevos faq.js y faq-datos.js en el cascarón guardado (Ajustes → Preguntas frecuentes, también sin conexión); v4.5.1: CSS/JS con la foto rasgada de bordes más naturales; v4.5.0: foto rasgada al borrar, vista previa del álbum, imágenes de los planes (/api/planes/imagen/ en caché), editor en Deudas y retoques de animaciones; v4.4.0: scripts nuevos visibles.js, selectores.js y widgets.js en el cascarón guardado (widgets de la portada, selectores propios, animaciones que esperan a verse); v4.3.0: CSS/JS con álbum más fluido (corte al borrar), Deudas con ventana nueva y avisos de confirmación con icono; v4.2.0: CSS/JS del álbum con marco más claro, fecha editable y renglones solo al escribir; v4.1.0: script nuevo deudas.js en el cascarón guardado (la foto de una deuda /api/deudas/imagen/… no se guarda aparte); v4.0.0: álbum de fotos antiguas, avisos con barra de progreso, campo obligatorio que tiembla y fotos del álbum (/api/album/imagen/…) primero desde la copia guardada; v3.9.0: animaciones.js/style.css con salidas fluidas, confeti optimizado y cuadrado dorado de Completista; v3.8.0: JS nuevo (animaciones.js) y animaciones/récords/coronas nuevos; v3.7.0: JS de récords del mes y del aviso de logro (desbloqueados / totales); v3.6.0: logros nuevos (JS con el detector de Spamer y la lista con sección de ocultos); v3.5.1: CSS/JS con el aviso de logro nuevo y la lista estilo Steam (sonido logro.mp3 nuevo, sigue sin guardarse en la copia); v3.5.0: pantalla de logros, racha en perfiles y aviso de logro con sonido (/sounds/logro.mp3 no se guarda en la copia, igual que los otros sonidos); v3.4.1: CSS/JS con animaciones nuevas y cumpleaños del calendario; v3.4.0: script nuevo extras.js (cumpleaños, estadísticas, álbum, ideas) en el cascarón guardado; v3.3.0: publicaciones compartidas; v3.2.1: arreglos (historial de ventanas, casillas al cerrar sesión); v3.2: notificaciones apiladas en una sola (etiqueta muro-pila); v3.1: sonidos (/sounds) fuera de la copia guardada y aviso 'sonar' a la app abierta; v3.0: scripts nuevos (editor, editor de imágenes, calendario) en el cascarón e íconos de las notificaciones por tipo;   // v2.8: imágenes de los perfiles (/api/perfiles/imagen/…) también primero desde la copia guardada; v2.4: fotos de perfil en el cascarón guardado; v2.5: avisos del celular (push); v2.7: fotos en gris de la escena de inicio de sesión
 const CACHE_ESTATICO = `muro-estatico-${VERSION}`;   // cascarón de la app
 const CACHE_DATOS = 'muro-datos';                     // listado del muro y fotos
 const CACHE_FUENTES = 'muro-fuentes';                 // Google Fonts
-const ESTATICOS = ['/', '/index.html', '/css/style.css', '/js/script.js', '/js/visibles.js', '/js/selectores.js', '/js/widgets.js', '/js/editor.js', '/js/editor-imagen.js', '/js/calendario.js', '/js/animaciones.js', '/js/extras.js', '/js/deudas.js', '/js/faq-datos.js', '/js/faq.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-32.png', '/icons/apple-touch-icon.png', '/img/avatar-M.png', '/img/avatar-xB.png', '/img/avatar-M-gris.png', '/img/avatar-xB-gris.png'];
+/* [v4.8.0] Rutas de la API que solo leen datos y se guardan para el modo sin conexión (el muro ya estaba desde antes) */
+const RUTAS_LECTURA = ['/api/posts', '/api/categorias', '/api/dias', '/api/album', '/api/ideas', '/api/deudas', '/api/perfiles', '/api/notificaciones', '/api/estadisticas', '/api/novedades'];   // (coronas no: su respuesta trae el aviso de la animación del mes, que sin conexión se repetiría)
+const ESTATICOS = ['/', '/index.html', '/css/style.css', '/js/script.js', '/js/visibles.js', '/js/selectores.js', '/js/widgets.js', '/js/editor.js', '/js/editor-imagen.js', '/js/calendario.js', '/js/animaciones.js', '/js/extras.js', '/js/deudas.js', '/js/faq-datos.js', '/js/faq.js', '/js/offline.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-32.png', '/icons/apple-touch-icon.png', '/img/avatar-M.png', '/img/avatar-xB.png', '/img/avatar-M-gris.png', '/img/avatar-xB-gris.png'];
 
 /* Instalación: guarda el cascarón y se activa de inmediato */
 self.addEventListener('install', (e) => {
@@ -26,14 +31,17 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((claves) => Promise.all(claves.filter((k) => k.startsWith('muro-estatico-') && k !== CACHE_ESTATICO).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
+/* [v4.8.0] Momento (ms) en que se borraron las copias por un inicio o cierre de sesión. Lo que se pidió ANTES de ese momento no se guarda al llegar (así una descarga que venía en camino
+   cuando se cerró la sesión no deja en la copia datos de la persona que se fue). */
+let limpiadoEn = 0;
 /* Red primero: intenta internet (máx. 5 s); si falla o tarda, usa la copia guardada. Guarda la respuesta buena para la próxima vez */
 async function redPrimero(request, nombreCache) {
-  const cache = await caches.open(nombreCache);
+  const cache = await caches.open(nombreCache), inicio = Date.now();
   try {
     const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 5000);
     const r = await fetch(request, { signal: ctrl.signal, cache: 'no-cache' });
     clearTimeout(t);
-    if (r.ok) cache.put(request, r.clone());
+    if (r.ok && inicio >= limpiadoEn) cache.put(request, r.clone());   // [v4.8.0] no se guarda si la sesión cambió mientras llegaba
     return r;
   } catch (err) {
     const guardada = await cache.match(request, { ignoreSearch: false });
@@ -42,13 +50,32 @@ async function redPrimero(request, nombreCache) {
     throw err;
   }
 }
+/* [v4.8.0] Igual que redPrimero pero para /api/logros: la respuesta trae "nuevos" (los logros recién conseguidos, que se avisan UNA sola vez con la animación de trofeo).
+   La copia guardada se deja con "nuevos" vacío para que, sin conexión, no se repita la animación cada vez que se abre la app */
+async function redPrimeroLogros(request) {
+  const cache = await caches.open(CACHE_DATOS), inicio = Date.now();
+  try {
+    /* [v4.8.1] Sin límite de 5 s (a diferencia de redPrimero): pedir los logros propios puede desbloquear uno en el servidor y avisarlo UNA sola vez en "nuevos";
+       si la respuesta se cortara por lentitud, el aviso del trofeo se perdería para siempre. Solo se usa la copia si NO hay conexión. */
+    const r = await fetch(request, { cache: 'no-cache' });
+    if (r.ok && inicio >= limpiadoEn) {
+      const copia = r.clone();
+      copia.json().then((d) => { d.nuevos = []; return cache.put(request, new Response(JSON.stringify(d), { headers: { 'Content-Type': 'application/json' } })); }).catch(() => { /* no se guarda */ });
+    }
+    return r;
+  } catch (err) {
+    const guardada = await cache.match(request);
+    if (guardada) return guardada;
+    throw err;
+  }
+}
 /* Caché primero: si ya está guardado lo entrega; si no, lo pide y lo guarda */
 async function cachePrimero(request, nombreCache) {
   const cache = await caches.open(nombreCache);
   const guardada = await cache.match(request);
   if (guardada) return guardada;
-  const r = await fetch(request);
-  if (r.ok) cache.put(request, r.clone());
+  const inicio = Date.now(), r = await fetch(request);
+  if (r.ok && inicio >= limpiadoEn) cache.put(request, r.clone());   // [v4.8.0] no se guarda si la sesión cambió mientras llegaba
   return r;
 }
 /* Entrega lo guardado al instante y lo refresca en segundo plano (para las fuentes) */
@@ -61,6 +88,12 @@ async function guardadaYRefresca(request, nombreCache) {
 
 self.addEventListener('fetch', (e) => {
   const { request } = e;
+  /* [v4.8.0] Al iniciar o cerrar sesión se borran las copias guardadas de datos e imágenes: así, si en el mismo celular entra la otra persona, nunca ve lo de la anterior sin conexión */
+  if (request.method === 'POST') {
+    const ruta = new URL(request.url).pathname;
+    if (ruta === '/api/login' || ruta === '/api/salir') e.respondWith(fetch(request).then(async (r) => { if (r.ok) { limpiadoEn = Date.now(); await caches.delete(CACHE_DATOS); } return r; }));
+    return;
+  }
   if (request.method !== 'GET') return;                       // solo se manejan lecturas
   const url = new URL(request.url);
 
@@ -68,8 +101,10 @@ self.addEventListener('fetch', (e) => {
     if (/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) e.respondWith(guardadaYRefresca(request, CACHE_FUENTES));
     return;
   }
-  if (url.pathname === '/api/posts') return void e.respondWith(redPrimero(request, CACHE_DATOS));
-  if (url.pathname.startsWith('/api/imagen/') || url.pathname.startsWith('/api/perfiles/imagen/') || url.pathname.startsWith('/api/album/imagen/') || url.pathname.startsWith('/api/planes/imagen/')) return void e.respondWith(cachePrimero(request, CACHE_DATOS));
+  /* [v4.8.0] Lecturas que también se guardan para verse sin conexión (internet primero; sin red, lo último que se vio). Nunca se guarda el pedido de avisos del celular (push=1): marca los avisos como enviados */
+  if (url.pathname === '/api/logros') return void e.respondWith(redPrimeroLogros(request));
+  if (RUTAS_LECTURA.includes(url.pathname) && !url.searchParams.has('push')) return void e.respondWith(redPrimero(request, CACHE_DATOS));
+  if (url.pathname.startsWith('/api/imagen/') || url.pathname.startsWith('/api/perfiles/imagen/') || url.pathname.startsWith('/api/album/imagen/') || url.pathname.startsWith('/api/planes/imagen/') || url.pathname.startsWith('/api/deudas/imagen/')) return void e.respondWith(cachePrimero(request, CACHE_DATOS));
   if (url.pathname.startsWith('/api/')) return;               // login, yo, votos…: siempre a la red
   if (url.pathname.startsWith('/sounds/')) return;            // v3.1: los sonidos (mp3) los maneja el navegador (piden rangos de bytes; no se pasan por la copia guardada)
   if (url.pathname === '/sw.js') return;                      // el propio service worker lo gestiona el navegador

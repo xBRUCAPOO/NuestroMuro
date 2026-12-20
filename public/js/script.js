@@ -524,6 +524,7 @@ document.addEventListener('DOMContentLoaded', () => {
     pintarFiltroCategorias();
     reiniciarPerfiles(quien);                                            // v2.8: perfiles de la sesión anterior fuera; se vuelve a la pestaña del muro
     cargar();
+    if (window.Offline) window.Offline.iniciar();                               // [v4.8.0] modo sin conexión: baja en segundo plano los datos y las imágenes para verlos sin internet (js/offline.js)
   }
   /* v2.8: tocar mi foto abre MI PERFIL (ahí está el botón "Cerrar sesión", que antes estaba en la foto) */
   $('btnYo').addEventListener('click', () => { if (yo) abrirPerfil(yo); });
@@ -531,6 +532,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function cerrarSesion() {
     if (!(await confirmar({ titulo: `Sesión de ${yo}`, texto: '¿Quieres cerrar la sesión para entrar como otra identidad?', boton: 'Cerrar sesión', icono: 'logout' }))) return;
     if (cajaAvisos) cajaAvisos.replaceChildren();                          // v3.2: los avisos flotantes de esta sesión no quedan en pantalla
+    if (window.Offline) window.Offline.detener();                                 // [v4.8.0] se frena la descarga de imágenes en segundo plano (y el service worker borra las copias al cerrarse la sesión)
     guardarItemsYa(true); guardarDiasYa();                                 // v3.2 (v3.2.1: las casillas se mandan directo): lo que esperaba (casillas, días) se guarda antes de salir
     /* v2.7: la ventana de acceso aparece al instante; el cierre de sesión en el servidor sigue en segundo plano (el nuevo inicio de sesión lo espera) */
     salidaEnCurso = bajaPushDeEstaSesion().catch(() => {}).then(() => api('/salir', { metodo: 'POST' })).catch(() => { /* aunque falle, ya se muestra el acceso */ });   // v2.5: este dispositivo deja de recibir los avisos de esta persona
@@ -1465,6 +1467,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const firma = JSON.stringify(r.posts.map((p) => [p.id, p.actualizado]));
       if (firma !== ultimaFirma || cambioCats) {
         ultimaFirma = firma;
+        if (window.Offline) window.Offline.posts(r.posts);   // [v4.8.0] se guardan ya las imágenes de lo nuevo para verlas sin conexión
         /* Lo que dice el servidor reemplaza lo anterior, salvo las publicaciones con acciones sin confirmar (esas se siguen viendo como las dejaste) */
         const ids = new Set(r.posts.map((p) => p.id));
         r.posts.forEach((p) => { if (!ocupado(p.id)) servidor.set(p.id, p); });
@@ -1478,6 +1481,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   setInterval(() => { if (document.visibilityState === 'visible') cargar(); }, 12000);      // actualización automática
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cargar(); });
+  window.addEventListener('online', () => cargar());                                         // [v4.8.0] al volver internet se actualiza el muro enseguida (antes esperaba hasta 12 s)
 
   /* ============================================================
      NOTIFICACIONES (NUEVO v2.5)
