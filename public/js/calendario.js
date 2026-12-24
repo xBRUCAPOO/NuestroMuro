@@ -247,8 +247,8 @@
       const exp = expirada(d, hoy), cu = cuenta(d, hoy);
       const b = h('button', { class: 'calv__fila' + (exp ? ' calv__fila--exp' : ''), type: 'button', onclick: () => abrirFecha(d.id) },
         h('span', { class: 'calv__fila-icono' }, icono((CAT[d.categoria] || CAT.otro).icono, true)),
-        h('span', { class: 'calv__fila-texto' }, h('span', { class: 'calv__fila-nombre', text: d.nombre }),
-          h('span', { class: 'calv__fila-cuando' }, cuando(d, hoy), d.recurrente ? ' · cada año' : '', d.grupo ? ' · de un plan' : '')),
+        h('span', { class: 'calv__fila-texto' }, h('span', { class: 'calv__fila-nombre' }, d.privado ? h('span', { class: 'cal-privado', title: 'Privado: solo lo ves tú', 'aria-label': 'Privado' }, icono('lock')) : null, d.nombre),   // [v4.9.0] candado: día privado que salió de una tarjeta de Notas
+          h('span', { class: 'calv__fila-cuando' }, cuando(d, hoy), d.recurrente ? ' · cada año' : '', d.privado ? ' · de Notas (privado)' : d.grupo ? ' · de un plan' : '')),
         h('span', { class: 'calv__fila-cuenta' + (cu.startsWith('¡') ? ' calv__fila-cuenta--ya' : ''), text: cu }));
       b.style.setProperty('--c', colorDe(d)); b.style.setProperty('--i', String(Math.min(i, 14)));   // v3.1: posición para la entrada escalonada
       return b;
@@ -274,19 +274,22 @@
     function tarjeta(d, hoy) {
       const exp = expirada(d, hoy), cu = cuenta(d, hoy), cat1 = CAT[d.categoria] || CAT.otro;
       const aviso = d.recordar == null ? 'Sin aviso' : d.recordar === 0 ? 'Avisa el mismo día' : `Avisa desde ${d.recordar} ${d.recordar === 1 ? 'día' : 'días'} antes`;
-      const acciones = d.grupo
+      /* [v4.9.0] Un día privado (de una tarjeta de Notas) lleva a la tarjeta; el grupo "lim:ID" es la fecha límite de la tarjeta ID */
+      const acciones = d.privado
+        ? [h('button', { class: 'btn btn--fantasma', type: 'button', onclick: () => { cerrarModal(info); M.irANota(d.grupo.replace(/^lim:/, '')); } }, icono('open_in_new'), 'Ir a la tarjeta')]
+        : d.grupo
         ? [h('button', { class: 'btn btn--fantasma', type: 'button', onclick: () => { cerrarModal(info); M.irAlPlan(d.grupo); } }, icono('open_in_new'), 'Ir al plan')]
         : [h('button', { class: 'btn btn--fantasma', type: 'button', onclick: () => editar(d) }, icono('edit'), 'Editar')];
       acciones.unshift(h('button', { class: 'btn btn--fantasma', type: 'button', onclick: () => compartir(d, hoy) }, icono('content_copy'), 'Copiar'));   // [v4.4.0] copia el texto (ya no abre el menú de compartir del celular)
       const t = h('article', { class: 'calv__tarjeta-dia' + (exp ? ' calv__tarjeta-dia--exp' : ''), 'data-autor': d.autor || null },   // v3.2: data-autor = el resaltado de la descripción lleva el color de quien creó la fecha
 
         h('div', { class: 'calv__tarjeta-cab' }, h('span', { class: 'calv__tarjeta-icono' }, icono(cat1.icono, true)),
-          h('div', { class: 'calv__tarjeta-tit' }, h('h3', { text: d.nombre }), h('span', { class: 'calv__tarjeta-cuando', text: `${cuando(d, hoy)} · ${d.recurrente ? 'se repite cada año' : 'una sola vez'}` })),
+          h('div', { class: 'calv__tarjeta-tit' }, h('h3', {}, d.privado ? h('span', { class: 'cal-privado', title: 'Privado: solo lo ves tú', 'aria-label': 'Privado' }, icono('lock')) : null, d.nombre), h('span', { class: 'calv__tarjeta-cuando', text: `${cuando(d, hoy)} · ${d.recurrente ? 'se repite cada año' : 'una sola vez'}` })),
           h('span', { class: 'calv__cuenta' + (cu.startsWith('¡') ? ' calv__cuenta--ya' : ''), text: cu })),
         h('div', { class: 'calv__tarjeta-datos' },
           h('span', { class: 'calv__dato' }, icono(cat1.icono), cat1.nombre),
           h('span', { class: 'calv__dato' }, icono('notifications_active'), aviso),
-          d.grupo ? h('span', { class: 'calv__dato' }, icono('link'), 'Ligado a un plan') : null),
+          d.privado ? h('span', { class: 'calv__dato' }, icono('lock'), 'Privado: solo lo ves tú') : d.grupo ? h('span', { class: 'calv__dato' }, icono('link'), 'Ligado a un plan') : null),
         d.descripcion ? md(d.descripcion, 'calv__desc') : null,
         h('div', { class: 'calv__tarjeta-acciones' }, ...acciones));
       t.style.setProperty('--c', colorDe(d));

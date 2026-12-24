@@ -214,7 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (res.status === 401 && ruta !== '/login') { yo = null; mostrarAcceso(); }
     if (!res.ok) throw Object.assign(new Error(datos.error || `Error ${res.status}`), { status: res.status });
     /* [v3.5] Logros: después de cualquier cosa que se guarda en el servidor (publicar, comentar, dar corazón, borrar…) se pregunta si se desbloqueó algo. */
-    if (metodo !== 'GET' && !ruta.startsWith('/logros') && !ruta.startsWith('/uso') && !ruta.startsWith('/login')) { try { extras.revisarLogros(); } catch (e) { /* extras todavía no está listo o no existe */ } }
+    if (metodo !== 'GET' && !ruta.startsWith('/logros') && !ruta.startsWith('/uso') && !ruta.startsWith('/login') && !ruta.startsWith('/notas')) { try { extras.revisarLogros(); } catch (e) { /* extras todavía no está listo o no existe */ } }
     return datos;
   }
 
@@ -250,6 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function cerrarModal(el) {
     if (el.hidden) return;
+    if (el.id === 'modalNuevo') destinoNotas = null;                  // [v4.9.0] el formulario deja de ser el de Notas al cerrarse (lo que se envió ya quedó guardado en "dn")
     if (el._enHistoria) {
       el._enHistoria = false;
       const k = pasosPendientes.indexOf(el);
@@ -300,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if ([...document.querySelectorAll('textarea.comentar__campo')].some((t) => t.value.trim())) return true;
     const frase = document.querySelector('.perfil__frase-caja--edita textarea');
     if (frase && frase.value.trim() !== (perfVista.frases[perfilVer] || '')) return true;
-    return pendientes.length > 0 || perfPend.length > 0;
+    return pendientes.length > 0 || perfPend.length > 0 || (!!notas && notas.hayPendientes());   // [v4.9.0] + acciones de Notas que el servidor todavía no confirmó
   }
   window.addEventListener('beforeunload', (e) => { if (hayProgresoSinGuardar()) { e.preventDefault(); e.returnValue = ''; } });
   /* Botón "atrás": el navegador ya quitó el paso del historial; si hay cambios y la persona decide quedarse, se vuelve a poner */
@@ -432,6 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('app').inert = true; $('btnNuevo').hidden = true; $('btnYo').hidden = true; $('btnNotif').hidden = true; $('btnCalendario').hidden = true;   // v2.5: sin sesión no hay campanita (v3.0: ni calendario)
     noLeidas = 0; pintarContador(); cerrarModal($('modalNotif'));
     if (deudas) deudas.alCerrarSesion();                                    // [v4.1.0] Deudas: se descarta lo de esta sesión
+    if (notas) notas.alCerrarSesion();                                      // [v4.9.0] Notas: lo privado de esta sesión no queda en pantalla ni en memoria
     if (extras) extras.alCerrarSesion();                                   // [v3.4] se deja de registrar el uso y se limpian los avisos de arriba
     document.documentElement.removeAttribute('data-yo');
     let ultimo = 'M'; try { ultimo = localStorage.getItem('muro_quien') === 'xB' ? 'xB' : 'M'; } catch (e) { /* sin almacenamiento */ }
@@ -516,6 +518,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btnNotif').hidden = false; $('btnCalendario').hidden = false; sincronizarPush();
     if (cal) { cal.reiniciar(); cal.cargar(); }
     if (deudas) deudas.alIniciarSesion();                                   // [v4.1.0] Deudas: arranca limpio para quien entra
+    if (notas) notas.alIniciarSesion();                                     // [v4.9.0] Notas: arranca limpio para quien entra
     if (extras) extras.alIniciarSesion();                                  // [v3.4] registro de uso, cumpleaños y banner
     if (Tema.actual() === 'claro') logroEvento('tema_claro');             // [v3.5] FLASHBANG también si la sesión se abre con el tema ya en claro
     $('ajustesPunto').hidden = true; revisarPuntoNovedad();                // v3.0: puntito si hay una actualización sin ver                         // v3.0: las fechas del calendario (también las usa el selector de días de un plan)
@@ -805,7 +808,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (recargar) cargar();                                              // se vuelve a lo que dice el servidor
   }
   /* Acción rápida sobre una publicación: corazón, voto, tildar, comentar, borrar comentario */
-  function accion(p, cuerpo) { encolar({ k: 'accion', id: p.id, cuerpo }); }
+  function accion(p, cuerpo) { if (p._nota) { if (notas) notas.accion(p, cuerpo); return; } encolar({ k: 'accion', id: p.id, cuerpo }); }   // [v4.9.0] en Notas solo hay votos (los corazones y comentarios son del muro)
   /* [v3.4] Fijar una publicación: queda arriba del muro para los dos (máximo 3 a la vez, igual que en el servidor); tocar otra vez la suelta */
   const LIM_FIJADAS = 3;
   function fijar(p) {
@@ -851,6 +854,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (l.length >= SPAM_TOQUES) { toquesCasilla.delete(k); logroEvento('spamer'); } else toquesCasilla.set(k, l);
   }
   function tocarItem(p, indice, hecho) {
+    if (p._nota) { if (notas) notas.tocarItem(p, indice, hecho); return; }   // [v4.9.0] una tarjeta de Notas (privada) tilda por su propio camino: no es una publicación del muro
     contarSpam(p.id, indice);                                            // [v3.6.0] logro Spamer
     let e = itemsPend.get(p.id);
     if (!e) { e = { cambios: new Map(), timer: 0, quien: yo, sesion }; itemsPend.set(p.id, e); }
@@ -879,6 +883,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const ESPERA_DIA = 600;
   const planesPend = new Map();   // id de publicación → { local: estado de días en pantalla, ops: toques sin enviar, timer, enVuelo }
   function tocarDia(p, fecha) {
+    if (p._nota) { if (notas) notas.tocarDia(p, fecha); return; }              // [v4.9.0] ídem: el día de un plan de Notas se cambia en Notas
     let e = planesPend.get(p.id);
     if (!e) { e = { local: clonarDias(p.datos), ops: [], timer: 0, enVuelo: false }; planesPend.set(p.id, e); }
     if (!e.local.dias.some((x) => x.f === fecha)) return;
@@ -1130,7 +1135,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (descripcion && descArriba) partes.push(descripcion);
 
     if (p.tipo === 'foto') {
-      const src = fotosLocales.get(p.id) || `/api/imagen/${p.id}`;      // v2.7: una foto recién subida se ve con la copia local, sin pedirla al servidor
+      const src = fotosLocales.get(p.id) || (p._nota ? `/api/notas/foto/${p.id}` : `/api/imagen/${p.id}`);      // [v4.9.0] las fotos de Notas se piden a su propia dirección (privada) · v2.7: una foto recién subida se ve con la copia local, sin pedirla al servidor
       const img = h('img', { class: 'post__foto', src, alt: p.titulo || p.texto || 'Foto', loading: 'lazy', decoding: 'async', onclick: () => abrirVisor(src, p.titulo || p.texto) });
       if (d.w && d.h) img.style.aspectRatio = `${d.w} / ${d.h}`;       // reserva el alto: el muro no "salta" al cargar la foto
       partes.push(img);
@@ -1191,7 +1196,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const d = p.datos;
     if (!Array.isArray(d.imgs) || !d.imgs.length) return null;
     return h('div', { class: `plan__imgs plan__imgs--${Math.min(d.imgs.length, 4)}` }, d.imgs.map((i) => {
-      const src = fotosLocales.get(i.id) || `/api/planes/imagen/${i.id}`;
+      const src = fotosLocales.get(i.id) || (p._nota ? `/api/notas/img/${i.id}` : `/api/planes/imagen/${i.id}`);   // [v4.9.0] las imágenes de una tarjeta de Notas son privadas (otra dirección)
       const img = h('img', { class: 'plan__img', src, alt: `Imagen de la publicación ${p.titulo || ''}`.trim(), loading: 'lazy', decoding: 'async', draggable: 'false' });
       if (d.imgs.length === 1 && i.w && i.h) img.style.aspectRatio = `${i.w} / ${i.h}`;   // reserva el alto: el muro no "salta" al cargar
       return h('button', { class: 'plan__img-btn', type: 'button', 'aria-label': 'Ver la imagen en grande', onclick: () => abrirVisor(src, p.titulo || 'Imagen') }, img);
@@ -1714,6 +1719,31 @@ document.addEventListener('DOMContentLoaded', () => {
   let editando = null;                    // publicación que se está editando (null = publicación nueva)
   let foto = null;                        // { dataUrl, w, h } de la foto elegida
   let catsElegidas = new Set();           // v2.1: ids de las categorías marcadas en el formulario (vacío = "sin categoría")
+  /* [v4.9.0] MODO NOTAS del formulario: el mismo formulario de "Nueva publicación" sirve para las tarjetas de Notas. destinoNotas = null (publicación del muro) o
+     { columna, tarjeta } (columna donde se crea · tarjeta que se edita, si la hay). En ese modo se esconden categorías y "los 2 pueden editar", la fecha límite vale para
+     todos los tipos y aparece la etiqueta de color; al enviar, la tarjeta va a Notas (privada) y no al muro. Se apaga solo al cerrarse la ventana (cerrarModal). */
+  let destinoNotas = null, etiquetaElegida = 0;
+  const ETIQUETAS = ['Rojo', 'Naranja', 'Amarillo', 'Verde', 'Celeste', 'Azul', 'Violeta', 'Rosa'];
+  /* Botones de la etiqueta de color: el primero es "sin etiqueta"; los demás, uno por color (8) */
+  function pintarEtiquetas() {
+    $('etqLista').querySelectorAll('.etq').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.etq) === etiquetaElegida)));
+  }
+  $('etqLista').append(...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => h('button', { class: 'etq' + (n ? '' : ' etq--ninguna'), type: 'button', role: 'radio', 'aria-checked': 'false', 'data-etq': n,
+    title: n ? ETIQUETAS[n - 1] : 'Sin etiqueta', 'aria-label': n ? `Etiqueta ${ETIQUETAS[n - 1].toLowerCase()}` : 'Sin etiqueta', onclick: () => { etiquetaElegida = n; pintarEtiquetas(); } }, icono(n ? 'check' : 'block'))));
+  /* Acomoda el formulario al modo Notas (se llama justo después de abrirlo; elegirTipo también respeta destinoNotas) */
+  function aplicarModoNotas() {
+    const t = destinoNotas && destinoNotas.tarjeta;
+    $('nuevoTitulo').textContent = t ? `Editar ${TIPOS[t.tipo].nombre.toLowerCase()} de Notas` : 'Nueva tarjeta en Notas'; $('textoPublicar').textContent = t ? 'Guardar' : 'Añadir';
+    $('campoCategorias').hidden = true; ponerCompartido(false, false);
+    $('campoLimite').hidden = false; $('ayudaLimite').textContent = 'Aparece en tu calendario (solo lo ves tú) y la tarjeta se marca cuando pasa. En listas y encuestas, pasada esa fecha se ve "Expirado".';
+    $('campoEtiqueta').hidden = false; etiquetaElegida = t ? (t.etiqueta || 0) : 0; pintarEtiquetas();
+    $('listaLimite').value = t && t.vence ? t.vence : '';   // (el selector de fecha propio se entera solo del cambio de valor)
+    pintarPlanImgs();                                                   // las imágenes de la tarjeta (si se edita) se piden a la dirección privada
+    marcarLimpio('modalNuevo');
+  }
+  /* Abre el formulario para una tarjeta nueva en una columna de Notas / para editar una tarjeta de Notas */
+  function abrirNuevaTarjeta(columnaId) { destinoNotas = { columna: columnaId, tarjeta: null }; abrirNuevo(); aplicarModoNotas(); }
+  function abrirEditarTarjeta(t) { destinoNotas = { columna: t.columna, tarjeta: t }; abrirEditor(t); aplicarModoNotas(); }
 
   /* Botones de tipo (Nota, Lista, Encuesta, Foto, Link, Plan) */
   Object.entries(TIPOS).forEach(([clave, t]) => $('tiposNuevo').append(
@@ -1764,7 +1794,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if ($('campoAvisoPlan')) $('campoAvisoPlan').hidden = tipo !== 'plan';   // [v4.0.0] el selector de aviso solo se ve en los planes
     if ($('campoPlan')) $('campoPlan').hidden = tipo !== 'plan';   // v2.4.1: tolera un index.html viejo sin el campo del plan                              // v2.3: calendario de días + hora y lugar opcionales
     if (tipo === 'plan') { pintarCalendario(); if (cal) cal.cargar().then(pintarCalendario); }   // v3.0: se vuelven a pedir las fechas importantes para marcarlas en el selector de días
-    $('campoLimite').hidden = !['lista', 'encuesta'].includes(tipo);       // v3.0: fecha límite opcional (lista y encuesta)
+    $('campoLimite').hidden = !destinoNotas && !['lista', 'encuesta'].includes(tipo);       // v3.0: fecha límite opcional (lista y encuesta) · [v4.9.0] en Notas la fecha límite vale para todos los tipos
     $('filasItems').classList.toggle('filas--sinresp', esEnc);              // v3.0: las opciones de una encuesta no tienen responsable
     $('campoItems').hidden = !['lista', 'encuesta'].includes(tipo) || (tipo === 'encuesta' && !!editando);   // v2.7: al editar una encuesta solo cambian la pregunta y la descripción (las opciones y votos no se tocan)
     $('etiquetaItems').textContent = esEnc ? 'Opciones (mínimo 2)' : 'Elementos de la lista';
@@ -1839,7 +1869,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* Abre el formulario vacío (publicación nueva) */
+  function salirModoNotas() {            // [v4.9.0] el formulario vuelve a ser el del muro (categorías, "los 2 pueden editar", sin etiqueta)
+    $('campoCategorias').hidden = false; $('campoEtiqueta').hidden = true; etiquetaElegida = 0;
+    $('ayudaLimite').textContent = 'Pasada esa fecha la tarjeta se ve "Expirado" (y la encuesta ya no se puede votar).';
+  }
   function abrirNuevo() {
+    if (!destinoNotas) salirModoNotas();
     editando = null; foto = null;
     formNuevo.reset(); $('filasItems').replaceChildren(); $('fotoPrevia').hidden = true; $('textoFoto').textContent = 'Elegir o tomar una foto';
     $('nuevoTitulo').textContent = 'Nueva publicación'; $('textoPublicar').textContent = 'Publicar';
@@ -1853,6 +1888,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   /* Abre el formulario con los datos de una publicación propia para editarla */
   function abrirEditor(p) {
+    if (!destinoNotas) salirModoNotas();
     editando = p; foto = null;
     formNuevo.reset(); $('filasItems').replaceChildren(); $('fotoPrevia').hidden = true;
     $('nuevoTitulo').textContent = `Editar ${TIPOS[p.tipo].nombre.toLowerCase()}`; $('textoPublicar').textContent = 'Guardar';
@@ -1872,7 +1908,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* [v3.3] Interruptor "los 2 pueden editar" del formulario: valor (activado o no) y si se muestra (solo al crear o si la publicación es propia) */
   function ponerCompartido(activo, visible) { $('switchCompartido').setAttribute('aria-checked', String(!!activo)); $('compartirCaja').hidden = !visible; }
   $('switchCompartido').addEventListener('click', () => { const b = $('switchCompartido'); b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); });
-  $('btnNuevo').addEventListener('click', () => (vista === 'perfiles' ? abrirEntrada() : vista === 'calendario' ? cal.nuevo() : vista === 'ideas' ? extras.nuevaIdea() : vista === 'deudas' && deudas ? deudas.nuevo('deuda') : abrirNuevo()));   // [v4.1.0] en Deudas el + anota una deuda
+  $('btnNuevo').addEventListener('click', () => (vista === 'notas' && notas ? notas.nuevaTarjeta() : vista === 'perfiles' ? abrirEntrada() : vista === 'calendario' ? cal.nuevo() : vista === 'ideas' ? extras.nuevaIdea() : vista === 'deudas' && deudas ? deudas.nuevo('deuda') : abrirNuevo()));   // [v4.1.0] en Deudas el + anota una deuda
   //   // [v3.4] en ¿Qué hacemos hoy? el + lleva al campo de la idea   // v3.0: en el calendario el + agrega una fecha   // v2.8: en la pestaña "Perfiles" el + añade una entrada al perfil que se está viendo
   document.querySelectorAll('#modalNuevo [data-cerrar]').forEach((b) => b.addEventListener('click', () => intentarCerrar($('modalNuevo'))));   // v3.0: pregunta si hay cambios sin guardar
   $('modalNuevo').addEventListener('mousedown', (e) => { if (e.target === $('modalNuevo')) intentarCerrar($('modalNuevo')); });   // clic afuera = cerrar
@@ -2496,7 +2532,7 @@ document.addEventListener('DOMContentLoaded', () => {
      Para qué sirve: acompañar un plan con fotos (el lugar, una reserva, una idea…). */
   const LIM_PLAN_IMGS = 4;
   let planImgs = [], planQuitar = [], planProcesando = 0;
-  const srcPlanImg = (i) => i.dataUrl || fotosLocales.get(i.id) || `/api/planes/imagen/${i.id}`;
+  const srcPlanImg = (i) => i.dataUrl || fotosLocales.get(i.id) || (destinoNotas ? `/api/notas/img/${i.id}` : `/api/planes/imagen/${i.id}`);   // [v4.9.0] al editar una tarjeta de Notas sus imágenes vienen de la dirección privada
   function pintarPlanImgs() {
     $('planImgs').replaceChildren(...planImgs.map((i) => h('div', { class: 'ent-img' },
       h('img', { src: srcPlanImg(i), alt: '', draggable: 'false' }),
@@ -2561,6 +2597,16 @@ document.addEventListener('DOMContentLoaded', () => {
       cuerpo.imagen = foto.dataUrl; cuerpo.datos.w = foto.w; cuerpo.datos.h = foto.h;
     }
 
+    /* [v4.9.0] MODO NOTAS: la tarjeta va a Notas (privada), no al muro: sin categorías ni "los 2 pueden editar"; con etiqueta de color y fecha límite (vence).
+       En listas y encuestas el servidor usa "vence" como su fecha límite de siempre. */
+    if (destinoNotas) {
+      const dn = destinoNotas, enviar = { ...cuerpo, etiqueta: etiquetaElegida, vence: $('listaLimite').value || '' };
+      delete enviar.categorias; delete enviar.compartido;
+      const f = tipo === 'foto' && !editando ? foto : null;
+      cerrarModal($('modalNuevo'));
+      if (notas) notas.guardarTarjeta({ columna: dn.columna, tarjeta: dn.tarjeta, cuerpo: enviar, foto: f });
+      return;
+    }
     /* v2.7: se publica / guarda AL INSTANTE: la ventana se cierra y la publicación ya aparece en el muro; el servidor la recibe en segundo plano.
        Si lo rechaza, la publicación desaparece, sale un aviso de error y esta ventana se vuelve a abrir con lo que habías escrito (restaurarFormulario). */
     const form = { cuerpo: clon(cuerpo), foto: tipo === 'foto' && !editando ? foto : null };
@@ -2607,7 +2653,7 @@ document.addEventListener('DOMContentLoaded', () => {
   instantaneas.modalNuevo = () => JSON.stringify([
     $('nuevoTituloCampo').value, $('nuevoTexto').value, $('nuevoUrl').value, [...$('filasItems').querySelectorAll('textarea')].map((i) => i.value),
     $('planHora') ? $('planHora').value : '', $('planLugar') ? $('planLugar').value : '', $('planAviso') ? $('planAviso').value : '', formDias, foto ? foto.dataUrl.length : 0, planImgs.map((i) => i.id), planQuitar, [...catsElegidas].sort(),
-    [...$('filasItems').children].map((f) => f._para || ''), $('listaLimite') ? $('listaLimite').value : '', $('switchCompartido').getAttribute('aria-checked')]);   // [v3.3] + interruptor
+    [...$('filasItems').children].map((f) => f._para || ''), $('listaLimite') ? $('listaLimite').value : '', $('switchCompartido').getAttribute('aria-checked'), etiquetaElegida]);   // [v3.3] + interruptor
   instantaneas.modalCategoria = () => JSON.stringify([$('catNombre').value, iconoCat]);
   instantaneas.modalEntrada = () => JSON.stringify([$('entTituloCampo').value, $('entTexto').value, entIcono, entImgs.map((i) => i.id)]);
 
@@ -2626,6 +2672,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (!$('modalDiaInfo').hidden) cerrarModal($('modalDiaInfo'));       // v3.0: detalle de una fecha
     else if (!$('modalDeuda').hidden) intentarCerrar($('modalDeuda'));       // [v4.1.0] ventana de Deudas (pregunta si hay cambios)
     else if (!$('modalEntrada').hidden) intentarCerrar($('modalEntrada'));      // v2.8: ventana de entrada de perfil (v3.0: pregunta si hay cambios)
+    else if (!$('modalNombre').hidden) cerrarModal($('modalNombre'));          // [v4.9.0] ventana para nombrar un tablero o una columna de Notas
     else if (!$('modalNuevo').hidden) intentarCerrar($('modalNuevo'));
   });
 
@@ -2710,6 +2757,8 @@ document.addEventListener('DOMContentLoaded', () => {
     yo: () => yo, hoy: hoyISO,
     /* "Ir al plan" desde una fecha ligada: vuelve al muro y lleva a la publicación */
     irAlPlan: (id) => { mostrarVista('muro'); setTimeout(() => irAPost(id), 60); },
+    /* [v4.9.0] "Ir a la tarjeta" desde un día privado: abre Notas, el tablero de esa tarjeta y la resalta */
+    irANota: (id) => { mostrarVista('notas'); if (notas) setTimeout(() => notas.irATarjeta(id), 60); },
   }) : null;
   $('btnCalendario').addEventListener('click', () => mostrarVista('calendario'));
   /* ----- [v3.4] EXTRAS: cumpleaños, banner de días importantes, "Un día como hoy", Estadísticas, Álbum, ¿Qué hacemos hoy? y registro de uso -----
@@ -2739,6 +2788,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const deudas = window.Deudas ? window.Deudas.iniciar({
     h, $, icono, api, avisar, avatar, uuid, confirmar, abrirVisor, falta: faltaCampo, abrirModal, cerrarModal, intentarCerrar, instantaneas, md, comprimir: comprimirFoto,
     yo: () => yo, anim: () => Prefs.anim,
+  }) : null;
+  /* ----- [v4.9.0] NOTAS: tablero privado estilo Trello (js/notas.js) -----
+     Qué hace: se le entrega lo que necesita (puente): las herramientas para dibujar, el formulario de publicar (en "modo Notas") y las reglas locales de listas, días y votos.
+     Para qué sirve: que cada persona tenga sus tableros con columnas y tarjetas que la otra no ve. */
+  const notas = window.Notas ? window.Notas.iniciar({
+    h, $, icono, api, avisar, uuid, confirmar, abrirModal, cerrarModal, falta: faltaCampo,
+    yo: () => yo, tipos: TIPOS, hoyISO, expirado, cuerpoPost, fotosLocales, clonarDias, siguienteEstadoDia, ponerEstadoDiaLocal,
+    postLocal: (id, cuerpo, quien, t) => postLocal({ id, cuerpo, quien, t }),               // la tarjeta nueva tal como la armará el servidor
+    aplicarEdicion: (p, cuerpo, t) => aplicarEdicion(p, { cuerpo, t }, []),                  // la tarjeta editada (sin categorías)
+    nuevaTarjeta: (columnaId) => abrirNuevaTarjeta(columnaId), editarTarjeta: (t) => abrirEditarTarjeta(t),
+    alCambiarDias: () => { if (cal) cal.cargar(); },                                         // los días privados del calendario cambiaron: se vuelven a pedir
   }) : null;
   if (cal && extras) cal.alCambiarDias(extras.alCambiarDias);
   /* ----- [v4.4.0] WIDGETS de la portada (js/widgets.js) -----
@@ -2771,9 +2831,11 @@ document.addEventListener('DOMContentLoaded', () => {
       else if (destino === 'widgets') { if (widgets) widgets.abrirPanel(); }   // ventana para elegir y ordenar los widgets
       else if (destino === 'novedades') abrirNovedades();                      // historial de novedades
       else if (destino === 'notificaciones') $('btnNotif').click();            // panel de la campanita
-      else mostrarVista(destino);                                              // muro, calendario, estadisticas, album, ideas, deudas, logros
+      else mostrarVista(destino);                                              // muro, calendario, estadisticas, notas, album, ideas, deudas, logros
     },
   }) : null;
+  /* [v4.9.0] Ajustes → Estadísticas (antes era un acceso rápido de la portada): cierra el menú y abre la misma pantalla de siempre */
+  $('btnEstadisticas').addEventListener('click', () => { cerrarAjustes(); mostrarVista('estadisticas'); });
   if (faq) $('btnFaq').addEventListener('click', () => { cerrarAjustes(); faq.abrir(); });   // Ajustes → Preguntas frecuentes
   else $('btnFaq').hidden = true;
   /* [v3.4] Accesos rápidos de la portada: Estadísticas, Álbum y ¿Qué hacemos hoy? */
@@ -2804,11 +2866,13 @@ document.addEventListener('DOMContentLoaded', () => {
     $('vistaPerfiles').hidden = v !== 'perfiles';
     $('vistaCalendario').hidden = v !== 'calendario';                  // v3.0: vista del calendario de amor
     if (deudas) { if (v === 'deudas') deudas.mostrar(); else deudas.ocultar(); }   // [v4.1.0] Deudas: se arma y se refresca solo mientras está a la vista
+    $('vistaNotas').hidden = v !== 'notas';                            // [v4.9.0] Notas: tablero privado (se arma y se refresca solo mientras está a la vista)
+    if (notas) { if (v === 'notas') notas.mostrar(); else notas.ocultar(); }
     /* [v3.4] vistas nuevas (Estadísticas, Álbum, Ideas): extras.js muestra la que corresponde y esconde las demás */
     if (extras) { if (VISTAS_EXTRA.includes(v)) extras.mostrar(v); else extras.ocultar(); }
     if (cal && v !== 'calendario') cal.cerrarFlota();
     document.querySelectorAll('#filtroTipos .chip').forEach((x) => x.classList.toggle('chip--activo', v === 'perfiles' ? x === chipPerfiles : x !== chipPerfiles && x.dataset.tipo === filtro.tipo));
-    $('btnNuevo').setAttribute('aria-label', v === 'perfiles' ? 'Nueva entrada en el perfil' : v === 'calendario' ? 'Nueva fecha' : v === 'ideas' ? 'Nueva idea' : v === 'deudas' ? 'Anotar una deuda' : 'Nueva publicación');
+    $('btnNuevo').setAttribute('aria-label', v === 'perfiles' ? 'Nueva entrada en el perfil' : v === 'calendario' ? 'Nueva fecha' : v === 'ideas' ? 'Nueva idea' : v === 'deudas' ? 'Anotar una deuda' : v === 'notas' ? 'Nueva tarjeta' : 'Nueva publicación');
     if (v === 'perfiles') { marcarSelector(); pintarPerfil(); cargarPerfiles(); }
     if (v === 'calendario' && cal) { cal.mostrar(); window.scrollTo({ top: 0 }); }   // v3.0
   }
@@ -3277,7 +3341,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const r = await api('/yo');
       iniciarSesion(r.quien);
-      if (['calendario', 'deudas', 'album', 'ideas', 'estadisticas'].includes(vistaPendiente)) mostrarVista(vistaPendiente); else if (vistaPendiente === 'novedades') abrirNovedades(); else if (vistaPendiente === 'nueva') abrirNuevo();   /* [v4.4.0] también los accesos directos del ícono de la app (manifest "shortcuts"): Álbum, ¿Qué hacemos hoy?, Estadísticas y "nueva publicación" */   // [v4.1.0] + Deudas   // v3.0: la app se abrió desde un aviso del calendario o de novedades
+      if (['calendario', 'deudas', 'album', 'ideas', 'estadisticas', 'notas'].includes(vistaPendiente)) mostrarVista(vistaPendiente); else if (vistaPendiente === 'novedades') abrirNovedades(); else if (vistaPendiente === 'nueva') abrirNuevo();   /* [v4.4.0] también los accesos directos del ícono de la app (manifest "shortcuts"): Álbum, ¿Qué hacemos hoy?, Estadísticas y "nueva publicación" */   // [v4.1.0] + Deudas   // v3.0: la app se abrió desde un aviso del calendario o de novedades
     } catch (e) {
       if (e.status === 401) { $('cargando').hidden = true; mostrarAcceso(); }
       else {                                                              // sin conexión: si ya había sesión, se muestra lo último guardado

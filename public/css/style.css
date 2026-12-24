@@ -2788,3 +2788,141 @@ html[data-anim="ninguna"] .wg-entra, html[data-anim="ninguna"] .wg-cambio { anim
 .mur__ir { position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; background: var(--color-visor); color: var(--color-sobre-visor); border-radius: 50%; }
 .mur__ir .material-symbols-rounded { font-size: 17px; }
 
+/* ============================================================
+   [v4.8.0] MODO SIN CONEXIÓN — aviso "Sin conexión" (js/offline.js lo muestra/oculta según internet)
+   Qué hace: una píldora fija abajo y al centro con el ícono cloud_off, visible solo cuando no hay internet.
+   Para qué sirve: saber que lo que se ve es lo último guardado y que publicar o votar necesita conexión.
+   Colores: salen de variables (definidas aquí, en :root, a partir de las del tema: sirven en claro y oscuro).
+   ============================================================ */
+:root {
+  --off-fondo: color-mix(in srgb, var(--color-warning) 16%, var(--color-tarjeta));   /* fondo de la píldora: tarjeta con un toque de amarillo */
+  --off-borde: color-mix(in srgb, var(--color-warning) 55%, transparent);              /* contorno amarillo suave */
+  --off-texto: var(--color-texto);                                                     /* texto normal del tema */
+  --off-icono: var(--color-warning-texto);                                             /* ícono de la nube tachada */
+}
+.aviso-offline { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 35; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 110px); padding: 8px 14px; border-radius: 999px; background: var(--off-fondo); border: 1px solid var(--off-borde); color: var(--off-texto); font-family: var(--fuente-texto); font-size: 12.5px; line-height: 1.25; box-shadow: var(--sombra-tarjeta); animation: off-entra 0.28s ease both; pointer-events: none; }
+.aviso-offline[hidden] { display: none; }
+.aviso-offline .material-symbols-rounded { font-size: 18px; color: var(--off-icono); flex: none; }
+@keyframes off-entra { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ============================================================
+   [v4.9.0] NOTAS — tablero PRIVADO estilo Trello (js/notas.js)
+   Qué hace: varios tableros por persona; cada tablero tiene columnas que se deslizan en horizontal y, dentro de cada una, tarjetas (los mismos tipos que el
+   muro) que se arrastran entre columnas. Solo las ve su dueño.
+   Colores: TODOS salen de variables de :root (las etiquetas reutilizan los colores del calendario --dia-color-N); las tipografías son las de siempre (--fuente-*).
+   ============================================================ */
+:root {
+  --nota-etq-1: var(--dia-color-1);     /* etiqueta rojo */
+  --nota-etq-2: var(--dia-color-2);     /* etiqueta naranja */
+  --nota-etq-3: var(--dia-color-4);     /* etiqueta amarillo */
+  --nota-etq-4: var(--dia-color-6);     /* etiqueta verde */
+  --nota-etq-5: var(--dia-color-9);     /* etiqueta celeste */
+  --nota-etq-6: var(--dia-color-11);    /* etiqueta azul */
+  --nota-etq-7: var(--dia-color-13);    /* etiqueta violeta */
+  --nota-etq-8: var(--dia-color-16);    /* etiqueta rosa */
+  --nota-ancho-col: 304px;                                                                                      /* ancho de cada columna en pantallas grandes (en el celular es el 86 % de la pantalla) */
+  --nota-col-fondo: color-mix(in srgb, var(--color-fondo) 52%, var(--color-tarjeta));                           /* fondo de cada columna: un poco más oscuro que las tarjetas */
+  --nota-col-borde: color-mix(in srgb, var(--color-gris) 80%, transparent);                                     /* contorno de las columnas */
+  --nota-hueco: color-mix(in srgb, var(--yo) 16%, transparent);                                                 /* hueco punteado donde va a caer lo que se arrastra */
+  --nota-sombra-arrastre: 0 16px 38px color-mix(in srgb, var(--color-negro) 62%, transparent);                  /* sombra de la tarjeta mientras se arrastra */
+  --nota-menu-fondo: var(--color-tarjeta-2);                                                                    /* fondo del menú flotante de tarjetas y columnas */
+  --nota-vencida: var(--color-error-texto);                                                                     /* fecha límite que ya pasó */
+  --nota-vencida-fondo: var(--color-error-suave);
+}
+body[data-vista="notas"] [data-solo-muro] { display: none !important; }                  /* en Notas se esconden portada, filtros y muro */
+body[data-vista="notas"] #btnNotif { display: none !important; }                         /* la campanita se cambia por "volver al muro" */
+body[data-vista="notas"] #btnVolver { display: inline-flex; }
+
+/* Cabecera y pestañas de tableros */
+.notas__priv { display: inline-flex; align-items: center; gap: 4px; }
+.notas__priv .material-symbols-rounded { font-size: 15px; vertical-align: -3px; }
+.notas-tabs { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.notas-tab { flex: 0 0 auto; max-width: 220px; padding: 8px 14px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--radio-sm); border: 1px solid var(--color-gris); background: var(--color-tarjeta); color: var(--color-texto); font-family: var(--fuente-titulo); font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color var(--mov-rapido) var(--ease-suave), border-color var(--mov-rapido) var(--ease-suave); }
+.notas-tab > span:not(.material-symbols-rounded) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notas-tab .material-symbols-rounded { font-size: 18px; }
+.notas-tab:hover { background: var(--color-acento-suave); }
+.notas-tab--activo { background: var(--color-acento-suave); border-color: var(--yo); color: var(--yo-texto); }
+.notas-tab--nuevo { border-style: dashed; color: var(--color-texto-suave); background: transparent; }
+.notas-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
+
+/* El tablero: columnas en fila que se deslizan en horizontal */
+.notas-tablero { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; padding: 2px 2px 16px; margin: 0 -2px; scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.notas-tablero--arrastrando { scroll-snap-type: none; }                                  /* mientras se arrastra no se "imanta" a las columnas */
+.notas-col { flex: 0 0 min(86vw, var(--nota-ancho-col)); scroll-snap-align: start; display: flex; flex-direction: column; gap: 10px; padding: 10px; background: var(--nota-col-fondo); border: 1px solid var(--nota-col-borde); border-radius: var(--radio-lg); }
+.notas-col--hueco { opacity: .4; outline: 2px dashed var(--yo); outline-offset: -2px; }
+.notas-col__cab { display: flex; align-items: center; gap: 4px; }
+.notas-col__nombre { flex: 1; min-width: 0; margin: 0; font-family: var(--fuente-titulo); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.notas-col__n { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--color-acento-suave); color: var(--color-texto-suave); font-family: var(--fuente-hud); font-size: 12px; }
+.notas-col__lista { display: flex; flex-direction: column; gap: 10px; min-height: 12px; }
+.notas-col__nueva { display: flex; align-items: center; gap: 6px; width: 100%; padding: 9px 10px; border-radius: var(--radio-md); color: var(--color-texto-suave); font-size: 14px; text-align: left; transition: background-color var(--mov-rapido) var(--ease-suave), color var(--mov-rapido) var(--ease-suave); }
+.notas-col__nueva:hover { background: var(--color-acento-suave); color: var(--color-texto); }
+.notas-col__nueva .material-symbols-rounded { font-size: 20px; }
+.notas-col--nueva { flex: 0 0 min(86vw, var(--nota-ancho-col)); scroll-snap-align: start; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border: 2px dashed var(--color-gris); border-radius: var(--radio-lg); color: var(--color-texto-suave); font-family: var(--fuente-titulo); font-weight: 700; background: transparent; transition: background-color var(--mov-rapido) var(--ease-suave), border-color var(--mov-rapido) var(--ease-suave); }
+.notas-col--nueva:hover { background: var(--color-acento-suave); border-color: var(--yo); color: var(--color-texto); }
+.notas-vacio { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 18px; text-align: center; color: var(--color-texto-suave); }
+.notas-vacio > .material-symbols-rounded { font-size: 44px; color: var(--yo-texto); }
+
+/* Asas para arrastrar (el dedo / el mouse las toca; el resto de la tarjeta sigue funcionando normal) */
+.nota-asa { width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radio-sm); color: var(--color-texto-suave); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.nota-asa:hover { background: var(--color-acento-suave); color: var(--color-texto); }
+.nota-asa .material-symbols-rounded { font-size: 22px; }
+
+/* Tarjeta */
+.nota-tarjeta { --c: var(--color-acento); --c-texto: var(--color-acento-texto); position: relative; display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 12px; overflow: hidden; background: color-mix(in srgb, var(--c) 7%, var(--color-tarjeta)); border: 1.5px solid color-mix(in srgb, var(--c) 70%, transparent); border-radius: var(--radio-md); box-shadow: var(--sombra-tarjeta); }
+.nota-tarjeta[data-autor="M"] { --c: var(--color-m-vivo); --c-texto: var(--color-m-texto); --c-gradiente: var(--gradiente-m); }
+.nota-tarjeta[data-autor="xB"] { --c: var(--color-xb); --c-texto: var(--color-xb-texto); --c-gradiente: var(--gradiente-xb); }
+.nota-tarjeta.entra { animation: nuevo-sube var(--mov-medio) var(--ease-salida) backwards; }
+.nota-tarjeta--hueco { opacity: .38; outline: 2px dashed var(--yo); outline-offset: -2px; }
+.nota-tarjeta__etq { height: 6px; margin: 0 -12px 2px; background: var(--nota-etq, transparent); }                 /* franja de color de la etiqueta (arriba de la tarjeta) */
+.nota-tarjeta[data-etq="1"] { --nota-etq: var(--nota-etq-1); } .nota-tarjeta[data-etq="2"] { --nota-etq: var(--nota-etq-2); } .nota-tarjeta[data-etq="3"] { --nota-etq: var(--nota-etq-3); }
+.nota-tarjeta[data-etq="4"] { --nota-etq: var(--nota-etq-4); } .nota-tarjeta[data-etq="5"] { --nota-etq: var(--nota-etq-5); } .nota-tarjeta[data-etq="6"] { --nota-etq: var(--nota-etq-6); }
+.nota-tarjeta[data-etq="7"] { --nota-etq: var(--nota-etq-7); } .nota-tarjeta[data-etq="8"] { --nota-etq: var(--nota-etq-8); }
+.nota-tarjeta:not([data-etq]) .nota-tarjeta__etq, .nota-tarjeta[data-etq="0"] .nota-tarjeta__etq { display: none; }
+.nota-tarjeta:not([data-etq]), .nota-tarjeta[data-etq="0"] { padding-top: 4px; }
+.nota-tarjeta__barra { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+.nota-tarjeta__marcas { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.nota-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: var(--radio-sm); border: 1px solid var(--color-gris); background: var(--color-tarjeta-2); color: var(--color-texto-suave); font-family: var(--fuente-hud); font-size: 12px; line-height: 1.5; }
+.nota-chip .material-symbols-rounded { font-size: 15px; }
+.nota-chip--vencida { background: var(--nota-vencida-fondo); border-color: var(--nota-vencida); color: var(--nota-vencida); }
+.nota-tarjeta__cuerpo { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.nota-tarjeta[data-expirado] { --c: var(--color-exp); --c-texto: var(--color-exp-texto); --c-gradiente: linear-gradient(135deg, var(--color-exp), var(--color-exp-oscuro)); background: var(--color-exp-fondo); --color-completo: var(--color-exp-texto); --color-completo-texto: var(--color-exp-texto); --color-completo-suave: color-mix(in srgb, var(--color-exp) 30%, transparent); }
+.nota-tarjeta[data-expirado] .post__foto, .nota-tarjeta[data-expirado] .casilla, .nota-tarjeta[data-expirado] .dia { filter: grayscale(1); }
+.nota-tarjeta[data-expirado] .post__titulo, .nota-tarjeta[data-expirado] .post__texto { color: var(--color-exp-texto); }
+
+/* Lo que se arrastra: copia que sigue al dedo + el original queda como "hueco" */
+body.notas-arrastrando { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.nota-fantasma { position: fixed; z-index: 120; margin: 0; pointer-events: none; box-shadow: var(--nota-sombra-arrastre); transform: rotate(2.4deg) scale(1.02); opacity: .96; }
+.nota-fantasma.notas-col { background: var(--nota-col-fondo); }
+
+/* Menú flotante de tarjetas, columnas y tableros */
+.notas-menu { position: fixed; z-index: 95; min-width: 210px; max-width: min(300px, calc(100vw - 16px)); max-height: 70dvh; overflow: auto; display: flex; flex-direction: column; padding: 6px; background: var(--nota-menu-fondo); border: 1px solid var(--color-acento-borde); border-top: 2px solid var(--yo); border-radius: var(--radio-md); box-shadow: var(--sombra-tarjeta); animation: modal-entra-centro var(--mov-rapido) var(--ease-salida) backwards; overscroll-behavior: contain; }
+.notas-menu__op { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: var(--radio-sm); color: var(--color-texto); font-size: 14px; text-align: left; cursor: pointer; }
+.notas-menu__op:hover { background: var(--color-acento-suave); }
+.notas-menu__op .material-symbols-rounded { font-size: 20px; color: var(--yo-texto); flex: none; }
+.notas-menu__op--peligro, .notas-menu__op--peligro .material-symbols-rounded { color: var(--color-error-texto); }
+.notas-menu__op:disabled { opacity: .45; cursor: default; }
+.notas-menu__titulo { padding: 6px 10px 4px; color: var(--color-texto-suave); font-family: var(--fuente-hud); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+
+/* Etiqueta de color en el formulario de la tarjeta */
+.etq-lista { display: flex; flex-wrap: wrap; gap: 10px; }
+.etq { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid transparent; background: var(--nota-etq, var(--color-tarjeta-2)); color: var(--color-blanco); cursor: pointer; transition: transform var(--mov-rapido) var(--ease-rebote), border-color var(--mov-rapido) var(--ease-suave); }
+.etq--ninguna { background: var(--color-tarjeta-2); border-color: var(--color-gris); color: var(--color-texto-suave); }
+.etq[data-etq="1"] { --nota-etq: var(--nota-etq-1); } .etq[data-etq="2"] { --nota-etq: var(--nota-etq-2); } .etq[data-etq="3"] { --nota-etq: var(--nota-etq-3); } .etq[data-etq="4"] { --nota-etq: var(--nota-etq-4); }
+.etq[data-etq="5"] { --nota-etq: var(--nota-etq-5); } .etq[data-etq="6"] { --nota-etq: var(--nota-etq-6); } .etq[data-etq="7"] { --nota-etq: var(--nota-etq-7); } .etq[data-etq="8"] { --nota-etq: var(--nota-etq-8); }
+.etq .material-symbols-rounded { font-size: 20px; visibility: hidden; }
+.etq[aria-checked="true"] { border-color: var(--color-texto); transform: scale(1.1); }
+.etq[aria-checked="true"] .material-symbols-rounded { visibility: visible; }
+.etq--ninguna .material-symbols-rounded { visibility: visible; }
+
+/* Día privado del calendario (candado) */
+.cal-privado { display: inline-flex; vertical-align: -3px; margin-right: 3px; }
+.cal-privado .material-symbols-rounded { font-size: 15px; }
+
+html[data-anim="reducidas"] .nota-tarjeta.entra, html[data-anim="reducidas"] .notas-menu { animation-duration: 1ms; }
+@media (min-width: 700px) { .notas-col { flex-basis: var(--nota-ancho-col); } .notas-col--nueva { flex-basis: var(--nota-ancho-col); } }
+
+/* [v4.9.0] Barra con las pestañas de tableros (se desplazan) + el menú del tablero; tarjeta que sale al borrarse; resaltado al llegar desde el calendario */
+.notas-barra { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.notas-barra > .notas-tabs { flex: 1; min-width: 0; }
+.nota-tarjeta.sale { animation: post-sale var(--mov-medio) var(--ease-entrada) forwards; pointer-events: none; }
+.nota-tarjeta.nota-tarjeta--resalta { animation: resaltar 1.2s var(--ease-suave) 2; }

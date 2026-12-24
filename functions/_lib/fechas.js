@@ -9,7 +9,7 @@
    Para qué sirve: ver todo en el calendario sin cargar los planes a mano y recibir avisos ("Faltan 3 días para…").
    ============================================================ */
 import { limpiar, fechaValida, hoyAR, aPost } from './comun.js';
-import { notificarATodos } from './notificar.js';
+import { notificarATodos, notificar } from './notificar.js';   // [v4.9.0] + notificar (avisos de días privados: solo a su dueño)
 import { FECHAS_SEMILLA } from './fechas_semilla.js';
 
 export const CATEGORIAS_DIA = ['pareja', 'cumpleanos', 'aniversario', 'feriado', 'otro'];   // las que se pueden elegir; 'plan' la ponen solo los días ligados a un plan
@@ -21,8 +21,9 @@ const ESTADO_TXT = { posible: 'Posible', ideal: 'Ideal', descartado: 'Descartado
 export const aDia = (r) => ({
   id: r.id, dia: r.dia, mes: r.mes, anio: r.anio, recurrente: r.anio == null, nombre: r.nombre, descripcion: r.descripcion || '', color: r.color,
   categoria: r.categoria, recordar: r.recordar, finDia: r.fin_dia, finMes: r.fin_dia ? (r.fin_mes || r.mes) : null, grupo: r.grupo || '', estado: r.estado || '', autor: r.autor || '',
+  privado: !!r.privado,   // [v4.9.0] true = día que salió de una tarjeta de Notas: solo lo ve su dueño (el servidor ya filtra; el navegador solo lo marca con un candado)
 });
-export const COLS_DIA = 'id, dia, mes, anio, nombre, descripcion, color, categoria, recordar, fin_dia, fin_mes, grupo, estado, autor';
+export const COLS_DIA = 'id, dia, mes, anio, nombre, descripcion, color, categoria, recordar, fin_dia, fin_mes, grupo, estado, autor, privado';
 
 const entero = (n, min, max) => (Number.isInteger(n) && n >= min && n <= max ? n : null);
 /* ¿Existe ese día en ese mes? (sin año se acepta el 29 de febrero) */
@@ -137,7 +138,10 @@ export async function enviarRecordatorios(ctx, db, hoy = hoyAR()) {
     const f = proximaFecha(r, hoy); if (!f) continue;
     const faltan = diasEntre(hoy, f);
     if (faltan < 0 || faltan > r.recordar) continue;
-    await notificarATodos(ctx, db, { tipo: 'fecha', post_id: r.grupo || null, texto: textoRecordatorio(r.nombre, faltan), clave: `dia:${r.id}:${f}:${faltan}`, ventana: 3 * 86400000 });
+    /* [v4.9.0] un día PRIVADO (salió de una tarjeta de Notas) avisa SOLO a su dueño y sin enlace a una publicación; los demás avisan a los dos */
+    const aviso = { tipo: 'fecha', post_id: r.privado ? null : (r.grupo || null), texto: textoRecordatorio(r.nombre, faltan), clave: `dia:${r.id}:${f}:${faltan}`, ventana: 3 * 86400000 };
+    if (r.privado) await notificar(ctx, db, { ...aviso, de: 'sistema', para: r.privado });
+    else await notificarATodos(ctx, db, aviso);
     n++;
   }
   return n;

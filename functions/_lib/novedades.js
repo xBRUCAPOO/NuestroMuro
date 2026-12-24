@@ -8,6 +8,16 @@
    ============================================================ */
 export const NOVEDADES = [
   {
+    // [v4.9.0] Entrada nueva: Notas (tablero privado estilo Trello) y Estadísticas pasa a Ajustes (qué hace: avisa a los dos y se ve en Ajustes → Novedades).
+    version: '4.9.0', fecha: '2026-12-23', titulo: 'Notas: tu tablero privado',
+    resumen: 'Nuevo tablero estilo Trello donde cada uno guarda sus propias tarjetas, y que solo ve quien las crea. Estadísticas pasó a Ajustes.',
+    items: [
+      { t: 'nuevo', texto: 'Notas: varios tableros con columnas que se deslizan hacia los costados y tarjetas (nota, lista, encuesta, link, plan o foto) que se arrastran para moverlas. Lo que escribes ahí lo ves solo tú.' },
+      { t: 'nuevo', texto: 'Etiquetas de color y fecha límite en cada tarjeta; los planes y fechas límite de Notas aparecen en tu calendario con un candado, visibles solo para ti.' },
+      { t: 'mejora', texto: 'Estadísticas ahora está en Ajustes; su lugar en la portada lo ocupa Notas.' }
+    ]
+  },
+  {
     // [v4.8.1] Entrada nueva: opción "Descargar en el celular" y arreglo del aviso de logros (qué hace: avisa a los dos y se ve en Ajustes → Novedades).
     version: '4.8.1', fecha: '2026-12-19', titulo: 'Tú eliges cuánto descargar en el celular',
     resumen: 'Nueva opción en Ajustes para decidir qué se guarda por adelantado y poder ver la app sin conexión: Todo, Solo texto o No.',

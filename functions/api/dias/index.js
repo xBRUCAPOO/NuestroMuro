@@ -9,15 +9,17 @@ import { aDia, COLS_DIA, validarDia, prepararDias, enviarRecordatorios } from '.
 import { notificar, recortar } from '../../_lib/notificar.js';
 import { revisar } from '../../_lib/logros.js';   // [v3.5] logros
 
-export async function onRequestGet({ request, env, waitUntil }) {
+export async function onRequestGet({ request, env, data, waitUntil }) {
   const db = await bd(env);
   await prepararDias(db);
   /* Respaldo de recordatorios: solo después de las 8:00 de Argentina (UTC-3) */
   if (new Date(Date.now() - 3 * 3600 * 1000).getUTCHours() >= 8 && waitUntil) waitUntil(enviarRecordatorios({ env, request, waitUntil }, db, hoyAR()).catch(() => {}));
-  const r = await db.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(actualizado), 0) AS m, COALESCE(SUM(actualizado), 0) AS s FROM dias_importantes').first();
-  const etag = `"d${r.n}-${r.m}-${r.s}"`, cab = { ETag: etag, 'Cache-Control': 'no-cache' };
+  /* [v4.9.0] Los días PRIVADOS (los que salen de las tarjetas de Notas) solo los ve su dueño: se piden los compartidos (privado IS NULL) + los propios.
+     El ETag también depende de quién pide, así que nunca se reutiliza el de la otra persona. */
+  const r = await db.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(actualizado), 0) AS m, COALESCE(SUM(actualizado), 0) AS s FROM dias_importantes WHERE privado IS NULL OR privado = ?').bind(data.quien).first();
+  const etag = `"d${data.quien}-${r.n}-${r.m}-${r.s}"`, cab = { ETag: etag, 'Cache-Control': 'no-cache' };
   if (request.headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers: cab });
-  const { results } = await db.prepare(`SELECT ${COLS_DIA} FROM dias_importantes ORDER BY mes, dia`).all();
+  const { results } = await db.prepare(`SELECT ${COLS_DIA} FROM dias_importantes WHERE privado IS NULL OR privado = ? ORDER BY mes, dia`).bind(data.quien).all();
   return json({ dias: results.map(aDia) }, 200, cab);
 }
 

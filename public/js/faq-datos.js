@@ -12,7 +12,7 @@
      { tip: '…' }                 → recuadro de consejo
      { aviso: '…' }               → recuadro de atención (algo que no se puede deshacer, un límite…)
    Dentro de cualquier texto: **negrita** y [[nombre_de_icono]] (dibuja ese icono de fonts.google.com/icons dentro de la frase, por ejemplo [[settings]]).
-   Destinos de "ir": muro, perfiles, calendario, estadisticas, album, ideas, deudas, logros, widgets, novedades, notificaciones.
+   Destinos de "ir": muro, perfiles, calendario, estadisticas, notas, album, ideas, deudas, logros, widgets, novedades, notificaciones.
    Se carga ANTES que js/faq.js, que lo lee desde window.FAQ_DATOS.
    ============================================================================================================ */
 (function () {
@@ -32,6 +32,7 @@
     { id: 'album', icono: 'photo_library', nombre: 'Álbum de fotos' },
     { id: 'ideas', icono: 'lightbulb', nombre: '¿Qué hacemos hoy?' },
     { id: 'deudas', icono: 'payments', nombre: 'Deudas' },
+    { id: 'notas', icono: 'sticky_note_2', nombre: 'Notas (tablero privado)' },   // [v4.9.0] sección nueva
     { id: 'stats', icono: 'monitoring', nombre: 'Estadísticas' },
     { id: 'logros', icono: 'emoji_events', nombre: 'Logros y rachas' },
     { id: 'avisos', icono: 'notifications', nombre: 'Notificaciones' },
@@ -77,14 +78,14 @@
     { c: 'inicio', q: '¿Dónde está cada cosa? (mapa de la app)', k: 'menú navegar secciones botones barra superior dónde encuentro',
       a: [{ lista: ['**Barra superior, a la izquierda:** instalar la app (si el navegador lo permite), la campanita [[notifications]] de notificaciones y el calendario [[calendar_month]].',
         '**Barra superior, a la derecha:** el engranaje [[settings]] de Ajustes y tu foto, que abre tu perfil.',
-        '**Portada:** el buscador del muro, los accesos rápidos (Estadísticas, Álbum, ¿Qué hacemos hoy? y Deudas), "Un día como hoy" y los widgets.',
+        '**Portada:** el buscador del muro, los accesos rápidos (Notas, Álbum, ¿Qué hacemos hoy? y Deudas), "Un día como hoy" y los widgets.',
         '**Filtros:** por tipo de publicación (y la pestaña Perfiles), por autor (Todos / M / xB) y por categoría.',
         '**El muro:** las publicaciones en columnas, de la más nueva a la más vieja (las fijadas van primero).',
         '**Botón +** flotante, abajo a la derecha: crea una publicación (o una entrada de perfil, una fecha, una idea o una deuda según la pantalla donde estés).',
         '**Pie de página:** la versión de la app y la fecha de la última actualización.'] }] },
 
     { c: 'inicio', q: '¿Cómo vuelvo al muro desde otra pantalla?', k: 'volver atrás regresar flecha salir',
-      a: ['Dentro de un perfil, del calendario o de cualquier sección (Álbum, Estadísticas, Ideas, Deudas, Logros) el botón de la barra superior se cambia por una flecha [[arrow_back]] **Volver al muro**. También funciona el botón **atrás** del celular o del navegador: vuelve al muro en lugar de salirse de la página.'] },
+      a: ['Dentro de un perfil, del calendario o de cualquier sección (Notas, Álbum, Estadísticas, Ideas, Deudas, Logros) el botón de la barra superior se cambia por una flecha [[arrow_back]] **Volver al muro**. También funciona el botón **atrás** del celular o del navegador: vuelve al muro en lugar de salirse de la página.'] },
 
     { c: 'inicio', q: '¿Qué pasa si cierro una ventana con cambios sin guardar?', k: 'descartar perder cambios confirmar cerrar cancelar esc',
       a: ['Si escribiste algo o cambiaste algo y cierras la ventana (con la X, **Cancelar**, tocando afuera, la tecla Esc o el botón atrás), la app te **pregunta antes de perderlo**. Si aceptas, se descarta; si cancelas, sigues donde estabas.',
@@ -390,7 +391,40 @@
     { c: 'deudas', q: '¿Qué hace el botón "Saldar"?', k: 'saldar a mano pagar todo cero',
       a: ['Cuando hay una deuda, aparece **Saldar $X**: con un toque se anota el pago que deja todo **a mano** (saldo en $0). Antes de hacerlo la app te explica quién paga y te pide confirmar. Debajo ves los **totales** de lo que debió y pagó cada uno.'] },
 
+    /* ===================================================== NOTAS (v4.9.0) ===================================================== */
+    { c: 'notas', q: '¿Qué es Notas?', k: 'notas tablero privado trello columnas tarjetas solo yo',
+      a: ['**Notas** [[sticky_note_2]] es tu **tablero privado**, al estilo Trello: tiene **columnas** con nombre que se deslizan hacia los costados y, dentro de cada una, **tarjetas** hacia abajo. Las tarjetas son como las publicaciones del muro (nota, lista, encuesta, link, plan o foto), pero **solo las ves tú**: la otra persona no ve tus tableros, ni tus tarjetas, ni sus imágenes.',
+        'Está en la portada, como primer acceso rápido.'],
+      ir: ['notas', 'Ir a Notas'] },
+
+    { c: 'notas', q: '¿Cómo creo un tablero, una columna y una tarjeta?', k: 'crear tablero columna tarjeta añadir nuevo',
+      a: [{ pasos: ['Entra a **Notas**. Arriba están las pestañas de tus **tableros**; toca **+** para crear uno (empieza vacío).',
+        'Toca **Añadir columna** y ponle nombre (por ejemplo "Por hacer", "En curso", "Listo").',
+        'En el pie de cada columna, toca **Añadir tarjeta**: se abre el mismo formulario del muro, con los mismos tipos y hasta 4 imágenes.'] },
+        'También funciona el botón **+** flotante: crea una tarjeta en la primera columna.'] },
+
+    { c: 'notas', q: '¿Cómo muevo tarjetas y columnas?', k: 'arrastrar mover mantener soltar orden columna tarjeta izquierda derecha',
+      a: ['Arrastra el **asa** [[drag_indicator]] de una tarjeta para cambiarla de lugar o pasarla a otra columna; las columnas se arrastran igual desde su encabezado. Mientras arrastras, el tablero se desplaza solo si llegas al borde. **Esc** cancela.',
+        'Si arrastrar te resulta incómodo, el menú [[more_vert]] de cada tarjeta tiene **Mover a…**, y el de cada columna **Mover a la izquierda / derecha**.'] },
+
+    { c: 'notas', q: '¿Para qué sirven las etiquetas de color y la fecha límite?', k: 'etiqueta color fecha límite vence vencida rojo',
+      a: ['Al crear o editar una tarjeta puedes elegir una **etiqueta de color** (8 colores) y una **fecha límite**. Cuando la fecha pasa, la tarjeta se marca en **rojo**.'] },
+
+    { c: 'notas', q: '¿Lo que pongo en Notas aparece en el calendario?', k: 'calendario notas privado candado plan fecha límite',
+      a: ['Sí, pero **solo en tu calendario**: los **días de un plan** y la **fecha límite** de cada tarjeta aparecen con un **candado** [[lock]]. La otra persona no los ve ni recibe avisos. Los recordatorios de esos días te llegan **solo a ti**.',
+        'Desde el día privado, **Ir a la tarjeta** abre Notas en esa tarjeta. Si borras la tarjeta, sus días del calendario se borran también.'] },
+
+    { c: 'notas', q: '¿Notas cuenta para logros, récords o estadísticas?', k: 'logros récords estadísticas notificaciones privado perfil',
+      a: ['No. Notas está **totalmente aparte**: no suma a logros, récords ni estadísticas, no manda notificaciones a la otra persona y no aparece en perfiles.'] },
+
+    { c: 'notas', q: '¿Puedo ver Notas sin conexión?', k: 'sin conexión offline notas',
+      a: ['Sí: igual que el muro, tu tablero se guarda en el celular (con sus imágenes si tienes **Descargar en el celular** en "Todo"). Sin conexión solo se puede mirar. Se borra al cerrar sesión.'] },
+
     /* ===================================================== ESTADÍSTICAS ===================================================== */
+    { c: 'stats', q: '¿Dónde están las Estadísticas?', k: 'estadísticas dónde ajustes mover portada acceso',
+      a: ['Están en **Ajustes** [[settings]] → **Estadísticas** [[monitoring]]. Antes eran un acceso rápido de la portada; ese lugar ahora es de **Notas**.'],
+      ir: ['estadisticas', 'Ir a Estadísticas'] },
+
     { c: 'stats', q: '¿Qué muestran las Estadísticas?', k: 'estadísticas números gráficos corazones publicaciones comentarios uso tiempo barras',
       a: ['Compara a los dos con **barras enfrentadas** (Mely en azul arriba, Bruu en rojo abajo): corazones dados, publicaciones, comentarios, ediciones y publicaciones compartidas, y el **uso de la app** (cuántas veces entró cada uno, el promedio por día y quién pasa más tiempo). También muestra cuántos **días** pasaron desde que empezaron a hablar y desde que son pareja.',
         'Con el selector **Semana / Mes / Año / Todo** eliges el período. Los números suben y las barras crecen con animación.'],
@@ -472,7 +506,7 @@
     /* ===================================================== AJUSTES ===================================================== */
     { c: 'ajustes', q: '¿Qué hay en el menú de Ajustes?', k: 'ajustes engranaje menú configuración opciones',
       a: ['Toca el engranaje [[settings]] de arriba a la derecha. El menú tiene:',
-        { lista: ['**Modo oscuro:** interruptor del tema.', '**Animaciones:** Completas, Reducidas o Ninguna.', '**Sonidos:** interruptor.', '**Descargar en el celular:** Todo, Solo texto o No (qué se guarda para ver la app sin conexión).', '**Widgets:** elegir y ordenar los widgets de la portada.', '**Novedades:** lo último que cambió, con un botón para ver todas.', '**Preguntas frecuentes:** esta ventana.', '**Cerrar sesión.**'] },
+        { lista: ['**Modo oscuro:** interruptor del tema.', '**Animaciones:** Completas, Reducidas o Ninguna.', '**Sonidos:** interruptor.', '**Descargar en el celular:** Todo, Solo texto o No (qué se guarda para ver la app sin conexión).', '**Widgets:** elegir y ordenar los widgets de la portada.', '**Estadísticas:** [[monitoring]] los números y récords de los dos (antes estaba en la portada).', '**Novedades:** lo último que cambió, con un botón para ver todas.', '**Preguntas frecuentes:** esta ventana.', '**Cerrar sesión.**'] },
         'El modo oscuro, las animaciones y los sonidos se guardan en **ese dispositivo**.'] },
 
     { c: 'ajustes', q: '¿Cómo cambio entre modo oscuro y claro?', k: 'tema oscuro claro modo noche flashbang',

@@ -22,7 +22,7 @@
   const MIN_LIBRE = 60 * 1024 * 1024;               // si queda menos de esto de espacio, se deja de descargar
   const CADA = 10 * 60 * 1000;                      // se repite la descarga completa cada 10 min mientras la app está a la vista
   /* Datos que se guardan para verlos sin conexión (solo lecturas inocuas: no marcan nada como visto ni desbloquean logros) */
-  const DATOS = ['/api/posts', '/api/categorias', '/api/dias', '/api/album', '/api/ideas', '/api/deudas', '/api/perfiles', '/api/novedades'];
+  const DATOS = ['/api/posts', '/api/categorias', '/api/dias', '/api/album', '/api/ideas', '/api/deudas', '/api/perfiles', '/api/novedades', '/api/notas'];   // [v4.9.0] + Notas (tablero privado)
 
   const $ = (id) => document.getElementById(id);
   let activo = false, iniciado = false, corriendo = false;   // activo = hay sesión (se descarga); iniciado = ya se armaron los temporizadores
@@ -46,6 +46,15 @@
     el.hidden = navigator.onLine !== false;
   }
 
+  /* [v4.9.0] Imágenes de las tarjetas de Notas: la foto de una tarjeta tipo foto y las hasta 4 de las demás */
+  function imagenesNotas(notas) {
+    const lista = [];
+    ((notas && notas.tarjetas) || []).forEach((t) => {
+      if (t.imagen) lista.push(`/api/notas/foto/${t.id}`);
+      ((t.datos && t.datos.imgs) || []).forEach((i) => lista.push(`/api/notas/img/${i.id}`));
+    });
+    return lista;
+  }
   /* ----- Qué imágenes hay que guardar, según los datos descargados ----- */
   function imagenesDe(datos) {
     const lista = [];
@@ -60,6 +69,7 @@
     perf.forEach((e) => (e.imagenes || []).forEach((i) => lista.push(`/api/perfiles/imagen/${i.id}`)));   // imágenes de las entradas de perfil
     const movs = (datos['/api/deudas'] && datos['/api/deudas'].movs) || [];
     movs.forEach((m) => { if (m.imagen) lista.push(`/api/deudas/imagen/${m.id}`); });       // imágenes adjuntas a deudas y pagos
+    lista.push(...imagenesNotas(datos['/api/notas']));                                       // [v4.9.0] imágenes de las tarjetas de Notas (privadas)
     return lista;
   }
 
@@ -147,6 +157,9 @@
     descargar(urls).then(mostrarEstado);   // (solo hace algo en "Todo")
   }
 
+  /* [v4.9.0] Cada vez que Notas se actualiza, se guardan ya las imágenes de lo nuevo (igual que con el muro) */
+  function notas(datos) { if (activo && datos) descargar(imagenesNotas(datos)).then(mostrarEstado); }
+
   document.addEventListener('DOMContentLoaded', () => {
     pintarAviso();
     window.addEventListener('offline', pintarAviso);
@@ -162,5 +175,5 @@
     mostrarEstado();
   });
 
-  window.Offline = { iniciar, detener, posts, sincronizar };
+  window.Offline = { iniciar, detener, posts, notas, sincronizar };
 })();

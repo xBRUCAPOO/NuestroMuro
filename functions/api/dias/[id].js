@@ -2,6 +2,7 @@
    dias/[id].js — PUT /api/dias/ID (editar) y DELETE /api/dias/ID (borrar)   [NUEVO v3.0]
    Qué hace: cualquiera de los dos puede editar o borrar una fecha del calendario (es de las dos personas).
    Los días ligados a un plan (grupo) NO se tocan acá: cambian o desaparecen cuando se edita o borra el plan (devuelve 409).
+   [v4.9.0] Los días privados (de Notas) de la otra persona responden como si no existieran.
    ============================================================ */
 import { json, bd } from '../../_lib/comun.js';
 import { aDia, COLS_DIA, validarDia } from '../../_lib/fechas.js';
@@ -17,7 +18,7 @@ const LIGADO = 'Este día pertenece a un plan: se cambia editando el plan.';
 
 export async function onRequestPut({ request, env, data, params, waitUntil }) {
   const { db, fila } = await buscar(env, params.id);
-  if (!fila) return json({ error: 'La fecha ya no existe.' }, 404);
+  if (!fila || (fila.privado && fila.privado !== data.quien)) return json({ error: 'La fecha ya no existe.' }, 404);   // [v4.9.0] un día privado de la otra persona se comporta como si no existiera
   if (fila.grupo) return json({ error: LIGADO }, 409);
   let c = {};
   try { c = await request.json(); } catch (e) { return json({ error: 'Datos no válidos.' }, 400); }
@@ -34,7 +35,7 @@ export async function onRequestPut({ request, env, data, params, waitUntil }) {
 
 export async function onRequestDelete({ request, env, data, params, waitUntil }) {
   const { db, fila } = await buscar(env, params.id);
-  if (!fila) return json({ ok: true });
+  if (!fila || (fila.privado && fila.privado !== data.quien)) return json({ ok: true });   // [v4.9.0] ídem: no se revela ni se toca un día privado ajeno
   if (fila.grupo) return json({ error: LIGADO }, 409);
   await db.prepare('DELETE FROM dias_importantes WHERE id = ?').bind(params.id).run();
   await otorgarSeguro(db, data.quien, 'basura');   // [v3.5] logro Basura: borrar algo

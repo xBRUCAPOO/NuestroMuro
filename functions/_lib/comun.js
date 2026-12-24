@@ -132,6 +132,19 @@ const TABLAS = [
   `CREATE INDEX IF NOT EXISTS idx_planimg_post ON plan_imagenes(post_id, orden)`,
   `CREATE TABLE IF NOT EXISTS deudas_com (id TEXT PRIMARY KEY, mov_id TEXT NOT NULL, autor TEXT NOT NULL, texto TEXT NOT NULL, creado INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_deudas_com_mov ON deudas_com (mov_id)`,
+  /* [v4.9.0] NOTAS: tablero PRIVADO estilo Trello. Cada fila lleva su dueño ("dueno" = M | xB) y TODAS las consultas filtran por él: la otra persona nunca las ve.
+     notas_tableros = varios tableros por persona · notas_columnas = columnas de un tablero (se deslizan en horizontal) · notas_tarjetas = las tarjetas (mismos tipos que el muro: la forma
+     de "datos" es la misma que la de una publicación; la etiqueta de color y la fecha límite van dentro de datos) · notas_imagenes = hasta 4 imágenes por tarjeta (una fila por imagen,
+     así ninguna fila de D1 se pasa del tamaño máximo; la foto de una tarjeta tipo foto va en notas_tarjetas.imagen). "orden" es un número: al arrastrar se calcula uno entre sus vecinos. */
+  `CREATE TABLE IF NOT EXISTS notas_tableros (id TEXT PRIMARY KEY, dueno TEXT NOT NULL, nombre TEXT NOT NULL, orden REAL NOT NULL DEFAULT 0, creado INTEGER NOT NULL, actualizado INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_ntab_dueno ON notas_tableros (dueno, orden)`,
+  `CREATE TABLE IF NOT EXISTS notas_columnas (id TEXT PRIMARY KEY, dueno TEXT NOT NULL, tablero TEXT NOT NULL, nombre TEXT NOT NULL, orden REAL NOT NULL DEFAULT 0, creado INTEGER NOT NULL, actualizado INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_ncol_tablero ON notas_columnas (dueno, tablero, orden)`,
+  `CREATE TABLE IF NOT EXISTS notas_tarjetas (id TEXT PRIMARY KEY, dueno TEXT NOT NULL, tablero TEXT NOT NULL, columna TEXT NOT NULL, orden REAL NOT NULL DEFAULT 0, tipo TEXT NOT NULL,
+     titulo TEXT, texto TEXT, url TEXT, datos TEXT, imagen TEXT, creado INTEGER NOT NULL, actualizado INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_ntar_columna ON notas_tarjetas (dueno, columna, orden)`,
+  `CREATE TABLE IF NOT EXISTS notas_imagenes (id TEXT PRIMARY KEY, tarjeta TEXT NOT NULL, dueno TEXT NOT NULL, orden INTEGER NOT NULL, imagen TEXT NOT NULL, w INTEGER, h INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS idx_nimg_tarjeta ON notas_imagenes (tarjeta, orden)`,
 ];
 let preparada = null;   // promesa: la preparación corre una sola vez por instancia del servidor
 
@@ -143,6 +156,10 @@ async function preparar(env) {
   /* [v4.2.0] columna "fecha" de las notas del álbum (el día de la foto, que se puede cambiar). Se agrega una sola vez a las bases que ya tenían la tabla. */
   const tieneFecha = await env.DB.prepare(`SELECT 1 AS x FROM pragma_table_info('album_notas') WHERE name = 'fecha'`).first();
   if (!tieneFecha) await env.DB.prepare('ALTER TABLE album_notas ADD COLUMN fecha TEXT').run();
+  /* [v4.9.0] columna "privado" de los días del calendario: NULL = día compartido (lo ven los dos) · "M" / "xB" = día privado que salió de una tarjeta de Notas (solo lo ve y solo le avisa a ese dueño).
+     Se agrega una sola vez a las bases que ya tenían la tabla. */
+  const tienePrivado = await env.DB.prepare(`SELECT 1 AS x FROM pragma_table_info('dias_importantes') WHERE name = 'privado'`).first();
+  if (!tienePrivado) await env.DB.prepare('ALTER TABLE dias_importantes ADD COLUMN privado TEXT').run();
   /* [v4.0.0] columna "extra" de las notificaciones (JSON con datos para dibujarlas; por ahora el progreso de una lista al marcar / desmarcar). Se agrega una sola vez a las bases ya existentes. */
   const tieneExtra = await env.DB.prepare(`SELECT 1 AS x FROM pragma_table_info('notificaciones') WHERE name = 'extra'`).first();
   if (!tieneExtra) await env.DB.prepare('ALTER TABLE notificaciones ADD COLUMN extra TEXT').run();
